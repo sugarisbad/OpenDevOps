@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0
+
+- Add [`incident`](docs/incidents.md) for a Deployment capacity investigation, optional model explanations, separately approved scaling, conditional recovery and repeat diagnostics. Replay the bundled Kubernetes, Helm and telemetry snapshots offline.
+- Reject changes when the diagnosed Deployment identity, version or desired count changes before review. Include before/after counts in the aggregate incident report.
+- Preserve existing CLI flags, JSON fields, settings and history. **Go installs now require `/v2`**. See [upgrading from v1.9.0](docs/migration.md), [compatibility](docs/compatibility.md) and the [public incident evaluation](docs/evaluations.md#incident-workflow).
+
 ## 1.9.0
 
 - Add [`team`](docs/team.md) for confirmed parallel diagnostics with six scoped roles, a shared check budget, conflicting signal counts and optional isolated model explanations.

@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/internal/advisor"
-	"github.com/sugarisbad/OpenDevOps/internal/analysis"
-	"github.com/sugarisbad/OpenDevOps/internal/planner"
-	"github.com/sugarisbad/OpenDevOps/internal/team"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/advisor"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/team"
 )
 
 const (
@@ -128,20 +128,7 @@ func runTeam(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 		if !approved {
 			return fail(errors.New("cancelled before collection"))
 		}
-		var observations []team.Observation
-		observations, err = p.Run(ctx)
-		for _, o := range observations {
-			r.Results = append(r.Results, team.Summarize(o))
-		}
-		c := team.Coordinate(observations)
-		r.Coordination = &c
-		if err == nil && *question != "" {
-			err = r.explain(ctx, *provider, *question)
-		}
-		r.Status = "complete"
-		if err != nil {
-			r.Status = "incomplete"
-		}
+		err = r.collect(ctx, p, *provider, *question)
 	}
 	if *asJSON {
 		if e := json.NewEncoder(out).Encode(r); e != nil {
@@ -160,6 +147,23 @@ func runTeam(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 		return 1
 	}
 	return 0
+}
+
+func (r *teamReport) collect(ctx context.Context, p team.Plan, provider, question string) error {
+	observations, err := p.Run(ctx)
+	for _, o := range observations {
+		r.Results = append(r.Results, team.Summarize(o))
+	}
+	c := team.Coordinate(observations)
+	r.Coordination = &c
+	if err == nil && question != "" {
+		err = r.explain(ctx, provider, question)
+	}
+	r.Status = "complete"
+	if err != nil {
+		r.Status = "incomplete"
+	}
+	return err
 }
 
 func (r teamReport) preview(w io.Writer, steps []planner.Step) {

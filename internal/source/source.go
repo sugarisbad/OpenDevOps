@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
 )
 
 const limit = 2 << 20

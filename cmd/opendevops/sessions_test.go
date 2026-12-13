@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/internal/session"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/session"
 )
 
 func savedID(t *testing.T, output string) string {

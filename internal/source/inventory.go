@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
 )
 
 // CloudScope identifies one profile, project or subscription and one location

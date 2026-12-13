@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
 )
 
 // LocalTools asks a loopback Chat Completions server for one decision per turn.

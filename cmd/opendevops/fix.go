@@ -10,9 +10,9 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/internal/change"
-	"github.com/sugarisbad/OpenDevOps/internal/config"
-	"github.com/sugarisbad/OpenDevOps/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/change"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
 
 const fixUsage = `Usage: opendevops fix --repo DIR --base BRANCH --file Dockerfile --line N --digest sha256:HEX [--patch | --json] [--publish OWNER/REPO]

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sugarisbad/OpenDevOps/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
 )
 
 func TestDiffAgainstGitIndex(t *testing.T) {

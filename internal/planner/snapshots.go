@@ -5,7 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 
-	"github.com/sugarisbad/OpenDevOps/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
 
 // RunSnapshots is a separate, local-only collector for delegated requests.

@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/internal/change"
-	"github.com/sugarisbad/OpenDevOps/internal/config"
-	"github.com/sugarisbad/OpenDevOps/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/change"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
 
 const changeUsage = `Usage: opendevops change scale --context NAME --namespace NS --name DEPLOYMENT --from N --to N [--engine terraform|ansible] [--dry-run | --run] [--json]
@@ -86,11 +86,7 @@ func runChange(ctx context.Context, args []string, in io.Reader, out, stderr io.
 	}{Command: "change", Operation: change.Operation, Request: req, Result: change.Result{Status: "preview"}}
 	var runErr error
 	if *execute {
-		path, err := config.Path()
-		if err != nil {
-			return fail(errors.New("cannot locate audit directory"))
-		}
-		audit, err := change.OpenAudit(filepath.Dir(path))
+		audit, err := openScaleAudit()
 		if err != nil {
 			return fail(err)
 		}
@@ -117,6 +113,14 @@ func runChange(ctx context.Context, args []string, in io.Reader, out, stderr io.
 		return fail(runErr)
 	}
 	return 0
+}
+
+func openScaleAudit() (*change.Audit, error) {
+	path, err := config.Path()
+	if err != nil {
+		return nil, errors.New("cannot locate audit directory")
+	}
+	return change.OpenAudit(filepath.Dir(path))
 }
 
 func describeScale(req change.Request) string {

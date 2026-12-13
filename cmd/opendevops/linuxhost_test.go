@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sugarisbad/OpenDevOps/internal/advisor"
-	"github.com/sugarisbad/OpenDevOps/internal/planner"
-	"github.com/sugarisbad/OpenDevOps/internal/session"
-	"github.com/sugarisbad/OpenDevOps/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/advisor"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/session"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
 
 func TestSSHPreviewUsesOnlyFlags(t *testing.T) {

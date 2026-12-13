@@ -8,9 +8,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
-	"github.com/sugarisbad/OpenDevOps/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
 
 const Operation = "scale-deployment"
@@ -77,7 +80,24 @@ type Runner struct {
 
 // Run never loads caller-supplied plans. A new review binds a one-time
 // approval to the observed UID, resourceVersion, replicas, target and expiry.
-func (r Runner) Run(ctx context.Context, req Request) (result Result, runErr error) {
+func (r Runner) Run(ctx context.Context, req Request) (Result, error) {
+	return r.run(ctx, req, nil)
+}
+
+// RunObserved requires the live scale to match the incident observation
+// before preparing tools or requesting approval.
+func (r Runner) RunObserved(ctx context.Context, req Request, observed source.ScaleState) (Result, error) {
+	if !validScaleID(observed.UID) || !validScaleID(observed.ResourceVersion) || observed.Replicas != req.From {
+		return Result{Status: "invalid"}, errors.New("provide an observed Deployment UID, resource version and replica count matching --from")
+	}
+	return r.run(ctx, req, &observed)
+}
+
+func validScaleID(s string) bool {
+	return s != "" && utf8.ValidString(s) && strings.TrimSpace(s) == s && strings.IndexFunc(s, unicode.IsControl) < 0
+}
+
+func (r Runner) run(ctx context.Context, req Request, observed *source.ScaleState) (result Result, runErr error) {
 	if err := req.Validate(); err != nil {
 		return Result{Status: "invalid"}, err
 	}
@@ -88,9 +108,10 @@ func (r Runner) Run(ctx context.Context, req Request) (result Result, runErr err
 		return Result{Status: "cancelled"}, ctx.Err()
 	}
 	before, readErr := r.Cluster.Get(ctx, req.Target)
+	drifted := observed != nil && readErr == nil && before != *observed
 	review := Review{Request: req, Before: before, Nonce: rand.Text()}
 	var plan *source.ScalePlan
-	if req.Engine != "" && readErr == nil && before.Replicas == req.From && before.UID != "" && before.ResourceVersion != "" {
+	if req.Engine != "" && !drifted && readErr == nil && before.Replicas == req.From && before.UID != "" && before.ResourceVersion != "" {
 		plan, _ = source.PrepareScale(ctx, req.Engine, req.Target, before, req.To)
 		if plan != nil {
 			defer func() { runErr = errors.Join(runErr, plan.Close()) }()
@@ -113,6 +134,9 @@ func (r Runner) Run(ctx context.Context, req Request) (result Result, runErr err
 	}
 	if ctx.Err() != nil {
 		return abort("cancelled", "change cancelled before approval")
+	}
+	if drifted {
+		return abort("stale", "Deployment changed since observation; review the target again")
 	}
 	if readErr != nil || before.UID == "" || before.ResourceVersion == "" {
 		return abort("read_failed", "cannot read Deployment scale; check kubectl, target and access")

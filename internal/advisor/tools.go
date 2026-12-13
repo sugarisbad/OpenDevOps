@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sugarisbad/OpenDevOps/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
 )
 
 // Each decision is independent: only the question and aggregate observations

@@ -23,7 +23,7 @@ func TestCLICompatibilityV1(t *testing.T) {
 		for _, alias := range []string{"", "help", "-h", "--help"} {
 			out, _ := compatRun(t, strings.Fields(alias), "", 0)
 			words := word.FindAllString(out, -1)
-			for _, name := range strings.Fields("setup plan team mcp change scale fix terraform opentofu ansible gitops check-api review ci checklist diagnose version") {
+			for _, name := range strings.Fields("setup plan team incident mcp change scale fix terraform opentofu ansible gitops check-api review ci checklist diagnose version") {
 				if !slices.Contains(words, name) {
 					t.Errorf("%q: missing command %q", alias, name)
 				}
@@ -40,7 +40,7 @@ func TestCLICompatibilityV1(t *testing.T) {
 	// Put live-only options before help: unknown flags fail parsing, but
 	// accepted flags never reach Git, a cluster, or the change runner.
 	for _, command := range []string{
-		"setup", "change", "change scale --run", "fix", "plan", "team", "mcp",
+		"setup", "change", "change scale --run", "fix", "plan", "team", "incident", "mcp",
 		"review --staged", "review --base main", "checklist --base main",
 		"diagnose --source docker", "diagnose --source kubernetes --namespace staging",
 		"diagnose --source helm --namespace staging", "ci",

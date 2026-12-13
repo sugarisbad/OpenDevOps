@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
 
 var example = Request{Target: source.ScaleTarget{Context: "lab", Namespace: "staging", Name: "checkout"}, From: 2, To: 3}

@@ -7,7 +7,19 @@
 
 [Install](#install) · [First-run setup](docs/setup.md) · [Controlled changes](docs/changes.md) · [Maintainer automation](docs/automation.md) · [Infrastructure and GitOps](docs/infrastructure.md) · [Roadmap](ROADMAP.md)
 
-**Using OpenDevOps in CI?** The [v1 compatibility contract](docs/compatibility.md) covers flags, exit codes, rule IDs and [JSON reports](docs/schema/report-v1.json). Upgrading from v0.5.0? Follow the [migration guide](docs/migration.md).
+**Upgrading to v2?** Existing commands, report fields and local settings are preserved. Go installs use a new `/v2` module path. See the [migration guide](docs/migration.md), [compatibility contract](docs/compatibility.md) and [JSON reports](docs/schema/report-v1.json).
+
+## Investigate a capacity incident
+
+Try a complete diagnosis from the repository root without a cluster or API key:
+
+```sh
+opendevops incident --snapshots examples/rollout --namespace staging \
+  --deployment checkout --from 2 --to 3 --allow pods,events,releases,prometheus,loki \
+  --until 2026-01-15T12:15:00Z --run "Check the rollout, Prometheus and Loki"
+```
+
+Type `yes` to collect. The example shows a Deployment requesting two replicas against a target of three, a failed release and a pod with matching log and scrape signals. For live incidents, `--run --remediate` adds a separate scale review, conditional recovery and follow-up checks. [Walk through the workflow](docs/incidents.md) · [Reproduce the evaluation](docs/evaluations.md#incident-workflow)
 
 ## Start a conversation
 
@@ -180,7 +192,7 @@ The Helm timeout is the last error in the log. The earlier image pull failure gi
 
 ## Install
 
-Download [v1.9.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.9.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
+Download [v2.0.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.0.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
 
 ### Linux
 
@@ -188,13 +200,13 @@ No Go toolchain is required. Choose your architecture with `uname -m`.
 
 | Architecture | Debian / Ubuntu | Standalone Linux |
 |---|---|---|
-| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.9.0/opendevops_1.9.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.9.0/opendevops-linux-amd64) |
-| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.9.0/opendevops_1.9.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.9.0/opendevops-linux-arm64) |
+| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.0.0/opendevops_2.0.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.0.0/opendevops-linux-amd64) |
+| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.0.0/opendevops_2.0.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.0.0/opendevops-linux-arm64) |
 
 On Debian or Ubuntu, run these commands from the directory containing the downloaded package:
 
 ```sh
-sudo apt install "./opendevops_1.9.0_$(dpkg --print-architecture).deb"
+sudo apt install "./opendevops_2.0.0_$(dpkg --print-architecture).deb"
 opendevops version
 ```
 
@@ -203,7 +215,7 @@ See the [Linux installation guide](docs/linux.md) for checksum verification, a s
 ### Go
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.9.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.0.0
 opendevops version
 ```
 
@@ -261,7 +273,7 @@ The minimal image contains the CLI and CA certificates. Use the native binary fo
 
 ## Behavior and limits
 
-- **Infrastructure access:** investigations are read-only. Only `change scale --run` can write to a cluster, after explicit approval. The CLI never runs model-generated commands.
+- **Infrastructure access:** diagnostics are read-only. `change scale --run` and `incident --run --remediate` use the same separately approved Deployment scale operation. The CLI never runs model-generated commands.
 - **Heuristic:** review scans added lines in Dockerfiles, Containerfiles and YAML. Diagnostics recognize known status strings. A clean report does not prove a deployment is healthy.
 - **Exit codes:** `0` for success, `1` when `--fail-on-finding` matches in a report or confirmed plan, `2` for cancellation, partial collection, input, tool or API errors. If the optional API request fails, the CLI still prints the local report.
 - **Automation:** finding reports support `--json` with `command`, `findings` and optional `advice`. Our [CI workflow](.github/workflows/ci.yml) annotates pull requests with review findings.

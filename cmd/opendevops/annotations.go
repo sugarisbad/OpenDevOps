@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/sugarisbad/OpenDevOps/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
 )
 
 // Actions decodes commas and colons only in command properties, not the message.
