@@ -50,6 +50,25 @@ jobs:
           opendevops review --file examples/deployment.diff | grep -F K8S001
           sudo dpkg --purge opendevops
           test ! -e /usr/bin/opendevops
+      - name: Upgrade the previous stable candidate in place
+        if: startsWith(inputs.tag, 'v1.')
+        run: |
+          set -euo pipefail
+          previous="opendevops_0.5.0_${ARCH}.deb"
+          case "$ARCH" in
+            amd64) sha=fc0aaf5c2c66053095ac4cab2d7854c5a13b633b596e897fd1000572eedc44f9 ;;
+            arm64) sha=17f2ad2a71c21c029d9f42d67c0e19c4c90d7c6268cdf02d1cf30fef190cd363 ;;
+          esac
+          curl --max-time 90 -fsSLo "$previous" "https://github.com/sugarisbad/OpenDevOps/releases/download/v0.5.0/$previous"
+          echo "$sha  $previous" | sha256sum --check
+          sudo dpkg -i "$previous"
+          test "$(opendevops version)" = 'opendevops 0.5.0'
+          sudo dpkg -i "dist/opendevops_${TAG#v}_${ARCH}.deb"
+          test "$(dpkg-query -W -f='${Version}' opendevops)" = "${TAG#v}"
+          cmp "opendevops-linux-$ARCH" /usr/bin/opendevops
+          opendevops change scale --context lab --namespace staging --name checkout --from 2 --to 3 | grep -F 'Offline preview'
+          sudo dpkg --purge opendevops
+          test ! -e /usr/bin/opendevops
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: opendevops-${{ inputs.tag }}-${{ matrix.arch }}-deb

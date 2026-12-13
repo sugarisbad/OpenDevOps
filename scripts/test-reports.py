@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Validate real CLI output against the published Draft 2020-12 schema."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from jsonschema import Draft202012Validator
+
+
+ROOT = Path(__file__).resolve().parents[1]
+RULES = set("""
+    ANS001 ANS002 CI001 CI002 CI003 CI004 CTR001 CTR002 GITOPS001 HELM001 HELM002
+    IAC001 IMG001 K8S001 K8S002 POD001 POD002 POD003 POD004
+""".split())
+
+
+def fixture(case):
+    adapter = case.get("adapter")
+    if not adapter:
+        return ["review" if case.get("patch") else "diagnose", "--file", "-"]
+    path = "examples/" + case["file"] if "file" in case else "-"
+    if adapter == "compare":
+        return ["terraform", "--file", path, "--compare", "examples/" + case["compare"]]
+    if adapter in {"argocd", "flux", "helmrelease"}:
+        return ["gitops", "--kind", adapter, "--namespace", "staging", "--name", "checkout", "--file", path]
+    if adapter in {"ansible", "ci"}:
+        return [adapter, "--file", path]
+    raise ValueError(f"Unmapped fixture adapter: {adapter}")
+
+
+def check(executable, sandbox):
+    schema = json.loads((ROOT / "docs/schema/report-v1.json").read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    validator = Draft202012Validator(schema)
+    env = {**os.environ, "HOME": sandbox, "XDG_CONFIG_HOME": sandbox, "APPDATA": sandbox, "CI": "true"}
+    env.pop("OPENAI_API_KEY", None)
+    commands = set()
+
+    def report(args, code=0, stdin=""):
+        # Flags precede the request text in plan; change has a subcommand.
+        index = 2 if args[0] == "change" else 1
+        result = subprocess.run(
+            [executable, *args[:index], "--json", *args[index:]],
+            cwd=ROOT, capture_output=True, input=stdin, text=True, timeout=15, env=env,
+        )
+        if result.returncode != code:
+            raise RuntimeError(f"{args}: expected exit {code}, got {result.returncode}: {result.stderr}")
+        data = json.loads(result.stdout)
+        validator.validate(data)
+        if data["command"] != args[0]:
+            raise ValueError(f"Wrong command in {args} report")
+        commands.add(data["command"])
+        return data
+
+    cases = json.loads((ROOT / "evaluations/cases.json").read_text(encoding="utf-8"))
+    seen = set()
+    for case in cases:
+        args = fixture(case) + ["--fail-on-finding"]
+        data = report(args, int(bool(case["want"])), case.get("input", ""))
+        actual = [f["id"] for f in data["findings"]]
+        if actual != case["want"]:
+            raise ValueError(f"{case['name']}: got {actual}, expected {case['want']}")
+        seen.update(actual)
+    if RULES - seen:
+        raise ValueError(f"Missing v1 rule coverage: {sorted(RULES - seen)}")
+
+    report(["terraform", "--file", "examples/terraform.json"])
+    report(["opentofu", "--file", "examples/iac/opentofu.json"])
+    report(["change", "scale", "--context", "lab", "--namespace", "staging",
+            "--name", "checkout", "--from", "2", "--to", "3"])
+    report(["checklist", "--version", "v1.2.3", "--file", "examples/deployment.diff"])
+    report(["plan", "--context", "dev", "Check Kubernetes"])
+    report(["plan", "--snapshots", "examples/rollout", "--namespace", "staging",
+            "--run", "Investigate the rollout"], stdin="yes\n")
+    report(["plan", "--terraform", "examples/terraform.json", "--ansible", str(Path(sandbox) / "missing"),
+            "--run", "Check Terraform and Ansible"], code=2, stdin="yes\n")
+
+    # A permissive or broken command discriminator must not pass acceptance.
+    sample = report(["diagnose", "--file", "-"], stdin="OOMKilled\n")
+    for invalid in (
+        {}, {**sample, "command": "unknown"}, {**sample, "findings": {}},
+        {**sample, "findings": [{**sample["findings"][0], "line": "1"}]},
+    ):
+        if validator.is_valid(invalid):
+            raise ValueError("Invalid report accepted by the v1 schema")
+    print(f"Validated {len(commands)} commands, {len(cases)} fixtures and {len(seen)} rule IDs.")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: python scripts/test-reports.py PATH_TO_OPENDEVOPS")
+    with tempfile.TemporaryDirectory() as directory:
+        check(Path(sys.argv[1]).resolve(strict=True), directory)
