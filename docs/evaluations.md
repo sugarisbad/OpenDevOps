@@ -84,6 +84,14 @@ The [native installation test](../scripts/test-install.py) checks that a default
 
 A Windows smoke test used v1.2.0 to configure the local server above in a temporary profile. The v1.3.0 candidate saved an offline investigation of `Почему упал деплой?` and resumed it in a separate process. Qwen answered `Which historical findings should I recheck?` with only `Prioritize read-only verification.` (136 input and 7 output tokens). This verified the connection but gave no finding-specific advice. A confirmed offline `/rerun` showed `HELM001`, `POD001` and `POD003` each at `1 -> 1`. The saved provider configuration remained byte-identical.
 
+## Guarded scale execution
+
+The [v1.7.0 integration run](https://github.com/sugarisbad/OpenDevOps/actions/runs/49112822840) used Terraform 1.17.3 and ansible-core 2.20.12 on Ubuntu 24.04 with a disposable kind cluster. The [harness](../scripts/test-scale.py) exercised nine scenarios per engine: offline preview, changed Deployment version, refusal, SIGINT, modified workspace, modified executable, engine failure, conditional recovery and verified success.
+
+The harness checked that a successful patch changed desired replicas from 2 to 3. For recovery it forced a verification read failure and checked both patches against the observed UID, version and count. The reverse patch restored 2 replicas using the version returned by the first patch. These tests cover the built-in templates and the scale subresource, not general Terraform projects, remote Ansible inventories or pod readiness.
+
+The [five native targets](https://github.com/sugarisbad/OpenDevOps/actions/runs/49112886968) exercised offline previews. A separate Windows x64 test ran Terraform 1.17.3 with a simulated `kubectl` and verified that changes to the saved plan or reported client version stopped execution. These execution tests are separate from the 42 diagnostic fixtures.
+
 ## Live telemetry smoke tests
 
 The v1.4.0 development builds were tested on Windows x64 against three separate, temporary loopback services. The tests used vendor binaries verified against published SHA-256 digests, namespace `staging`, a one-minute window and a limit of five. Each plan was confirmed separately.

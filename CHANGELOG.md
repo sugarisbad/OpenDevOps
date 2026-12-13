@@ -6,6 +6,8 @@
 - Bind approval to the reviewed target, live state, inputs, workspace and tool versions. Reject drift and unexpected output before submitting the patch. Record the engine in the redacted audit trail and guard recovery with the confirmed post-write version.
 - Preview both engines offline on every supported platform. See [installation](docs/support.md) and [upgrade and rollback](docs/migration.md).
 
+[v1.7.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.7.0) passed [CI](https://github.com/sugarisbad/OpenDevOps/actions/runs/49112822886), [Terraform, Ansible and Kubernetes integration](https://github.com/sugarisbad/OpenDevOps/actions/runs/49112822840), [Ubuntu SSH integration](https://github.com/sugarisbad/OpenDevOps/actions/runs/49112822901), [JSON validation and five native install, upgrade and preview checks](https://github.com/sugarisbad/OpenDevOps/actions/runs/49112886968) and [AMD64 and ARM64 Debian packaging](https://github.com/sugarisbad/OpenDevOps/actions/runs/49113206736). See [execution scenarios](docs/evaluations.md#guarded-scale-execution).
+
 ## 1.6.0
 
 - Add [Linux diagnostics over SSH](docs/ssh.md) to read-only plans, chat and agent investigations. Require an explicit non-root account, identity file and verified host key before remote collection.
