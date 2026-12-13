@@ -31,6 +31,34 @@ func Read(path string, stdin io.Reader) (string, error) {
 		defer f.Close()
 		stdin = f
 	}
+	return readLimited(stdin)
+}
+
+// ReadSnapshot confines a delegated read to a regular file in a trusted
+// operator-selected directory. In particular, never follow a snapshot link.
+func ReadSnapshot(dir, name string) (string, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	info, err := root.Lstat(name)
+	if err != nil || !info.Mode().IsRegular() {
+		return "", errors.New("expected a regular snapshot file")
+	}
+	f, err := root.Open(name)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	current, err := f.Stat()
+	if err != nil || !os.SameFile(info, current) {
+		return "", errors.New("snapshot changed during open")
+	}
+	return readLimited(f)
+}
+
+func readLimited(stdin io.Reader) (string, error) {
 	b, err := io.ReadAll(io.LimitReader(stdin, limit+1))
 	if len(b) > limit {
 		return "", tooLarge

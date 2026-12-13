@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0
+
+- Add [`team`](docs/team.md) for confirmed parallel diagnostics with six scoped roles, a shared check budget, conflicting signal counts and optional isolated model explanations.
+- Add [`mcp --serve`](docs/team.md#connect-an-mcp-client) for typed, snapshot-only diagnostics over stdio. Return aggregate counts and enforce per-tool grants, cancellation and session limits.
+- Extend the [v1 report schema](docs/schema/report-v1.json) and native acceptance suite. Add an [official Python MCP client check](.github/workflows/mcp-integration.yml).
+
 ## 1.8.0
 
 - Add [`fix`](docs/fixes.md) for `IMG001` on a Dockerfile `FROM …:latest` line. Select a local branch, file, line and verified SHA-256 digest. Test the proposal on a private copy and export the unified diff with `--patch` or the report with `--json`.

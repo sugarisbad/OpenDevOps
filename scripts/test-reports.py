@@ -106,6 +106,15 @@ def check(executable, sandbox):
             raise ValueError("Unexpected engine preview")
     report(["checklist", "--version", "v1.2.3", "--file", "examples/deployment.diff"])
     report(["plan", "--context", "dev", "Check Kubernetes"])
+    team = ["team", "--allow", "pods,events,releases,disk", "--snapshots", "examples/rollout",
+            "--namespace", "staging", "--linux-snapshots", "examples/linux/incident"]
+    request = "Check rollout and disk"
+    preview = report([*team, request])
+    complete = report([*team, "--run", request], stdin="yes\n")
+    if preview["assignments"] != complete["assignments"] or complete["status"] != "complete":
+        raise ValueError("Team changed scope after confirmation")
+    report([*team, "--linux-snapshots", str(Path(sandbox) / "missing"),
+            "--run", request], code=2, stdin="yes\n")
     report(["plan", "--snapshots", "examples/rollout", "--namespace", "staging",
             "--run", "Investigate the rollout"], stdin="yes\n")
     report(["plan", "--terraform", "examples/terraform.json", "--ansible", str(Path(sandbox) / "missing"),

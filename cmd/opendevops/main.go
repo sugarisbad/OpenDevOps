@@ -17,7 +17,7 @@ import (
 	"github.com/sugarisbad/OpenDevOps/internal/source"
 )
 
-const version = "1.8.0"
+const version = "1.9.0"
 
 const usage = `OpenDevOps — review changes and diagnose deployment failures
 
@@ -29,6 +29,8 @@ Usage:
   opendevops models [--url http://127.0.0.1:11434/v1]
   opendevops setup [--status | --remove-key | --provider local --model ID [--url URL]]
   opendevops plan [--run] [--context NAME | --snapshots DIR] [--namespace NS] "REQUEST"
+  opendevops team --allow CHECKS [--run] [--budget N] [flags] "REQUEST"
+  opendevops mcp --serve --allow CHECKS --snapshots DIR [--budget N]
   opendevops plan --prometheus URL --loki URL --grafana URL --namespace NS "Check Prometheus, Loki and Grafana"
   opendevops plan --cloud-snapshots DIR "Check AWS, Google Cloud, Azure, Yandex Cloud, Selectel and VK Cloud"
   opendevops plan --linux-snapshots DIR "Check Linux service, disk and pressure"
@@ -110,6 +112,10 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		return listModels(ctx, args[1:], out, stderr)
 	case "plan":
 		return runPlan(ctx, args[1:], in, out, stderr)
+	case "team":
+		return runTeam(ctx, args[1:], in, out, stderr)
+	case "mcp":
+		return runMCP(ctx, args[1:], in, out, stderr)
 	case "change":
 		return runChange(ctx, args[1:], in, out, stderr)
 	case "fix":

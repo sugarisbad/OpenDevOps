@@ -20,6 +20,8 @@ The optional AWS profile name and Google Cloud project ID are saved in `config.j
 
 The planner maps keywords to built-in checks. Its preview does not contact the selected tools or OpenAI. Use explicit cluster targets and review the plan before confirming. Pod JSON, Terraform plans and event logs may contain credentials or private configuration. Keep real inputs out of the repository and share only synthetic fixtures.
 
+[Specialists](docs/team.md) use separate planner scopes within one process. `team --ask` shares the explicit question with each selected role. `mcp --serve` grants the client repeat access to the named local snapshot checks for a bounded session. Trust the host that controls process arguments, use stable directories and review `--allow` before starting. The server returns aggregate rule counts; even these can disclose operational information. Keep stdio private.
+
 `chat --agent` and `/agent` expose only the read-only `inspect` function. The model sees the question, available check types and aggregate results. The CLI rejects additional arguments, requires separate confirmation for each batch and never executes model-generated text. Check the printed steps before relying on any model claim.
 
 [Session snapshots](docs/sessions.md) are opt-in local JSON files. Timestamps, check types and counts can reveal operational patterns. Treat them as private, editable historical records. Resuming restores neither targets nor approvals. Expiry blocks loading; use `sessions prune` to remove expired files.
