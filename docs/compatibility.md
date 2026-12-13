@@ -10,7 +10,7 @@ Use the installed executable, not `go run`, when testing process exit codes. Pas
 |---|---|
 | `review`, `diagnose` | `findings`, optional `advice` |
 | `ci` | `ci`, `findings`, optional `advice` |
-| `plan` | `steps`, `findings`, optional `evidence`, `telemetry`, infrastructure summaries and `advice` |
+| `plan` | `steps`, `findings`, optional `evidence`, `telemetry`, `inventory`, infrastructure summaries and `advice` |
 | `terraform`, `opentofu`, `ansible`, `gitops` | `steps`, `findings` and the selected summary; `--compare` adds `comparison` and `opentofu` to `terraform` |
 | `checklist` | `version`, `rule_counts`, `tasks` |
 | `change scale` | `operation`, `target`, `from`, `to`, `status`; live attempts can include `plan_id` |

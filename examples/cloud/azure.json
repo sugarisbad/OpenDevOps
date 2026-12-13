@@ -1,0 +1,4 @@
+[
+  {"powerState": "VM running", "provisioningState": "Failed"},
+  {"powerState": "VM deallocated", "provisioningState": "Succeeded"}
+]

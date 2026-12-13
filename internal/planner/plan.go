@@ -35,12 +35,13 @@ const (
 	Grafana     Kind = "grafana"
 )
 
-var checkOrder = []Kind{Git, Docker, Pods, Events, Releases, Terraform, OpenTofu, Ansible, ArgoCD, Flux, HelmRelease, Prometheus, Loki, Grafana}
+var checkOrder = append([]Kind{Git, Docker, Pods, Events, Releases, Terraform, OpenTofu, Ansible, ArgoCD, Flux, HelmRelease, Prometheus, Loki, Grafana}, cloudKinds...)
 
 // Kinds returns the public read-only catalog in execution order.
 func Kinds() []Kind { return slices.Clone(checkOrder) }
 
 type Options struct {
+	CloudOptions
 	Namespace, Context, Snapshots, TerraformFile string
 	OpenTofuFile, AnsibleFile, Name              string
 	PrometheusURL, LokiURL, GrafanaURL           string
@@ -89,6 +90,12 @@ var intents = []struct {
 	{words(`prometheus|промете(й|я|е)`), []Kind{Prometheus}},
 	{words(`loki|локи`), []Kind{Loki}},
 	{words(`grafana|графан(а|е|у|ы)`), []Kind{Grafana}},
+	{words(`aws|ec2|amazon web services`), []Kind{AWS}},
+	{words(`gcp|gce|google cloud`), []Kind{GCP}},
+	{words(`azure|ажур(е|а)?`), []Kind{Azure}},
+	{words(`yandex|яндекс(а|е)?|yc`), []Kind{Yandex}},
+	{words(`selectel|селектел(а|е)?`), []Kind{Selectel}},
+	{words(`vk|вк`), []Kind{VK}},
 }
 
 // Match returns built-in checks in plan order. Generic terms like "logs"
@@ -106,6 +113,17 @@ func (o Options) Match(request string) []Kind {
 	for k, pattern := range telemetryTerms {
 		if o.HasTelemetry(k) && pattern.MatchString(request) {
 			wanted[k] = true
+		}
+	}
+	// "Check Yandex VMs" must not also select other attached providers.
+	if vmTerms.MatchString(request) && !slices.ContainsFunc(cloudKinds, func(k Kind) bool { return wanted[k] }) {
+		for _, k := range cloudKinds {
+			// Include partial scopes so validation reports missing flags
+			// instead of silently omitting a requested provider.
+			scope, _, _ := o.scope(k)
+			if o.CloudSnapshots != "" || scope.Account != "" || scope.Location != "" {
+				wanted[k] = true
+			}
 		}
 	}
 	// "Flux HelmRelease" describes one resource, not a second Kustomization.
@@ -161,7 +179,7 @@ func Select(kinds []Kind, opts Options) (Plan, error) {
 // ValidateKinds rejects an entire proposal before asking for any target input.
 func ValidateKinds(kinds []Kind) error {
 	if len(kinds) == 0 {
-		return errors.New("mention Git, Docker, Kubernetes, Helm, a rollout, Terraform, OpenTofu, Ansible, Argo CD, Flux, Prometheus, Loki or Grafana")
+		return errors.New("mention Git, Docker, Kubernetes, Helm, a rollout, Terraform, OpenTofu, Ansible, Argo CD, Flux, Prometheus, Loki, Grafana, AWS, GCP, Azure, Yandex, Selectel or VK Cloud")
 	}
 	for _, k := range kinds {
 		if !slices.Contains(checkOrder, k) {
@@ -173,7 +191,7 @@ func ValidateKinds(kinds []Kind) error {
 
 func build(wanted map[Kind]bool, opts Options) (Plan, error) {
 	var p Plan
-	for _, target := range []string{opts.Context, opts.Snapshots, opts.TerraformFile, opts.OpenTofuFile, opts.AnsibleFile} {
+	for _, target := range []string{opts.Context, opts.Snapshots, opts.CloudSnapshots, opts.TerraformFile, opts.OpenTofuFile, opts.AnsibleFile} {
 		if strings.IndexFunc(target, unicode.IsControl) >= 0 {
 			return p, errors.New("invalid target")
 		}
@@ -187,7 +205,7 @@ func build(wanted map[Kind]bool, opts Options) (Plan, error) {
 	if opts.Snapshots != "" && opts.Context != "" {
 		return p, errors.New("choose --snapshots or --context")
 	}
-	if opts.Snapshots != "" && (wanted[Git] || wanted[Docker]) {
+	if (opts.Snapshots != "" || opts.CloudSnapshots != "") && (wanted[Git] || wanted[Docker]) {
 		return p, errors.New("snapshot plans cannot include live Git or Docker checks")
 	}
 	for _, k := range []Kind{Terraform, OpenTofu, Ansible} {
@@ -203,6 +221,9 @@ func build(wanted map[Kind]bool, opts Options) (Plan, error) {
 		return p, errors.New("--name requires Argo CD, Flux or HelmRelease in the request")
 	}
 	p.opts = opts
+	if err := opts.validateCloud(wanted); err != nil {
+		return Plan{}, err
+	}
 	if err := p.scopeTelemetry(wanted); err != nil {
 		return Plan{}, err
 	}
@@ -217,6 +238,8 @@ func build(wanted map[Kind]bool, opts Options) (Plan, error) {
 			target = opts.file(k)
 		case Prometheus, Loki, Grafana:
 			target = p.telemetryTarget(k)
+		case AWS, GCP, Azure, Yandex, Selectel, VK:
+			target = opts.cloudTarget(k)
 		default:
 			if opts.Snapshots != "" {
 				target = filepath.Join(opts.Snapshots, string(k)+".json")
@@ -260,6 +283,7 @@ type Result struct {
 	Findings  []analysis.Finding   `json:"findings"`
 	Evidence  []analysis.Evidence  `json:"evidence,omitempty"`
 	Telemetry []analysis.Telemetry `json:"telemetry,omitempty"`
+	Inventory []analysis.Inventory `json:"inventory,omitempty"`
 	analysis.Infrastructure
 }
 
@@ -271,6 +295,12 @@ func (p Plan) collect(ctx context.Context, k Kind) (string, error) {
 		return source.Snapshot(ctx, "docker", "")
 	case Terraform, OpenTofu, Ansible:
 		return source.Read(p.opts.file(k), nil)
+	case AWS, GCP, Azure, Yandex, Selectel, VK:
+		if p.opts.CloudSnapshots != "" {
+			return source.Read(p.opts.cloudTarget(k), nil)
+		}
+		scope, _, _ := p.opts.scope(k)
+		return source.Inventory(ctx, string(k), scope)
 	case Prometheus, Loki, Grafana:
 		if p.opts.Snapshots != "" {
 			return source.Read(filepath.Join(p.opts.Snapshots, string(k)+".json"), nil)
@@ -350,6 +380,13 @@ func (p Plan) execute(ctx context.Context, collect func(context.Context, Kind) (
 				}
 			case Ansible:
 				r.Ansible, err = analysis.Ansible(data)
+			case AWS, GCP, Azure, Yandex, Selectel, VK:
+				var summary analysis.Inventory
+				summary, err = analysis.ParseInventory(string(s.Kind), data)
+				if err == nil {
+					r.Inventory = append(r.Inventory, summary)
+					findings = summary.Findings()
+				}
 			case ArgoCD, Flux, HelmRelease:
 				var summary *analysis.GitOpsSummary
 				summary, err = analysis.GitOps(data, string(s.Kind), p.opts.Namespace, p.opts.Name)

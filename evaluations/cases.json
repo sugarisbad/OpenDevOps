@@ -32,5 +32,11 @@
   {"name":"scrape failures and error logs without deployment evidence","adapter":"telemetry","file":"rollout","namespace":"staging","want":["OBS001","OBS002"]},
   {"name":"failed rollout and matching telemetry","adapter":"telemetry","file":"rollout","namespace":"staging","rollout":true,"want":["HELM001","POD001","POD003","OBS001","OBS002","OBS003"]},
   {"name":"different namespace has no matching symptoms","adapter":"telemetry","file":"rollout","namespace":"other","rollout":true,"want":[]},
-  {"name":"recovered scrape and empty logs","adapter":"telemetry","file":"quiet","namespace":"staging","want":[]}
+  {"name":"recovered scrape and empty logs","adapter":"telemetry","file":"quiet","namespace":"staging","want":[]},
+  {"name":"AWS impaired system check on running instance","adapter":"cloud","file":"cloud","provider":"aws","want":["CLOUD001"]},
+  {"name":"GCP running stopped and provisioning","adapter":"cloud","file":"cloud","provider":"gcp","want":[]},
+  {"name":"Azure provisioning failure overrides power state","adapter":"cloud","file":"cloud","provider":"azure","want":["CLOUD001"]},
+  {"name":"Yandex Cloud error alongside stopped instance","adapter":"cloud","file":"cloud","provider":"yandex","want":["CLOUD001"]},
+  {"name":"Selectel error alongside build","adapter":"cloud","file":"cloud","provider":"selectel","want":["CLOUD001"]},
+  {"name":"VK Cloud unknown state alongside shutoff","adapter":"cloud","file":"cloud","provider":"vk","want":["CLOUD002"]}
 ]

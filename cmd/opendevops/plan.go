@@ -25,6 +25,19 @@ func targetFlags(fs *flag.FlagSet, opts *planner.Options) {
 	fs.StringVar(&opts.Namespace, "namespace", "default", "Kubernetes, Helm and telemetry namespace")
 	fs.StringVar(&opts.Context, "context", "", "explicit kubeconfig context for live cluster checks")
 	fs.StringVar(&opts.Snapshots, "snapshots", "", "directory of Kubernetes, Helm, GitOps or telemetry JSON snapshots")
+	fs.StringVar(&opts.CloudSnapshots, "cloud-snapshots", "", "directory of per-provider VM inventory JSON files")
+	fs.StringVar(&opts.AWS.Account, "aws-profile", "", "AWS CLI profile for EC2 status checks")
+	fs.StringVar(&opts.AWS.Location, "aws-region", "", "AWS region")
+	fs.StringVar(&opts.GCP.Account, "gcp-project", "", "Google Cloud project ID")
+	fs.StringVar(&opts.GCP.Location, "gcp-zone", "", "Google Compute Engine zone")
+	fs.StringVar(&opts.Azure.Account, "azure-subscription", "", "Azure subscription UUID")
+	fs.StringVar(&opts.Azure.Location, "azure-group", "", "Azure resource group")
+	fs.StringVar(&opts.Yandex.Account, "yandex-profile", "", "Yandex Cloud CLI profile")
+	fs.StringVar(&opts.Yandex.Location, "yandex-folder", "", "Yandex Cloud folder ID")
+	fs.StringVar(&opts.Selectel.Account, "selectel-cloud", "", "Selectel OpenStack project profile")
+	fs.StringVar(&opts.Selectel.Location, "selectel-region", "", "Selectel OpenStack region")
+	fs.StringVar(&opts.VK.Account, "vk-cloud", "", "VK Cloud OpenStack project profile")
+	fs.StringVar(&opts.VK.Location, "vk-region", "", "VK Cloud OpenStack region")
 	fs.StringVar(&opts.PrometheusURL, "prometheus", "", "Prometheus origin for up samples")
 	fs.StringVar(&opts.LokiURL, "loki", "", "Loki origin for error-pattern logs")
 	fs.StringVar(&opts.GrafanaURL, "grafana", "", "Grafana origin for namespace annotations")
@@ -114,6 +127,14 @@ func runPlan(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 
 func (r taskReport) printResults(out io.Writer) {
 	printInfrastructure(out, r.Infrastructure)
+	for _, s := range r.Inventory {
+		fmt.Fprintf(out, "%s | VMs: %d | running: %d | stopped: %d | transitional: %d | failed: %d | unknown: %d",
+			s.Provider, s.Total, s.Running, s.Stopped, s.Transitional, s.Failed, s.Unknown)
+		if s.Total == 0 {
+			fmt.Fprint(out, " | no instances returned")
+		}
+		fmt.Fprintln(out)
+	}
 	for _, s := range r.Telemetry {
 		unit := map[string]string{"prometheus": "series", "loki": "error-pattern lines", "grafana": "annotations"}[s.Kind]
 		fmt.Fprintf(out, "%s | %s: %d | pods with signals: %d", s.Kind, unit, s.Count, s.AffectedPods)

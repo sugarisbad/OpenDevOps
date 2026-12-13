@@ -14,7 +14,7 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parents[1]
 RULES = set("""
     ANS001 ANS002 CI001 CI002 CI003 CI004 CTR001 CTR002 GITOPS001 HELM001 HELM002
-    IAC001 IMG001 K8S001 K8S002 POD001 POD002 POD003 POD004 OBS001 OBS002 OBS003
+    IAC001 IMG001 K8S001 K8S002 POD001 POD002 POD003 POD004 OBS001 OBS002 OBS003 CLOUD001 CLOUD002
 """.split())
 
 
@@ -25,6 +25,8 @@ def fixture(case):
     path = "examples/" + case["file"] if "file" in case else "-"
     if adapter == "compare":
         return ["terraform", "--file", path, "--compare", "examples/" + case["compare"]]
+    if adapter == "cloud":
+        return ["plan", "--cloud-snapshots", path, "--run", "Check " + case["provider"]]
     if adapter == "telemetry":
         request = "Check Prometheus, Loki and Grafana"
         if case.get("rollout"):
@@ -69,6 +71,12 @@ def check(executable, sandbox):
         args.insert(1, "--fail-on-finding")
         stdin = "yes\n" if args[0] == "plan" else case.get("input", "")
         data = report(args, int(bool(case["want"])), stdin)
+        if case.get("adapter") == "cloud":
+            row, = data["inventory"]
+            if row["provider"] != case["provider"] or "synthetic-private" in json.dumps(data):
+                raise ValueError("Wrong cloud scope or unredacted inventory")
+            if sum(row[k] for k in ("running", "stopped", "transitional", "failed", "unknown")) != row["total"]:
+                raise ValueError("Cloud instance counts do not add up")
         if case.get("adapter") == "telemetry":
             if len(data["telemetry"]) != 3 or "synthetic-private" in json.dumps(data):
                 raise ValueError("Missing summary or raw telemetry in report")

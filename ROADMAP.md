@@ -1,6 +1,6 @@
 # OpenDevOps roadmap
 
-**Current release: [v1.4.0 — Prometheus, Loki and Grafana](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.4.0).** See [acceptance results](CHANGELOG.md), [supported platforms](docs/support.md) and the [v1 compatibility contract](docs/compatibility.md). Next: [AWS, Google Cloud and Azure](https://github.com/sugarisbad/OpenDevOps/issues/12).
+**Current release: [v1.4.0 — Prometheus, Loki and Grafana](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.4.0).** See [acceptance results](CHANGELOG.md), [supported platforms](docs/support.md) and the [v1 compatibility contract](docs/compatibility.md). Next: [VM inventory across six clouds](https://github.com/sugarisbad/OpenDevOps/issues/12).
 
 Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones) to find a release. Each tracking issue has an editable task list. Check off work there as it merges and update this list at release time. Versions indicate intended order, not deadlines.
 
@@ -12,7 +12,7 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 | 1.2.0 | [Shipped: tool calling and investigation loop](docs/chat.md#multi-step-investigations) | [#9](https://github.com/sugarisbad/OpenDevOps/issues/9) · Typed tools, bounded follow-up checks and stop conditions |
 | 1.3.0 | [Shipped: sessions and investigation history](docs/sessions.md) | [#10](https://github.com/sugarisbad/OpenDevOps/issues/10) · Opt-in persistence, redaction, expiry and resume |
 | 1.4.0 | [Shipped: Prometheus, Grafana and Loki](docs/observability.md) | [#11](https://github.com/sugarisbad/OpenDevOps/issues/11) · Correlate bounded metrics and logs with deployment evidence |
-| 1.5.0 | AWS, Google Cloud and Azure resources | [#12](https://github.com/sugarisbad/OpenDevOps/issues/12) · Scoped inventory, health and guarded operations |
+| 1.5.0 | [AWS, Google Cloud, Azure, Yandex Cloud, Selectel and VK Cloud](docs/cloud.md) | [#12](https://github.com/sugarisbad/OpenDevOps/issues/12) · Scoped VM inventory, health and write precondition assessment |
 | 1.6.0 | SSH and Linux server management | [#13](https://github.com/sugarisbad/OpenDevOps/issues/13) · Verified hosts and typed service, disk and resource checks |
 | 1.7.0 | Terraform and Ansible execution | [#14](https://github.com/sugarisbad/OpenDevOps/issues/14) · Reviewed inputs, approval, guarded execution and recovery |
 | 1.8.0 | Proposed fixes and pull requests | [#15](https://github.com/sugarisbad/OpenDevOps/issues/15) · Test local patches and publish after review |

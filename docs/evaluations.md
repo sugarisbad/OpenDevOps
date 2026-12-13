@@ -33,6 +33,12 @@ The first command compares the complete ordered list for each case. The benchmar
 | OBS001 | At least one Prometheus `up` series ends its in-window samples at zero |
 | OBS002 | Loki returns at least one in-scope line matching `error`, `fatal` or `panic`, ignoring case |
 | OBS003 | A pod with Kubernetes evidence matches both a down target and a log signal by namespace and exact name in the same batch |
+| CLOUD001 | A selected provider reports one or more failed or impaired VMs |
+| CLOUD002 | One or more VM states cannot be confidently classified for a selected provider |
+
+The [six cloud fixtures](../examples/cloud) represent 16 VMs. AWS has a failed system check on a running instance, Azure has a provisioning failure, and Yandex Cloud and Selectel each report an error. VK Cloud has an unknown state. Google Cloud includes stopped and provisioning instances without a finding. The [combined replay](cloud.md) emits four `CLOUD001` and one `CLOUD002`. Each rule counts affected provider scopes, not individual VMs. These synthetic tests do not establish live account access or guest health.
+
+On Windows x64, the v1.5 candidate also invoked OpenStackClient 10.7.0 against a temporary loopback identity and compute API with two project profiles. The Selectel test profile returned `ACTIVE` and the VK Cloud test profile returned `ERROR`. Only VK Cloud produced `CLOUD001`. The request trace showed separate authentication and server lists, with no image or flavor lookups. The Yandex Cloud CLI 1.52.0 check only validated command flags with `--help`. No production API or cloud credentials were used.
 
 The [telemetry replay](observability.md#replay-a-synthetic-outage) uses the 15 minutes ending `2026-01-15T12:15:00Z`. Four cases cover isolated telemetry, a matching rollout, a different namespace and recovery. The six-source replay expects `HELM001`, `POD001`, `POD003`, `OBS001`, `OBS002` and `OBS003` in order. A recovered scrape and empty Loki and Grafana responses produce no findings. Empty data does not establish health. The transport tests use local HTTP servers to verify request scope, timeout handling, response limits and credential isolation.
 

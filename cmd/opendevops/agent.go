@@ -18,15 +18,20 @@ const maxBatches = 3
 // Prevent the model from expanding a snapshot replay to live sources. A file
 // or named GitOps adapter must be explicitly attached before it is offered.
 func availableChecks(opts planner.Options, seen map[planner.Kind]bool) []planner.Kind {
+	cloudReplayOnly := opts.CloudSnapshots != "" && opts.Snapshots == "" && opts.Context == ""
 	return slices.DeleteFunc(planner.Kinds(), func(k planner.Kind) bool {
 		if seen[k] {
 			return true
 		}
 		switch k {
 		case planner.Git, planner.Docker:
-			return opts.Snapshots != ""
+			return opts.Snapshots != "" || opts.CloudSnapshots != ""
+		case planner.AWS, planner.GCP, planner.Azure, planner.Yandex, planner.Selectel, planner.VK:
+			return !opts.HasCloud(k)
+		case planner.Pods, planner.Releases:
+			return cloudReplayOnly
 		case planner.Events:
-			return seen[planner.Pods]
+			return seen[planner.Pods] || cloudReplayOnly
 		case planner.Terraform:
 			return opts.TerraformFile == ""
 		case planner.OpenTofu:
@@ -34,7 +39,7 @@ func availableChecks(opts planner.Options, seen map[planner.Kind]bool) []planner
 		case planner.Ansible:
 			return opts.AnsibleFile == ""
 		case planner.ArgoCD, planner.Flux, planner.HelmRelease:
-			return opts.Name == ""
+			return opts.Name == "" || cloudReplayOnly
 		case planner.Prometheus, planner.Loki, planner.Grafana:
 			return !opts.HasTelemetry(k)
 		}

@@ -49,6 +49,7 @@ func (complete Complete) Explain(ctx context.Context, question, summary string) 
 
 const routing = `Classify the request. Return ONLY a JSON array of check names, no arguments or prose.
 Available checks: git (tracked changes), docker (container health), pods, events, releases (Helm), terraform, opentofu, ansible, argocd, flux, helmrelease, prometheus (scrape health), loki (log errors), grafana (annotations).
+Cloud VM inventory checks: aws, gcp (Google Cloud), azure, yandex, selectel, vk (VK Cloud).
 For a question asking for advice, a follow-up about results, an unsupported request or a request to change something, return [].
 Examples:
 Check my containers => ["docker"]

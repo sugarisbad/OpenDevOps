@@ -8,6 +8,8 @@ OpenDevOps uses the configured local Git, Docker, kubectl and Helm installations
 
 The optional AWS profile name and Google Cloud project ID are saved in `config.json` for kubectl and Helm authentication plugins. Do not enter cloud keys. If you request a login, the AWS or Google Cloud CLI manages the credentials.
 
+[VM inventory](docs/cloud.md) runs installed provider CLIs after confirmation. Use trusted executables and profile files. OpenStack runs from your home directory so a checkout's `clouds.yaml` cannot override your user configuration. Check the project and region behind each profile. The local preview and JSON steps show scope values or snapshot paths. Keep raw VM snapshots private; the inventory report contains counts rather than VM names, addresses or metadata.
+
 [Telemetry checks](docs/observability.md) send each service's optional environment bearer token to its configured origin after confirmation. Use read-only credentials and verify the host and namespace. Raw responses can contain private log lines and labels; keep saved inputs outside the repository. Reports omit raw telemetry but show plan targets and local deployment evidence.
 
 `check-api` reads metadata from the selected provider without testing credits. `--ask` sends your question verbatim and a summary of matched rules. In [model-assisted chat](docs/chat.md), the provider can receive your message before the plan appears. Keep sensitive data out of messages. Local inference uses a loopback connection without credentials, redirects or proxies; choose a trusted server and verify its own forwarding policy.
