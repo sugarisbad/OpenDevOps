@@ -6,6 +6,8 @@
 - Check a named systemd service (`LNX001`), root filesystem usage (`LNX002`) and CPU, memory and I/O stalls (`LNX003`). Include successful measurements in the optional `linux` report field.
 - Replay incident and healthy text snapshots with `--linux-snapshots DIR`. See [upgrade and rollback](docs/migration.md).
 
+[v1.6.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.6.0) passed [CI](https://github.com/sugarisbad/OpenDevOps/actions/runs/49110642860), [disposable Ubuntu SSH integration](https://github.com/sugarisbad/OpenDevOps/actions/runs/49110642871), [JSON validation and five native install, upgrade and replay checks](https://github.com/sugarisbad/OpenDevOps/actions/runs/49110697327), [AMD64 and ARM64 Debian packaging](https://github.com/sugarisbad/OpenDevOps/actions/runs/49111051163) and [isolated Kubernetes integration](https://github.com/sugarisbad/OpenDevOps/actions/runs/49110642851). The [regression set](docs/evaluations.md) covers 42 scenarios and 27 rule IDs.
+
 ## 1.5.0
 
 - Inspect [VM inventories](docs/cloud.md) for AWS, Google Cloud, Azure, Yandex Cloud, Selectel and VK Cloud using explicit scopes and provider-managed authentication. Replay saved responses with `--cloud-snapshots DIR`.
