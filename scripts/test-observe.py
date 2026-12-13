@@ -66,6 +66,47 @@ def kube_command(env, *args):
             "--namespace", NAMESPACE, *args]
 
 
+def prepare_images(env):
+    """Keep registry downloads out of the readiness and recovery deadlines."""
+    preview = json.loads(subprocess.check_output(
+        ["./opendevops", "observe", "--kubeconfig", env["KUBECONFIG"], "--context", CONTEXT,
+         "--namespace", NAMESPACE, "--name", "demo", "--admin-secret", ADMIN_SECRET, "--json"],
+        env=env, timeout=15, stderr=subprocess.DEVNULL,
+    ))
+    images = [container["image"] for obj in preview["objects"] if obj["kind"] == "Deployment"
+              for container in obj["spec"]["template"]["spec"]["containers"]]
+    allowed = {"docker.io/prom/prometheus", "docker.io/prom/alertmanager",
+               "docker.io/grafana/loki", "docker.io/grafana/grafana"}
+    if (preview["status"] != "preview" or len(images) != 4
+            or {image.partition("@")[0] for image in images} != allowed
+            or not all(re.fullmatch(r"[^@]+@sha256:[0-9a-f]{64}", image) for image in images)):
+        raise CheckFailed("Expected the four pinned monitoring images")
+    for image in images:
+        name = image.split("@")[0]
+        for attempt in range(1, 4):
+            try:
+                result = subprocess.run(
+                    ["docker", "exec", "opendevops-observe-control-plane",
+                     "crictl", "--timeout=90s", "pull", image],
+                    env=env, capture_output=True, timeout=100,
+                )
+                if result.returncode == 0:
+                    print(f"Prepared {name}")
+                    break
+                reason = "pull failed"
+                for marker in (b"429", b"toomanyrequests", b"unauthorized", b"not found",
+                               b"timeout", b"no such host", b"connection reset", b"503"):
+                    if marker in result.stderr.lower():
+                        reason = marker.decode()
+                        break
+            except subprocess.TimeoutExpired:
+                reason = "timeout"
+            print(f"{name}: {reason} (attempt {attempt}/3)")
+            if attempt == 3:
+                raise CheckFailed(f"Cannot prepare {name} in the disposable cluster")
+            time.sleep(5 * attempt)
+
+
 def kubectl(env, *args, body=None, timeout=30):
     return subprocess.check_output(
         kube_command(env, *args), env=env, timeout=timeout, stderr=subprocess.DEVNULL,
@@ -348,6 +389,7 @@ def main():
     env = None
     try:
         env = test_environment()
+        prepare_images(env)
         exercise(env)
     except Exception as exc:
         if env:
