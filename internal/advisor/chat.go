@@ -56,7 +56,7 @@ func (complete Complete) Route(ctx context.Context, question string) ([]planner.
 		text = strings.TrimSuffix(strings.TrimPrefix(text, "```json\n"), "\n```")
 	}
 	var kinds []planner.Kind
-	if len(text) > 1024 || json.Unmarshal([]byte(text), &kinds) != nil || kinds == nil || len(kinds) > 11 {
+	if len(text) > 1024 || json.Unmarshal([]byte(text), &kinds) != nil || kinds == nil || len(kinds) > len(planner.Kinds()) {
 		return nil, errors.New("invalid model selection; no checks ran. Try /ask for advice or --provider offline for keyword checks")
 	}
 	return kinds, nil

@@ -12,4 +12,6 @@ The optional AWS profile name and Google Cloud project ID are saved in `config.j
 
 The planner maps keywords to built-in checks. Its preview does not contact the selected tools or OpenAI. Use explicit cluster targets and review the plan before confirming. Pod JSON, Terraform plans and event logs may contain credentials or private configuration. Keep real inputs out of the repository and share only synthetic fixtures.
 
+`chat --agent` and `/agent` expose only the read-only `inspect` function. The model sees the question, available check types and aggregate results. The CLI rejects additional arguments, requires separate confirmation for each batch and never executes model-generated text. Check the printed steps before relying on any model claim.
+
 Only [change scale --run](docs/changes.md) can write to a cluster. Restrict its Kubernetes identity to `get` and `patch` on the intended `deployments/scale` resource. Protect the CLI's stdin, kubectl executable, kubeconfig and local configuration directory. The one-time approval binds a change to an observed resource; it is not an identity check. The local audit trail is redacted and writable by the local user.

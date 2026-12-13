@@ -42,3 +42,20 @@ The fixtures are regression tests for known patterns. They are small, hand-autho
 The [local triage pilot](../evaluations/triage/README.md) compares three ways of choosing between two findings. Across 10 synthetic incidents presented in both orders, the first reported finding matched the label in 10/20 trials, a workload-first heuristic in 18/20, and FLAN-T5-small in 8/20. The [full results](../evaluations/triage/results.json) include every prompt, response and token count. This experiment runs separately from Go tests and does not measure OpenAI performance.
 
 Future work: have independent reviewers grade the usefulness of free-form verification steps, unsupported claims and unnecessary changes on a more diverse set of incidents.
+
+## Investigation loop
+
+Run the [scripted comparison](../cmd/opendevops/agent_test.go) without API credentials or a cluster:
+
+```sh
+go test -v -run '^TestAgent' ./cmd/opendevops
+go test -v -run 'Tools|InspectArguments' ./internal/advisor
+```
+
+Both paths use **“Investigate the failed Helm release”** and the [same rollout snapshots](../examples/rollout). Single-turn offline matching selects Helm and reports `HELM001`. A local HTTP test double requests Helm, then requests pods and events after receiving the failed-release count. Two confirmations and three model requests produce `HELM001`, `POD001` and `POD003`. Declining the second batch preserves the Helm report and prevents pod collection and the third request.
+
+This tests the transport, scope limits, consent, evidence boundary and control flow. The follow-up choice is scripted. It does not show that a model chooses the right checks or outperforms a single request: asking for a rollout directly also finds all three signals. The adapter tests use simulated responses for both API formats.
+
+### Local smoke test
+
+On Windows x64, a manual test used llama.cpp `b13171`, Qwen2.5 0.5B Instruct `Q4_K_M`, a 4,096-token context and temperature zero. The server exposed the model as `qwen2.5:0.5b`. With the rollout snapshots and `--namespace staging`, the request `Inspect pods and events to find a possible resource issue.` proposed pods and events, followed by releases, then returned text. `Investigate the failed rollout` grouped all three checks into one batch. Even a request to check Helm first sometimes produced a single combined batch. These observations verify local function calling, not adherence to a preferred order or the correctness of advice.

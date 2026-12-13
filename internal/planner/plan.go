@@ -33,6 +33,9 @@ const (
 
 var checkOrder = []Kind{Git, Docker, Pods, Events, Releases, Terraform, OpenTofu, Ansible, ArgoCD, Flux, HelmRelease}
 
+// Kinds returns the public read-only catalog in execution order.
+func Kinds() []Kind { return slices.Clone(checkOrder) }
+
 type Options struct {
 	Namespace, Context, Snapshots, TerraformFile string
 	OpenTofuFile, AnsibleFile, Name              string

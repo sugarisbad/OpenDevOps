@@ -1,0 +1,114 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/sugarisbad/OpenDevOps/internal/advisor"
+	"github.com/sugarisbad/OpenDevOps/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/internal/planner"
+)
+
+const maxBatches = 3
+
+// Prevent the model from expanding a snapshot replay to live sources. A file
+// or named GitOps adapter must be explicitly attached before it is offered.
+func availableChecks(opts planner.Options, seen map[planner.Kind]bool) []planner.Kind {
+	return slices.DeleteFunc(planner.Kinds(), func(k planner.Kind) bool {
+		if seen[k] {
+			return true
+		}
+		switch k {
+		case planner.Git, planner.Docker:
+			return opts.Snapshots != ""
+		case planner.Events:
+			return seen[planner.Pods]
+		case planner.Terraform:
+			return opts.TerraformFile == ""
+		case planner.OpenTofu:
+			return opts.OpenTofuFile == ""
+		case planner.Ansible:
+			return opts.AnsibleFile == ""
+		case planner.ArgoCD, planner.Flux, planner.HelmRelease:
+			return opts.Name == ""
+		}
+		return false
+	})
+}
+
+// investigate runs a finite series of independently approved, read-only plans.
+// Each provider request is stateless and only receives aggregate observations.
+func (c *chat) investigate(ctx context.Context, question string) error {
+	if c.decide == nil {
+		return noModel
+	}
+	if strings.TrimSpace(question) == "" {
+		return errors.New("usage: /agent QUESTION")
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	fmt.Fprintln(c.prompts, "Investigation | up to 3 confirmed batches and 4 model calls. Check names and finding counts go to the model.")
+	// Scope entered at a target prompt applies only to this investigation.
+	session := *c
+	session.agent = true
+	var history strings.Builder
+	fmt.Fprintf(&history, "Question: %s\nCompleted observations:\n", question)
+	seen := map[planner.Kind]bool{}
+	var findings []analysis.Finding
+	var inputTokens, outputTokens int
+	for batch := 0; batch <= maxBatches; batch++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		var available []planner.Kind
+		if batch < maxBatches {
+			available = availableChecks(session.opts, seen)
+		}
+		step, err := c.decide(ctx, history.String(), available)
+		if err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		inputTokens += step.InputTokens
+		outputTokens += step.OutputTokens
+		if len(step.Checks) == 0 && strings.TrimSpace(step.Text) != "" {
+			step.InputTokens, step.OutputTokens = inputTokens, outputTokens
+			printAdvice(c.out, &step.Advice)
+			return nil
+		}
+		if step.Text != "" || len(step.Checks) == 0 {
+			return errors.New("expected a single inspect call or final answer")
+		}
+		if err := planner.ValidateKinds(step.Checks); err != nil {
+			return err
+		}
+		for _, k := range step.Checks {
+			if seen[k] {
+				return errors.New("repeated check requested; stopped before collection")
+			}
+			if len(available) == 0 {
+				return errors.New("expected a final answer")
+			}
+			if !slices.Contains(available, k) {
+				return errors.New("requested check outside investigation scope")
+			}
+			seen[k] = true
+		}
+		fmt.Fprintf(c.prompts, "\nBatch %d/%d\n", batch+1, maxBatches)
+		result, err := session.collect(ctx, step.Checks)
+		if err != nil {
+			c.summary = ""
+			return err
+		}
+		fmt.Fprintf(&history, "%v: %s\n", step.Checks, advisor.Summary(result.Findings))
+		findings = append(findings, result.Findings...)
+		c.summary = advisor.Summary(findings)
+	}
+	return errors.New("investigation budget exhausted")
+}

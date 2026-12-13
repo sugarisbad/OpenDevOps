@@ -32,6 +32,17 @@ opendevops chat
 
 Replace `qwen2.5:7b` with an installed ID. [Chat and local models](docs/chat.md) covers LM Studio, llama.cpp, OpenAI and the information shared with each provider.
 
+## Let the model choose the next check
+
+With a model that supports function calling, use `/agent` in chat, or run this example from a checkout:
+
+```sh
+opendevops chat --agent --snapshots examples/rollout --namespace staging \
+  "Inspect Helm releases first. If one failed, check pods and events. What should I verify?"
+```
+
+The CLI asks for `yes` before **each** batch. The model receives check names and aggregate rule counts and can request another check or explain the evidence. [Investigation limits and examples](docs/chat.md#multi-step-investigations)
+
 ## Preview a Deployment scale change
 
 ```sh
@@ -104,7 +115,7 @@ The Helm timeout is the last error in the log. The earlier image pull failure gi
 
 ## Install
 
-Download [v1.1.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.1.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
+Download [v1.2.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.2.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
 
 ### Linux
 
@@ -112,13 +123,13 @@ No Go toolchain is required. Choose your architecture with `uname -m`.
 
 | Architecture | Debian / Ubuntu | Standalone Linux |
 |---|---|---|
-| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.1.0/opendevops_1.1.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.1.0/opendevops-linux-amd64) |
-| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.1.0/opendevops_1.1.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.1.0/opendevops-linux-arm64) |
+| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.2.0/opendevops_1.2.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.2.0/opendevops-linux-amd64) |
+| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.2.0/opendevops_1.2.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.2.0/opendevops-linux-arm64) |
 
 On Debian or Ubuntu, run these commands from the directory containing the downloaded package:
 
 ```sh
-sudo apt install "./opendevops_1.1.0_$(dpkg --print-architecture).deb"
+sudo apt install "./opendevops_1.2.0_$(dpkg --print-architecture).deb"
 opendevops version
 ```
 
@@ -127,7 +138,7 @@ See the [Linux installation guide](docs/linux.md) for checksum verification, a s
 ### Go
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.1.0
+go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.2.0
 opendevops version
 ```
 
