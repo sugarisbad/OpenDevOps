@@ -15,7 +15,7 @@ import (
 	"github.com/sugarisbad/OpenDevOps/v2/internal/session"
 )
 
-const chatHelp = `Describe an investigation, e.g. "Review my Git changes" or "Check Docker".
+const chatHelp = `Describe a read-only investigation, e.g. "Review my Git changes" or "Check Docker".
 Try "Check CI", "Create a release checklist", "Run a team investigation",
 "Investigate an incident", "Scale the deployment" or "Fix the Dockerfile".
 Type /do to list dialogs. Supply targets separately; never put secrets in messages.
