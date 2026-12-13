@@ -8,7 +8,7 @@ Choose a client: [OpenCode V2](#opencode-v2) · [VS Code](#vs-code-with-github-c
 
 **Model Context Protocol (MCP)** lets an application discover tools, see their arguments and call them. Your application is the client. It starts `opendevops mcp --serve` as a **separate process** and exchanges JSON over the process's standard input and output (stdio). There is no port, URL or daemon to start first. Asking OpenDevOps chat about MCP shows instructions; chat cannot host this connection.
 
-OpenDevOps v2.4.0 reads **local snapshots only** and returns rule counts. It needs no model, API key, SSH connection or provider CLI for replay. Your client may send your prompt and tool results to its own model. Other tools it has, such as a shell, have separate permissions. Disable them in the client if you want to restrict the investigation to MCP.
+OpenDevOps v2.5.0 reads **local snapshots only** and returns rule counts. It needs no model, API key, SSH connection or provider CLI for replay. Your client may send your prompt and tool results to its own model. Other tools it has, such as a shell, have separate permissions. Disable them in the client if you want to restrict the investigation to MCP.
 
 ## 1. Prepare the executable and sample files
 
@@ -33,7 +33,7 @@ opendevops.exe mcp --help
 Resolve-Path .\examples\rollout, .\examples\linux\incident
 ```
 
-Expect `opendevops 2.4.0`, help mentioning `--serve` and `--allow`, and these inputs:
+Expect `opendevops 2.5.0`, help mentioning `--serve` and `--allow`, and these inputs:
 
 | Directory | Files used in the example |
 |---|---|

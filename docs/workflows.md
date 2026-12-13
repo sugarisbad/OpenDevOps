@@ -1,18 +1,18 @@
-# Using OpenDevOps in chat · v2.4.0
+# Using OpenDevOps in chat · v2.5.0
 
 **English** · [Русский](workflows.ru.md) · [Knowledge base](README.md) · [Manual](manual.md) · [Local tools](tools.md) · [Home](../README.md)
 
 ## Install and try it
 
-Download the [v2.4.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.4.0) and follow the [installation and checksum instructions](how-to.md#install), or use Go 1.26+:
+Download the [v2.5.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.5.0) and follow the [installation and checksum instructions](how-to.md#install), or use Go 1.26+:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.4.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.5.0
 opendevops version
 opendevops chat
 ```
 
-Expect `opendevops 2.4.0`. If using the Windows binary directly, replace `opendevops` with `.\opendevops-windows-amd64.exe`.
+Expect `opendevops 2.5.0`. If using the Windows binary directly, replace `opendevops` with `.\opendevops-windows-amd64.exe`.
 
 On first use, including upgrades from older settings, `opendevops` and `opendevops chat` without arguments open the full wizard in a terminal:
 
@@ -24,10 +24,10 @@ At `>` type `Show CLI version`, then `/do` to list dialogs. Type `/exit` to leav
 
 ## Try it without a cluster, model or credentials
 
-**Offline** means no model. Live checks can still contact services after confirmation. To try the examples below without a cluster or credentials, download the [sample repository](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.4.0.zip), extract it and open a terminal in the folder containing `examples`. Or use Git:
+**Offline** means no model. Live checks can still contact services after confirmation. To try the examples below without a cluster or credentials, download the [sample repository](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.5.0.zip), extract it and open a terminal in the folder containing `examples`. Or use Git:
 
 ```sh
-git clone --branch v2.4.0 --depth 1 https://github.com/sugarisbad/OpenDevOps.git
+git clone --branch v2.5.0 --depth 1 https://github.com/sugarisbad/OpenDevOps.git
 cd OpenDevOps
 opendevops chat --provider offline --snapshots examples/rollout --namespace staging
 ```
@@ -40,7 +40,7 @@ Try each request at `>`. Enter each answer on its own line **when prompted**:
 | `Check CI` | `examples/ci/failed.json` → `yes` | Two failed or timed-out jobs, one cancelled |
 | `Diagnose a saved log` | `examples/rollout.log` → `yes` | `POD002` image pull failure |
 | `Review a saved patch` | `file` → `examples/deployment.diff` → `yes` | Findings for the patch |
-| `Create a release checklist` | `v2.4.0` → `file` → `examples/deployment.diff` → `yes` | Markdown checklist; no release is published |
+| `Create a release checklist` | `v2.5.0` → `file` → `examples/deployment.diff` → `yes` | Markdown checklist; no release is published |
 | `Run a team investigation` | `pods,events,releases` → `yes` | Aggregate rollout report |
 | `Investigate an incident` | `checkout` → `2` → `3` → `pods,events,releases` → `yes` | `diagnosed`: two desired replicas, one below target |
 
