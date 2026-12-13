@@ -15,6 +15,7 @@
 | Deploying an application to Kubernetes | [Deployment, Ingress, data services and recovery](platform.md) · [Инструкция на русском](platform.ru.md) |
 | Shipping an application from Git | [CI/CD, GitOps and guarded rollouts](delivery.md) · [Инструкция на русском](delivery.ru.md) |
 | Operating a cluster | [Install monitoring, review capacity and plan maintenance](observe.md) · [Инструкция на русском](observe.ru.md) |
+| Preparing cloud infrastructure | [Terraform and K3s for AWS, GCP, Azure, Selectel and VK Cloud](infra.md) · [Инструкция на русском](infra.ru.md) |
 | On call for a failed rollout | [Inspect pods, events and Helm](planning.md#replay-a-rollout-offline) → [Match metrics and logs](observability.md) → [Check desired capacity](incidents.md) |
 | Reviewing a pull request | [Review the diff](manual.md#review) → [Annotate changed lines](automation.md#annotate-a-pull-request) → [Check failed jobs](automation.md#find-failed-jobs) |
 | Maintaining infrastructure | [Compare plans](infrastructure.md#compare-terraform-and-opentofu) → [Check GitOps status](infrastructure.md#inspect-a-gitops-resource) → [Run parallel checks](team.md) |

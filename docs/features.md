@@ -12,7 +12,7 @@
 | Accounts and live targets | [Connections](connections.md) | [Подключения](connections.ru.md) |
 | External assistants | [MCP guide](mcp.md) | [Руководство по MCP](mcp.ru.md) |
 
-OpenDevOps reviews changes, provisions clusters, deploys applications and diagnoses failures. A model is optional. **31 chat dialogs** guide tasks, **23 read-only planner checks** collect evidence, and **27 deterministic rules** identify symptoms. These are separate catalogs: a single rollout request can run three checks and produce several findings.
+OpenDevOps reviews changes, provisions clusters, deploys applications and diagnoses failures. A model is optional. **32 chat dialogs** guide tasks, **23 read-only planner checks** collect evidence, and **27 deterministic rules** identify symptoms. These are separate catalogs: a single rollout request can run three checks and produce several findings.
 
 ## Platforms, setup and providers
 
@@ -47,6 +47,7 @@ Type `/do` to list dialogs. Use `/do NAME` to bypass language matching. The CLI 
 | `/do delivery` | `delivery` | [Export Docker, CI and GitOps files](delivery.md) from a local Git project for review. |
 | `/do rollout` | `rollout` | Change one Deployment container image; verify readiness and conditionally restore the previous image. |
 | `/do observe` | `observe` | [Install monitoring](observe.md) with a dashboard and optional Slack and Telegram alerts. |
+| `/do infra` | `infra` | [Export a cloud project](infra.md) for managed Kubernetes or K3s. Terraform and Ansible run separately. |
 | `/do ops` | `ops` | Inspect node capacity and estimate costs. Plan a minor upgrade or node maintenance. |
 | `/do settings` | `setup --status` | Show effective settings, key source, saved cloud defaults and current chat provider. |
 | `/do provider` | `setup --provider` | Save provider and, for local use, URL and model ID. The current chat keeps its provider. |

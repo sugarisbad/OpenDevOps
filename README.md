@@ -44,6 +44,8 @@ To prepare a repository for delivery, ask `Set up CI/CD`. Review the Dockerfile,
 
 Ask `Set up monitoring` for a test stack with a Grafana dashboard, or `Plan cluster maintenance` to inspect node capacity, project compute charges and review upgrade constraints. [Monitoring and maintenance guide](docs/observe.md).
 
+Ask `Create cloud infrastructure` to prepare [AWS, Google Cloud, Azure, Selectel or VK Cloud](docs/infra.md) projects. Choose managed Kubernetes or K3s on VMs, review the estimated cost and export a Terraform project. Apply it separately, then use `ops` to verify readiness.
+
 ## Try it offline
 
 Extract the [v2.6.0 source ZIP](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.6.0.zip) or use your checkout. In the directory containing [examples/](examples/), run:

@@ -18,6 +18,7 @@ import (
 const chatHelp = `Describe a read-only investigation, e.g. "Review my Git changes" or "Check Docker".
 Try "Check CI", "Create a release checklist", "Run a team investigation",
 "Investigate an incident", "Scale the deployment" or "Fix the Dockerfile".
+For a local project, try "Create cloud infrastructure" («Разверни инфраструктуру в облаке»).
 For Yandex Cloud, try "Provision a Kubernetes cluster" or "Destroy the cluster".
 Можно также сказать «Создай кластер Kubernetes» или «Удали кластер».
 For an existing cluster, try "Deploy an application" or «Разверни приложение».

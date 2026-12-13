@@ -9,9 +9,12 @@ import (
 // Kubernetes pod" nor "delete a pod in the cluster" selects that dialog.
 const (
 	clusterPrefix    = `^(please |пожалуйста,? )?`
-	clusterModifiers = `((a|the|my|our|new|managed|ha|yandex cloud|yandex|yc|мне|мой|наш|новый|управляемый|отказоустойчивый) )*`
+	clusterCreate    = clusterPrefix + `(provision|create|deploy|set up|spin up|launch|build|создай|создайте|разверни|разверните|подними|поднимите|установи) `
+	clusterModifiers = `((an?|the|my|our|new|managed|ha|yandex cloud|yandex|yc|мне|мой|наш|новый|управляемый|отказоустойчивый) )*`
 	clusterPlatform  = `(kubernetes|k8s|k3s|кубернет[еи]с)`
 	clusterObject    = `(` + clusterPlatform + `[ -])?(cluster|кластер)`
+	infraCloud       = `(aws|amazon web services|gcp|google cloud|(microsoft )?azure|ажур(е|а)?|selectel|селектел(а|е)?|vk|вк)`
+	infraObject      = `(` + clusterObject + `( ` + clusterPlatform + `)?|infrastructure( from scratch)?|инфраструктуру( с нуля)?)`
 )
 
 // Workflow names select local dialogs, never command lines or check kinds.
@@ -22,8 +25,11 @@ var workflows = []struct {
 }{
 	{"observe", words(clusterPrefix + `((set up|configure) (cluster )?monitoring|(настрой|настройте) (мне )?мониторинг)`)},
 	{"ops", words(clusterPrefix + `(plan (the )?cluster maintenance|(спланируй|спланируйте) обслуживание кластера)`)},
-	{"provision", words(clusterPrefix + `(provision|create|deploy|set up|spin up|launch|build|создай|создайте|разверни|разверните|подними|поднимите|установи) ` +
-		clusterModifiers + `(` + clusterObject + `|` + clusterPlatform + `($| (in|on|в|на))|infrastructure from scratch|инфраструктуру с нуля)`)},
+	// Match cloud project requests before the broader Yandex Cloud dialog.
+	{"infra", words(clusterCreate + clusterModifiers + `(cloud infrastructure|infrastructure in the cloud|облачную инфраструктуру|инфраструктуру в облаке|` +
+		`(` + infraObject + `|` + clusterPlatform + `) (in|on|в|на) (облаке )?` + infraCloud + `|` +
+		infraCloud + ` (cloud )?(managed )?` + infraObject + `)`)},
+	{"provision", words(clusterCreate + clusterModifiers + `(` + clusterObject + `|` + clusterPlatform + `($| (in|on|в|на))|infrastructure from scratch|инфраструктуру с нуля)`)},
 	{"destroy", words(clusterPrefix + `(destroy|delete|remove|tear down|удали|удалите|уничтожь|снеси) ` +
 		clusterModifiers + clusterObject)},
 	// Match setup before the broader read-only CI workflow.
@@ -80,14 +86,14 @@ func MatchWorkflow(request string) string {
 	generic := workflowVerb.MatchString(text)
 	for _, w := range workflows {
 		switch w.name {
-		case "provision", "destroy", "platform", "delivery", "rollout", "observe", "ops":
+		case "infra", "provision", "destroy", "platform", "delivery", "rollout", "observe", "ops":
 			// These workflows match their own leading verb and direct object.
 		default:
 			if !generic {
 				continue
 			}
 		}
-		if (w.name == "destroy" || w.name == "provision") && clusterPart.MatchString(text) {
+		if (w.name == "destroy" || w.name == "provision" || w.name == "infra") && clusterPart.MatchString(text) {
 			continue
 		}
 		if w.name == "scale" && !scaleVerb.MatchString(text) || w.name == "fix" && !fixVerb.MatchString(text) {

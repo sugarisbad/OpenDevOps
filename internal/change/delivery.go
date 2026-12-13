@@ -113,11 +113,16 @@ func deliveryParent(s source.DeliverySpec) (*os.Root, error) {
 			break
 		}
 	}
+	return newBundleParent(parent, filepath.Base(s.Output))
+}
+
+func newBundleParent(parent, base string) (*os.Root, error) {
+	invalid := errors.New("choose a new output directory with an existing local parent")
 	root, err := os.OpenRoot(parent)
 	if err != nil {
 		return nil, invalid
 	}
-	if _, err := root.Lstat(filepath.Base(s.Output)); !errors.Is(err, os.ErrNotExist) {
+	if _, err := root.Lstat(base); !errors.Is(err, os.ErrNotExist) {
 		root.Close()
 		return nil, invalid
 	}
@@ -190,13 +195,48 @@ func Delivery(ctx context.Context, s source.DeliverySpec, confirm func(context.C
 	}
 	defer parent.Close()
 	progress(fmt.Sprintf("Commit %s | %s | %s | output %q", project.Commit, project.Runtime, project.Entry, s.Output))
+	return reviewBundle(ctx, parent, s.Output, "delivery-export", result, []any{s, s.Repo, s.Output, project},
+		"Write only this local review bundle. No build, push, CI activation or cluster changes.",
+		confirm, progress, func() error {
+			current, err := source.InspectDelivery(ctx, s)
+			if err != nil || current != project {
+				return errors.New("delivery source changed during review")
+			}
+			return nil
+		})
+}
+
+func Infra(ctx context.Context, s source.InfraSpec, confirm func(context.Context, string) string, progress func(string)) (DeliveryResult, error) {
+	r := DeliveryResult{Status: "invalid"}
+	if confirm == nil || progress == nil {
+		return r, errors.New("missing project review")
+	}
+	files, err := s.Files()
+	if err != nil {
+		return r, err
+	}
+	r.Files, r.Status = files, "read_failed"
+	parent, err := newBundleParent(filepath.Dir(s.Output), filepath.Base(s.Output))
+	if err != nil {
+		return r, err
+	}
+	defer parent.Close()
+	progress(fmt.Sprintf("New project %q | %s %s | %s", s.Output, s.Cloud, s.Mode, s.Estimate()))
+	return reviewBundle(ctx, parent, s.Output, "infra-export", r, s,
+		"Write only this local project. Terraform planning, paid deployment and teardown require separate operator actions.",
+		confirm, progress, nil)
+}
+
+func reviewBundle(ctx context.Context, parent *os.Root, output, operation string, r0 DeliveryResult, inputs any, notice string,
+	confirm func(context.Context, string) string, progress func(string), recheck func() error) (result DeliveryResult, err error) {
+	result = r0
 	for _, name := range slices.Sorted(maps.Keys(result.Files)) {
 		progress("--- " + name)
 		for _, line := range strings.Split(result.Files[name], "\n") {
 			progress(line)
 		}
 	}
-	progress("Write only this local review bundle. No build, push, CI activation or cluster changes.")
+	progress(notice)
 	cfg, err := config.Path()
 	if err != nil {
 		return result, err
@@ -206,19 +246,20 @@ func Delivery(ctx context.Context, s source.DeliverySpec, confirm func(context.C
 		return result, err
 	}
 	defer func() { err = errors.Join(err, audit.Close()) }()
-	r := deliveryReview{&result, audit, "delivery-export"}
-	if err := r.approve(ctx, []any{s, s.Repo, s.Output, project, result.Files}, confirm); err != nil {
+	r := deliveryReview{&result, audit, operation}
+	if err := r.approve(ctx, []any{inputs, output, result.Files}, confirm); err != nil {
 		return result, err
 	}
-	current, err := source.InspectDelivery(ctx, s)
-	if err != nil || current != project {
-		err = r.stop("stale", errors.New("delivery source changed during review"))
-		return result, err
+	if recheck != nil {
+		if err := recheck(); err != nil {
+			err = r.stop("stale", err)
+			return result, err
+		}
 	}
 	if err := r.record("write_started"); err != nil {
 		return result, err
 	}
-	if err := exportDelivery(ctx, parent, filepath.Base(s.Output), result.Files); err != nil {
+	if err := exportDelivery(ctx, parent, filepath.Base(output), result.Files); err != nil {
 		err = r.stop("write_failed", err)
 		return result, err
 	}

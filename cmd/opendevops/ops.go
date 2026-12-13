@@ -14,7 +14,8 @@ import (
 )
 
 const opsUsage = `Usage: opendevops ops --kubeconfig ABS --context NAME [--node NAME]
-  [--target-version 1.NN] [--node-hourly-cents N] [--run] [--json]
+  [--target-version 1.NN] [--node-hourly-cents N]
+  [--expect-workers N --expect-version VERSION] [--run] [--json]
 
 Preview cluster maintenance checks offline. With --run, type yes to read the
 server version and nodes. Read-only: no cordon, drain or upgrade.`
@@ -40,6 +41,8 @@ func runOps(ctx context.Context, args []string, in io.Reader, out, stderr io.Wri
 	fs.StringVar(&s.Kubeconfig, "kubeconfig", "", "absolute local kubeconfig file path")
 	fs.StringVar(&s.Context, "context", "", "explicit Kubernetes context")
 	fs.StringVar(&s.Node, "node", "", "node name for a maintenance preview")
+	fs.Func("expect-workers", "verify the exact number of Ready workers (1–12)", platformNumber(&s.ExpectWorkers))
+	fs.StringVar(&s.ExpectVersion, "expect-version", "", "verify managed server minor or exact K3s release and DNS endpoints")
 	fs.StringVar(&s.TargetVersion, "target-version", "", "Kubernetes minor version for an upgrade preview (1.NN)")
 	fs.Func("node-hourly-cents", "USD cents per node-hour for a monthly estimate (0–1000000, 0 skips)", o.hourlyCents)
 	fs.BoolVar(&o.run, "run", false, "prompt before read-only cluster inspection")
@@ -60,7 +63,11 @@ func (o opsOptions) description() string {
 	var b strings.Builder
 	s := o.spec
 	fmt.Fprintf(&b, "Offline preview | Kubernetes cluster maintenance | read-only\nKubeconfig: %s\nContext %q\n", s.Kubeconfig, s.Context)
-	fmt.Fprintln(&b, "Verify the default namespace, read the server version and list all nodes to review readiness, scheduling and allocatable CPU and memory.")
+	if s.ExpectWorkers != 0 {
+		fmt.Fprintf(&b, "Read kube-system namespace identity and kube-dns EndpointSlices, server version and all nodes. Expect version %s and %d Ready workers (plus one server for K3s).\n", s.ExpectVersion, s.ExpectWorkers)
+	} else {
+		fmt.Fprintln(&b, "Verify the default namespace, read the server version and list all nodes to review readiness, scheduling and allocatable CPU and memory.")
+	}
 	if s.Node != "" {
 		fmt.Fprintln(&b, "Maintenance preview for node:", s.Node)
 	}
@@ -93,6 +100,9 @@ func (o opsOptions) execute(ctx context.Context, c *chat, inspect func(context.C
 			r.Status = "read_failed"
 		} else {
 			r.Status, r.Report = "inspected", &report
+			if report.ClusterCheck == "not_ready" {
+				err = errors.New("expected cluster readiness not verified")
+			}
 		}
 	}
 	if o.json {

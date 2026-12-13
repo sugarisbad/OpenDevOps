@@ -108,10 +108,16 @@ def check(executable, sandbox):
                       "--context", "lab", "--namespace", "staging", "--name", "demo", "--admin-secret", "admin-auth",
                       "--slack-secret", "slack-hook", "--telegram-secret", "bot-auth", "--telegram-chat-id", "-1234"])
     ops = report(["ops", "--kubeconfig", str(Path(sandbox) / "missing-config"),
-                  "--context", "lab", "--node", "node-1", "--target-version", "1.34", "--node-hourly-cents", "10"])
+                  "--context", "lab", "--node", "node-1", "--target-version", "1.34", "--node-hourly-cents", "10",
+                  "--expect-workers", "2", "--expect-version", "1.33"])
     if "report" in ops or any(o["kind"] == "Secret" for o in observe["objects"]):
         raise ValueError("Unexpected live data or credential object")
-    for data in (delivery, rollout, observe, ops):
+    infra = report(["infra", "--cloud", "gcp", "--account", "example-project", "--region", "us-central1-a",
+                    "--name", "lab", "--mode", "k3s", "--workers", "2", "--version", "v1.34.3+k3s1",
+                    "--admin-cidr", "203.0.113.8/32", "--node-hourly-cents", "12", "--output", str(Path(sandbox) / "cloud")])
+    if "bootstrap.yml" not in infra["files"] or (Path(sandbox) / "cloud").exists():
+        raise ValueError("Unexpected K3s project preview")
+    for data in (delivery, rollout, observe, ops, infra):
         if data["status"] != "preview" or "plan_id" in data or {"kubeconfig", "repo", "output"} & data["spec"].keys():
             raise ValueError("Unexpected delivery approval or private path")
     platform = report(["platform", "--kubeconfig", str(Path(sandbox) / "private-config"),

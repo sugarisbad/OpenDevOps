@@ -15,7 +15,7 @@ Start `opendevops chat --provider offline` and enter one of these requests. Supp
 
 ```text
 opendevops observe --kubeconfig ABS --context NAME --namespace NS --name NAME --admin-secret NAME [--slack-secret NAME] [--telegram-secret NAME --telegram-chat-id ID] [--run] [--json]
-opendevops ops --kubeconfig ABS --context NAME [--node NAME] [--target-version 1.NN] [--node-hourly-cents N] [--run] [--json]
+opendevops ops --kubeconfig ABS --context NAME [--node NAME] [--target-version 1.NN] [--node-hourly-cents N] [--expect-workers N --expect-version VERSION] [--run] [--json]
 ```
 
 Use an **absolute local path** to a trusted kubeconfig and an explicit context. Live runs require `kubectl` and access to the selected cluster. The examples use a POSIX shell; set these values in each terminal. `--json` changes the report format, not the confirmations.
@@ -87,6 +87,8 @@ curl -i -H 'Content-Type: application/json' \
 - **Resume checks ownership.** Recorded UIDs and server-accepted specifications must match. Only a pending create with matching marker and fields can be recovered after a lost response. If state is missing or objects have changed or disappeared, stop and reconcile with the administrator. Never edit markers or discard the journal to force adoption. Resume does not restore lost data. There is no automatic rollback or in-place reconfiguration. Use a new name for a changed configuration and arrange separate cleanup of old resources.
 
 ## Plan maintenance and estimate costs
+
+For [post-deployment verification](infra.md) add `--expect-workers N --expect-version VERSION` together. This uses `kube-system` instead of `default` and also requires `list` on its EndpointSlices.
 
 ```sh
 opendevops ops --kubeconfig "$CFG" --context "$CTX" --node worker-1 \

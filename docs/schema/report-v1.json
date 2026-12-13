@@ -6,6 +6,38 @@
   "type": "object",
   "oneOf": [
     {
+      "required": ["command", "spec", "status"],
+      "properties": {
+        "command": { "const": "infra" },
+        "spec": {
+          "type": "object",
+          "required": ["cloud", "account", "region", "mode", "name", "workers", "admin_cidr", "version", "node_hourly_cents", "control_hourly_cents"],
+          "properties": {
+            "cloud": { "enum": ["aws", "gcp", "azure", "selectel", "vk"] },
+            "account": { "type": "string" },
+            "region": { "type": "string" },
+            "mode": { "enum": ["managed", "k3s"] },
+            "name": { "type": "string" },
+            "workers": { "type": "integer", "minimum": 1, "maximum": 12 },
+            "admin_cidr": { "type": "string", "pattern": "/32$" },
+            "availability_zone": { "type": "string" },
+            "volume_type": { "type": "string" },
+            "node_flavor": { "type": "string" },
+            "master_flavor": { "type": "string" },
+            "ubuntu_image": { "type": "string" },
+            "version": { "type": "string" },
+            "node_hourly_cents": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+            "control_hourly_cents": { "type": "integer", "minimum": 0, "maximum": 1000000 }
+          }
+        },
+        "status": { "enum": ["preview", "invalid", "read_failed", "prepared", "cancelled", "expired", "declined", "approved", "write_started", "write_failed", "exported"] },
+        "files": { "type": "object", "required": ["main.tf", ".gitignore"], "additionalProperties": { "type": "string" } },
+        "plan_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      },
+      "if": { "properties": { "status": { "const": "exported" } } },
+      "then": { "required": ["plan_id", "files"] }
+    },
+    {
       "required": ["command", "spec", "objects", "status", "completed"],
       "properties": {
         "command": { "const": "observe" },
@@ -56,6 +88,8 @@
           "properties": {
             "context": { "type": "string" },
             "node": { "type": "string" },
+            "expect_workers": { "type": "integer", "minimum": 1, "maximum": 12 },
+            "expect_version": { "type": "string" },
             "target_version": { "type": "string", "pattern": "^1\\.[1-9][0-9]$" },
             "node_hourly_cents": { "type": "integer", "minimum": 1, "maximum": 1000000 }
           }
@@ -66,6 +100,7 @@
           "required": ["server_version", "nodes", "ready", "schedulable", "cpu_milli", "memory_mib", "schedulable_cpu_milli", "schedulable_memory_mib", "recommendations"],
           "properties": {
             "server_version": { "type": "string" },
+            "cluster_check": { "enum": ["verified", "not_ready"] },
             "nodes": { "type": "integer", "minimum": 0 },
             "ready": { "type": "integer", "minimum": 0 },
             "schedulable": { "type": "integer", "minimum": 0 },

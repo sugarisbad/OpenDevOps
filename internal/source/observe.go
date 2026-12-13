@@ -61,6 +61,8 @@ type OpsSpec struct {
 	Node            string `json:"node,omitempty"`
 	TargetVersion   string `json:"target_version,omitempty"`
 	NodeHourlyCents int    `json:"node_hourly_cents,omitempty"`
+	ExpectWorkers   int    `json:"expect_workers,omitempty"`
+	ExpectVersion   string `json:"expect_version,omitempty"`
 }
 
 var opsVersion = regexp.MustCompile(`^1\.[1-9][0-9]$`)
@@ -72,6 +74,11 @@ func (s OpsSpec) Validate() error {
 	if s.Node != "" && !platformDNS(s.Node) || s.TargetVersion != "" && !opsVersion.MatchString(s.TargetVersion) ||
 		s.NodeHourlyCents < 0 || s.NodeHourlyCents > 1000000 {
 		return errors.New("expected a node DNS name, Kubernetes minor 1.NN and 0–1000000 USD cents per node-hour")
+	}
+	if s.ExpectWorkers != 0 || s.ExpectVersion != "" {
+		if s.ExpectWorkers < 1 || s.ExpectWorkers > 12 || (!managedVersion.MatchString(s.ExpectVersion) && !k3sVersion.MatchString(s.ExpectVersion)) {
+			return errors.New("cluster verification requires 1–12 expected workers and a managed minor or exact K3s release")
+		}
 	}
 	return nil
 }

@@ -4,6 +4,16 @@ import "testing"
 
 func TestWorkflowRequests(t *testing.T) {
 	for _, tc := range []struct{ name, en, ru string }{
+		{"infra", "Create cloud infrastructure", "Разверни инфраструктуру в облаке"},
+		{"infra", "Create a cluster in AWS", "Разверни кластер в Selectel"},
+		{"infra", "Please deploy a managed Kubernetes cluster on Google Cloud", "Подними мне кластер Kubernetes в VK Cloud"},
+		{"infra", "Provision a k3s cluster in Azure", "Создайте кластер в GCP"},
+		{"infra", "Set up an AWS cluster", "Разверните облачную инфраструктуру"},
+		{"infra", "Spin up infrastructure from scratch on VK Cloud", "Разверни k3s в Селектеле"},
+		{"", "Do not create cloud infrastructure", "Не создавай кластер в AWS"},
+		{"", "Create a cluster in Azure?", "Разверни инфраструктуру в облаке?"},
+		{"", "Create a cluster role in AWS", "Создай сервис Kubernetes в Selectel"},
+		{"", "Check cloud infrastructure", "Проверь кластер в VK Cloud"},
 		{"provision", "Provision a managed Kubernetes cluster in Yandex Cloud", "Разверни мне кластер Kubernetes в Яндекс Облаке"},
 		{"provision", "Create a k3s cluster", "Подними k3s в Yandex Cloud"},
 		{"provision", "Create infrastructure from scratch in Yandex Cloud", "Разверни мне инфраструктуру с нуля в Яндекс Облаке"},

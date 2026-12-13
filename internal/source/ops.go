@@ -29,6 +29,7 @@ type OpsReport struct {
 	Maintenance          string   `json:"maintenance,omitempty"`
 	Warnings             []string `json:"warnings,omitempty"`
 	Recommendations      []string `json:"recommendations"`
+	ClusterCheck         string   `json:"cluster_check,omitempty"`
 }
 
 func (r OpsReport) Lines() []string {
@@ -41,6 +42,9 @@ func (r OpsReport) Lines() []string {
 	}
 	if r.Upgrade != "" {
 		lines = append(lines, fmt.Sprintf("Upgrade preview to %s: %s.", r.TargetVersion, r.Upgrade))
+	}
+	if r.ClusterCheck != "" {
+		lines = append(lines, "Cluster version, Ready node topology and kube-dns endpoint: "+r.ClusterCheck+".")
 	}
 	if r.Maintenance != "" {
 		lines = append(lines, "Node maintenance preview: "+r.Maintenance+".")
@@ -58,7 +62,11 @@ func InspectOps(ctx context.Context, s OpsSpec) (report OpsReport, err error) {
 	if err := s.Validate(); err != nil {
 		return OpsReport{}, err
 	}
-	c, err := openPlatformClient(ctx, PlatformSpec{Kubeconfig: s.Kubeconfig, Context: s.Context, Namespace: "default", Name: "ops"}, nil)
+	namespace := "default"
+	if s.ExpectWorkers != 0 {
+		namespace = "kube-system"
+	}
+	c, err := openPlatformClient(ctx, PlatformSpec{Kubeconfig: s.Kubeconfig, Context: s.Context, Namespace: namespace, Name: "ops"}, nil)
 	if err != nil {
 		return OpsReport{}, err
 	}
@@ -91,10 +99,29 @@ func inspectOps(ctx context.Context, s OpsSpec, c opsReader) (OpsReport, error) 
 	if err != nil {
 		return OpsReport{}, errors.New("cannot list Kubernetes nodes")
 	}
+	report, err := opsSummary(s, server, raw)
+	if err != nil {
+		return OpsReport{}, err
+	}
+	if s.ExpectWorkers != 0 {
+		dns, err := c.command(ctx, nil, "get", "endpointslices.discovery.k8s.io", "--selector=kubernetes.io/service-name=kube-dns", "-o", "json")
+		if err != nil {
+			return OpsReport{}, errors.New("cannot read kube-dns EndpointSlices in kube-system")
+		}
+		servers, version := 0, server
+		if k3sVersion.MatchString(s.ExpectVersion) {
+			servers, version = 1, v.GitVersion
+		}
+		report.ClusterCheck = "verified"
+		if version != s.ExpectVersion || !clusterTopologyReady(servers, s.ExpectWorkers, raw) || !bootstrapDNSReady(dns) {
+			report.ClusterCheck = "not_ready"
+			report.Warnings = append(report.Warnings, "Check the API server version, number and roles of Ready nodes, and kube-dns UDP 53 endpoints.")
+		}
+	}
 	if err := c.Recheck(ctx); err != nil {
 		return OpsReport{}, err
 	}
-	return opsSummary(s, server, raw)
+	return report, nil
 }
 
 var opsRelease = regexp.MustCompile(`^v(1\.[1-9][0-9])\.[0-9]+(?:-[a-zA-Z0-9.-]+)?(?:\+[a-zA-Z0-9.-]+)?$`)

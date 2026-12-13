@@ -29,6 +29,14 @@ func TestDisposableK3sReadiness(t *testing.T) {
 	if err := VerifyCluster(t.Context(), s, cfg); err != nil {
 		t.Fatal(err)
 	}
+	ops := OpsSpec{Kubeconfig: cfg, Context: "default", ExpectWorkers: 1, ExpectVersion: s.Version}
+	for _, want := range []string{"verified", "not_ready"} {
+		report, err := InspectOps(t.Context(), ops)
+		if err != nil || report.ClusterCheck != want {
+			t.Fatalf("ops: expected %s, got %s (%v)", want, report.ClusterCheck, err)
+		}
+		ops.ExpectWorkers++
+	}
 	s.Workers++
 	if err := verifyClusterOnce(t.Context(), s, cfg); err == nil {
 		t.Fatal("reported success despite a missing worker")

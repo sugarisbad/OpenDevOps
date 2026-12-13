@@ -220,6 +220,13 @@ def check_provision_previews(cli):
     if (observe["status"] != "preview" or len(observe["objects"]) != 9 or "report" in ops
             or ops["status"] != "preview" or cli.settings.with_name("observability").exists()):
         raise AssertionError("Expected offline monitoring and maintenance previews")
+    infra = json.loads(cli.run(
+        "infra", "--cloud", "aws", "--account", "123456789012", "--region", "us-east-1",
+        "--mode", "managed", "--workers", "2", "--name", "lab", "--version", "1.34",
+        "--admin-cidr", "203.0.113.8/32", "--node-hourly-cents", "10", "--output", str(destination), "--json",
+    ))
+    if destination.exists() or infra["status"] != "preview" or "aws_eks_cluster" not in infra["files"]["main.tf"]:
+        raise AssertionError("Expected an offline EKS project preview")
 
 
 def check_commands(cli):
@@ -394,7 +401,7 @@ def main():
         "six cloud inventories replayed with redaction and finding gate; "
         "Linux service, root disk and pressure replay verified; "
         "rollout POD002 + HELM001 (exit 0, gated 1); direct, Terraform and Ansible scale previews; "
-        "offline cluster, teardown, application, Redis snapshot, delivery and rollout previews on both installs; "
+        "offline cluster, teardown, application, Redis snapshot, delivery, rollout, monitoring, maintenance and EKS previews on both installs; "
         "verified tool discovery, explicit Git path and reset; tested a Dockerfile pin without editing the index or working tree; "
         "verified team refusal, three specialist assignments, cross-role correlation, "
         "bilingual incident and team dialogs, a chat Dockerfile fix and snapshot remediation denial."
