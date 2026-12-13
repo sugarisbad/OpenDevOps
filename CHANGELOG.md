@@ -6,6 +6,8 @@
 - Resume with `chat --resume ID` or `/resume ID`. Review `/history`, ask about the latest historical findings, or `/rerun` the checks with new confirmation to compare counts.
 - List, inspect, delete and prune local snapshots with `opendevops sessions`. Set a lifetime from one hour to 30 days. [Upgrade from v1.2](docs/migration.md) without migrating settings or credentials.
 
+[v1.3.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.3.0) passed [CI on Linux, macOS and Windows](https://github.com/sugarisbad/OpenDevOps/actions/runs/49103472906), [schema checks, native installation, upgrade and session lifecycle on five targets](https://github.com/sugarisbad/OpenDevOps/actions/runs/49103536422), [AMD64 and ARM64 Debian packaging](https://github.com/sugarisbad/OpenDevOps/actions/runs/49103794429) and [isolated Kubernetes integration](https://github.com/sugarisbad/OpenDevOps/actions/runs/49103473053). All nine published downloads were verified. See the [session continuity evaluation](docs/evaluations.md#session-continuity) for the local model result.
+
 ## 1.2.0
 
 - Opt in to [multi-step investigations](docs/chat.md#multi-step-investigations) with `chat --agent` or `/agent QUESTION`. OpenAI Responses and compatible local Chat Completions models can call a single typed `inspect` function.

@@ -1,6 +1,6 @@
 # OpenDevOps roadmap
 
-**Current release: [v1.2.0 — Multi-step investigations](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.2.0).** See [acceptance results](CHANGELOG.md), [supported platforms](docs/support.md) and the [v1 compatibility contract](docs/compatibility.md). Next: [sessions and investigation history](https://github.com/sugarisbad/OpenDevOps/issues/10).
+**Current release: [v1.3.0 — Investigation sessions](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.3.0).** See [acceptance results](CHANGELOG.md), [supported platforms](docs/support.md) and the [v1 compatibility contract](docs/compatibility.md). Next: [Prometheus, Grafana and Loki](https://github.com/sugarisbad/OpenDevOps/issues/11).
 
 Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones) to find a release. Each tracking issue has an editable task list. Check off work there as it merges and update this list at release time. Versions indicate intended order, not deadlines.
 
@@ -10,7 +10,7 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 |---|---|---|
 | 1.1.0 | [Shipped: interactive CLI and local models](docs/chat.md) | [#8](https://github.com/sugarisbad/OpenDevOps/issues/8) · Chat, one-shot requests, local inference and confirmed diagnostics |
 | 1.2.0 | [Shipped: tool calling and investigation loop](docs/chat.md#multi-step-investigations) | [#9](https://github.com/sugarisbad/OpenDevOps/issues/9) · Typed tools, bounded follow-up checks and stop conditions |
-| 1.3.0 | Sessions and investigation history | [#10](https://github.com/sugarisbad/OpenDevOps/issues/10) · Opt-in persistence, redaction, expiry and resume |
+| 1.3.0 | [Shipped: sessions and investigation history](docs/sessions.md) | [#10](https://github.com/sugarisbad/OpenDevOps/issues/10) · Opt-in persistence, redaction, expiry and resume |
 | 1.4.0 | Prometheus, Grafana and Loki | [#11](https://github.com/sugarisbad/OpenDevOps/issues/11) · Correlate bounded metrics and logs with deployment evidence |
 | 1.5.0 | AWS, Google Cloud and Azure resources | [#12](https://github.com/sugarisbad/OpenDevOps/issues/12) · Scoped inventory, health and guarded operations |
 | 1.6.0 | SSH and Linux server management | [#13](https://github.com/sugarisbad/OpenDevOps/issues/13) · Verified hosts and typed service, disk and resource checks |
