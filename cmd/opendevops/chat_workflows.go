@@ -28,7 +28,7 @@ func (c *chat) workflow(ctx context.Context, name string, proposed bool) error {
 	}
 	if c.replay() {
 		switch name {
-		case "scale", "fix", "provision", "destroy":
+		case "scale", "fix", "provision", "destroy", "platform":
 			return errors.New("changes are disabled in snapshot chat; start a fresh chat without snapshots")
 		case "incident":
 			if c.opts.Snapshots == "" {
@@ -48,6 +48,9 @@ func (c *chat) workflow(ctx context.Context, name string, proposed bool) error {
 	case "provision", "destroy":
 		c.summary, c.historical = "", false
 		return c.clusterDialog(ctx, name == "destroy")
+	case "platform":
+		c.summary, c.historical = "", false
+		return c.platformDialog(ctx)
 	case "scale", "incident", "team":
 		c.summary, c.historical = "", false
 		return c.operations(ctx, name)

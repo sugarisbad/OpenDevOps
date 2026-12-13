@@ -79,6 +79,8 @@ The model may propose a dialog name, never a path, cluster, replica count or app
 
 Ask `Create a Kubernetes cluster` or enter `/do provision`. Supply the Yandex Cloud scope, select `managed` or `k3s`, then review the resources and costs. Answer `no` at the first confirmation to stop before cloud access. For the live flow, recovery and `/do destroy`, follow the [provisioning guide](provision.md). Both dialogs require a chat without snapshots.
 
+On an existing cluster, ask `Deploy an application` or use `/do platform`. Have the kubeconfig path, context, namespace, image digest and port ready. [Choose optional data and network services](platform.md) and review their costs before approval.
+
 ## Change the desired replica count
 
 Start a fresh chat **without snapshots**. This example uses a sample target. For a live run use your own context, namespace, Deployment and expected count. Check autoscaler and GitOps ownership first.

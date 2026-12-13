@@ -398,6 +398,19 @@ Each call accepts only a nonempty array of distinct allowed names, e.g. `{"check
 
 Newline-delimited JSON-RPC 2.0 supports `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `notifications/cancelled`. Protocols: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. Use distinct string or integer IDs, one active call. Limits: 16 KiB per message, 256 incoming messages, 16 admitted calls, 30 seconds per call, five minutes per process. See [MCP client configuration](mcp.md).
 
+## platform
+
+```text
+opendevops platform --kubeconfig ABS --context NAME --namespace NS --name NAME
+  --image REGISTRY/PATH@sha256:HEX --port N --replicas N [--max-replicas N]
+  [--host FQDN --ingress-class CLASS [--tls-secret NAME] [--external-dns]]
+  [--pull-secret NAME] [--object-secret NAME] [--run] [--json]
+  [--database postgres|mysql|redis --db-secret NAME --storage-gib N
+    [--storage-class NAME] [--snapshot-class NAME] [--restore-from NAME]]
+```
+
+Preview [application resources](platform.md) in an existing namespace. `--json` includes the generated manifests. `--run` requests live read consent and exact plan approval. Repeat the original inputs to resume a partial creation. Existing objects are never overwritten.
+
 ## provision
 
 ```text

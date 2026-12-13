@@ -38,6 +38,8 @@ go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.3.0
 opendevops provision --mode managed --profile lab --folder b1g0123456789abcdef0 --name demo --zone ru-central1-a --workers 2 --admin-cidr 203.0.113.8/32 --version 1.34
 ```
 
+Кластер уже есть? В сборке из исходников напишите `Разверни приложение`. В [руководстве](docs/platform.ru.md) разобраны выбор образа по хешу, база данных, Ingress и восстановление из снимка. Чтобы проверить манифесты, укажите параметры приложения и добавьте `--json` к команде `opendevops platform`.
+
 ## Попробовать без подключения к кластеру
 
 Распакуйте [архив с исходниками v2.3.0](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.3.0.zip) или откройте свою копию репозитория. В каталоге, где лежит папка [examples/](examples/), выполните:

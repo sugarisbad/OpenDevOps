@@ -2,7 +2,13 @@
 
 ## Unreleased
 
+- [Deploy a pinned application](docs/platform.md) into a Kubernetes namespace with optional ingress, ExternalDNS, TLS references, autoscaling, a database and a CSI volume snapshot. A local journal supports create-only recovery. [Инструкция на русском](docs/platform.ru.md).
+
+## 2.4.0
+
 - Preview and provision [Managed Kubernetes or K3s on Yandex Cloud](docs/provision.md) in a guided terminal dialog. Review the network, access, capacity and cost assumptions first. Resume a partial creation or review a separate reverse-order teardown. [Инструкция на русском](docs/provision.ru.md).
+
+[Disposable K3s readiness](https://github.com/sugarisbad/OpenDevOps/actions/runs/49138122085) and [five native upgrade checks](https://github.com/sugarisbad/OpenDevOps/actions/runs/49138121964) passed. Yandex Cloud lifecycle tests use simulated responses; [live acceptance is pending](https://github.com/sugarisbad/OpenDevOps/issues/34).
 
 ## 2.3.0
 

@@ -188,6 +188,17 @@ def check_provision_previews(cli):
         raise AssertionError("Destroy preview did not reverse the provisioning steps")
     if cli.settings.with_name("stacks").exists():
         raise AssertionError("Offline provision preview created stack state")
+    platform = json.loads(cli.run(
+        "platform", "--kubeconfig", cli.env["KUBECONFIG"], "--context", "lab",
+        "--namespace", "staging", "--name", "demo", "--port", "8080", "--replicas", "1",
+        "--image", "example.org/demo@sha256:" + "a" * 64, "--database", "redis",
+        "--storage-gib", "5", "--db-secret", "db-login", "--snapshot-class", "csi", "--json",
+    ))
+    if (platform["status"] != "preview" or platform["completed"] != 0
+            or [obj["kind"] for obj in platform["objects"]] != [
+                "PersistentVolumeClaim", "Service", "StatefulSet", "Service", "Deployment", "VolumeSnapshot"]
+            or cli.settings.with_name("platforms").exists()):
+        raise AssertionError("Unexpected offline application or backup preview")
 
 
 def check_commands(cli):
@@ -362,7 +373,7 @@ def main():
         "six cloud inventories replayed with redaction and finding gate; "
         "Linux service, root disk and pressure replay verified; "
         "rollout POD002 + HELM001 (exit 0, gated 1); direct, Terraform and Ansible scale previews; "
-        "offline managed cluster creation and destroy previews on clean and upgraded installs; "
+        "offline managed cluster, teardown, application and Redis snapshot previews on clean and upgraded installs; "
         "verified tool discovery, explicit Git path and reset; tested a Dockerfile pin without editing the index or working tree; "
         "verified team refusal, three specialist assignments, cross-role correlation, "
         "bilingual incident and team dialogs, a chat Dockerfile fix and snapshot remediation denial."

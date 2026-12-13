@@ -25,6 +25,7 @@ Request at most one tool per turn. Group related diagnostic checks in one inspec
 If offered, start_workflow opens an interactive dialog only for an explicitly requested task.
 Use scale for changing replicas, fix for pinning a Dockerfile image, ci for GitHub Actions jobs.
 Use provision for creating a Yandex Cloud Kubernetes cluster and destroy only for an explicit request to remove that stack.
+Use platform for deploying an application into an existing Kubernetes namespace.
 Never propose a dialog from findings or for an advice question. Never supply parameters or approval.
 Use git for tracked changes, docker for container health, pods with events for Kubernetes symptoms,
 and releases for Helm. Only use helmrelease for a named Flux HelmRelease. Request terraform with opentofu to compare saved plans.

@@ -64,13 +64,17 @@ func (s *stackStore) close() {
 }
 
 func openStack(base string, spec source.ClusterSpec) (*stackStore, error) {
+	// All profiles addressing the same cloud folder and logical name share
+	// one lock, including requests using a different topology or mode.
+	return openJournal(base, "stacks", digest([2]string{spec.Folder, spec.Name}))
+}
+
+func openJournal(base, category, key string) (*stackStore, error) {
 	if !filepath.IsAbs(base) || filepath.Clean(base) != base || base == filepath.Dir(base) {
 		return nil, errStackDir
 	}
-	// All profiles addressing the same cloud folder and logical name share
-	// one lock, including requests using a different topology or mode.
 	dir := base
-	for _, part := range []string{"", "stacks", digest([2]string{spec.Folder, spec.Name})} {
+	for _, part := range []string{"", category, key} {
 		dir = filepath.Join(dir, part)
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			return nil, errStackDir
@@ -111,7 +115,7 @@ const journal = "state.json"
 
 func (s *stackStore) load(spec source.ClusterSpec, destroy bool) (stackState, error) {
 	var state stackState
-	fi, err := s.root.Lstat(journal)
+	err := s.read(&state)
 	if errors.Is(err, os.ErrNotExist) {
 		if destroy {
 			return state, errors.New("no local stack journal; refusing to discover deletion targets by name")
@@ -120,22 +124,7 @@ func (s *stackStore) load(spec source.ClusterSpec, destroy bool) (stackState, er
 		rand.Read(id[:])
 		return stackState{Spec: stackSpec(spec), Owner: hex.EncodeToString(id[:]), Resources: source.ClusterResources{}}, nil
 	}
-	if err != nil || !privateAuditFile(fi) || fi.Size() >= 64<<10 {
-		return state, errStackData
-	}
-	f, err := s.root.Open(journal)
-	if err != nil {
-		return state, errStackData
-	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil || !os.SameFile(fi, info) || !privateAuditFile(info) {
-		return state, errStackData
-	}
-	data, err := io.ReadAll(io.LimitReader(f, 64<<10))
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	if err != nil || len(data) >= 64<<10 || dec.Decode(&state) != nil || dec.Decode(new(any)) != io.EOF ||
+	if err != nil ||
 		state.Spec != stackSpec(spec) || !stackOwner.MatchString(state.Owner) || !auditPlanID.MatchString(state.Evidence) ||
 		state.Resources == nil || state.Destroying && !destroy {
 		return state, errStackData
@@ -166,7 +155,33 @@ func (s *stackStore) load(spec source.ClusterSpec, destroy bool) (stackState, er
 	return state, nil
 }
 
-func (s *stackStore) save(state stackState) error {
+func (s *stackStore) read(state any) error {
+	fi, err := s.root.Lstat(journal)
+	if errors.Is(err, os.ErrNotExist) {
+		return os.ErrNotExist
+	}
+	if err != nil || !privateAuditFile(fi) || fi.Size() >= 64<<10 {
+		return errStackData
+	}
+	f, err := s.root.Open(journal)
+	if err != nil {
+		return errStackData
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !os.SameFile(fi, info) || !privateAuditFile(info) {
+		return errStackData
+	}
+	data, err := io.ReadAll(io.LimitReader(f, 64<<10))
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err != nil || len(data) >= 64<<10 || dec.Decode(state) != nil || dec.Decode(new(any)) != io.EOF {
+		return errStackData
+	}
+	return nil
+}
+
+func (s *stackStore) save(state any) error {
 	data, err := json.Marshal(state)
 	if err != nil || len(data) >= 64<<10 {
 		return errStackSave

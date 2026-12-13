@@ -38,6 +38,8 @@ Try a preview with example values. It needs no credentials:
 opendevops provision --mode managed --profile lab --folder b1g0123456789abcdef0 --name demo --zone ru-central1-a --workers 2 --admin-cidr 203.0.113.8/32 --version 1.34
 ```
 
+Already have Kubernetes? In a source build, ask `Deploy an application`. The [platform guide](docs/platform.md) walks through a digest-pinned image, an optional database, ingress and snapshot recovery. Review the generated manifests with `opendevops platform --json` and your target arguments.
+
 ## Try it offline
 
 Extract the [v2.3.0 source ZIP](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.3.0.zip) or use your checkout. In the directory containing [examples/](examples/), run:

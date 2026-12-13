@@ -96,6 +96,16 @@ def check(executable, sandbox):
 
     args, verify_fix = fix_fixture(sandbox)
     verify_fix(report(args))
+    platform = report(["platform", "--kubeconfig", str(Path(sandbox) / "private-config"),
+                       "--context", "lab", "--namespace", "staging", "--name", "demo",
+                       "--image", "example.org/demo@sha256:" + "a" * 64, "--port", "8080", "--replicas", "1",
+                       "--database", "postgres", "--db-secret", "db-login", "--storage-gib", "10",
+                       "--snapshot-class", "csi", "--host", "demo.example.org", "--ingress-class", "nginx",
+                       "--tls-secret", "demo-tls", "--external-dns", "--max-replicas", "3"])
+    kinds = [o["kind"] for o in platform["objects"]]
+    if (platform["status"] != "preview" or "private-config" in json.dumps(platform)
+            or kinds.count("Service") != 2 or kinds[-1] != "VolumeSnapshot" or len(kinds) != 8):
+        raise ValueError("Invalid platform preview")
     cluster = ["provision", "--mode", "k3s", "--profile", "lab", "--folder", "b1g0123456789abcdef0",
                "--name", "demo", "--zone", "ru-central1-a", "--workers", "3", "--ha",
                "--admin-cidr", "203.0.113.8/32", "--version", "v1.34.3+k3s1",

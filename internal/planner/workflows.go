@@ -48,6 +48,9 @@ var workflows = []struct {
 	{"show-session", words(`session|сессию`)},
 	{"version", words(`cli version|opendevops version|version of opendevops|show version|версию (программы|cli|opendevops)|покажи версию`)},
 	{"help", words(`help|справк(у|а)|помощь`)},
+	// Prefer a more specific workflow such as "create an application checklist".
+	{"platform", words(clusterPrefix + `(deploy|launch|create|разверни|разверните|запусти|подними|создай|создайте) ` +
+		`((an?|the|my|our|new|мне|мо[её]|наше|новое) )*(` + clusterPlatform + ` )?(app|application|приложение)`)},
 }
 
 func Workflows() []string {
@@ -70,7 +73,7 @@ func MatchWorkflow(request string) string {
 	}
 	generic := workflowVerb.MatchString(text)
 	for _, w := range workflows {
-		if !generic && w.name != "provision" && w.name != "destroy" {
+		if !generic && w.name != "provision" && w.name != "destroy" && w.name != "platform" {
 			continue
 		}
 		if (w.name == "destroy" || w.name == "provision") && clusterPart.MatchString(text) {
