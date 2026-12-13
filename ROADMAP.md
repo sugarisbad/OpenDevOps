@@ -1,6 +1,6 @@
 # OpenDevOps roadmap
 
-**Next: [v0.5.0 — Controlled infrastructure changes](https://github.com/sugarisbad/OpenDevOps/issues/4).** Preview a narrowly scoped change, bind approval to the plan, verify the result and demonstrate rollback in isolation.
+**Next: [v1.0.0 — Stable CLI and release support](https://github.com/sugarisbad/OpenDevOps/issues/5).** Verify compatibility, clean installs and upgrades, then publish the support matrix and acceptance results.
 
 Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones) to find a release. Each tracking issue has an editable task list. Check off work there as it merges and update this list at release time. Versions indicate intended order, not deadlines.
 
@@ -39,14 +39,14 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 - [x] Compare local and model-assisted triage on labeled scenarios.
 - [x] Publish the [prompts, methods, failure cases and token counts](evaluations/triage/README.md).
 
-## Next · [v0.5.0 — Controlled infrastructure changes](https://github.com/sugarisbad/OpenDevOps/milestone/5) · [Track #4](https://github.com/sugarisbad/OpenDevOps/issues/4)
+## Shipped · [v0.5.0 — Controlled infrastructure changes](https://github.com/sugarisbad/OpenDevOps/releases/tag/v0.5.0) · [#4](https://github.com/sugarisbad/OpenDevOps/issues/4)
 
-- [ ] Limit operations to an explicit list and preview targets and changes in a dry run.
-- [ ] Bind approval to the reviewed plan and reject stale or modified plans.
-- [ ] Record a redacted audit trail and verify the resulting state.
-- [ ] Demonstrate recovery and rollback in an isolated test environment.
+- [x] Limit operations to [named Deployment scaling](docs/changes.md) and preview the target and counts offline.
+- [x] Bind approval to the reviewed plan and reject stale or modified plans.
+- [x] Record a redacted audit trail and verify the resulting desired replica count.
+- [x] Demonstrate recovery and rollback in a [disposable Kubernetes cluster](.github/workflows/scale-integration.yml).
 
-## [v1.0.0 — Stable CLI and release support](https://github.com/sugarisbad/OpenDevOps/milestone/6) · [Track #5](https://github.com/sugarisbad/OpenDevOps/issues/5)
+## Next · [v1.0.0 — Stable CLI and release support](https://github.com/sugarisbad/OpenDevOps/milestone/6) · [Track #5](https://github.com/sugarisbad/OpenDevOps/issues/5)
 
 - [ ] Test compatibility of flags, exit codes, rule IDs and JSON output.
 - [ ] Verify clean installs and upgrades on Linux, macOS and Windows.
