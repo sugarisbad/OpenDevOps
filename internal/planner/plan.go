@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/sugarisbad/OpenDevOps/internal/analysis"
@@ -29,9 +30,12 @@ const (
 	ArgoCD      Kind = "argocd"
 	Flux        Kind = "flux"
 	HelmRelease Kind = "helmrelease"
+	Prometheus  Kind = "prometheus"
+	Loki        Kind = "loki"
+	Grafana     Kind = "grafana"
 )
 
-var checkOrder = []Kind{Git, Docker, Pods, Events, Releases, Terraform, OpenTofu, Ansible, ArgoCD, Flux, HelmRelease}
+var checkOrder = []Kind{Git, Docker, Pods, Events, Releases, Terraform, OpenTofu, Ansible, ArgoCD, Flux, HelmRelease, Prometheus, Loki, Grafana}
 
 // Kinds returns the public read-only catalog in execution order.
 func Kinds() []Kind { return slices.Clone(checkOrder) }
@@ -39,6 +43,10 @@ func Kinds() []Kind { return slices.Clone(checkOrder) }
 type Options struct {
 	Namespace, Context, Snapshots, TerraformFile string
 	OpenTofuFile, AnsibleFile, Name              string
+	PrometheusURL, LokiURL, GrafanaURL           string
+	Window                                       time.Duration
+	Limit                                        int
+	Until                                        string
 }
 
 type Step struct {
@@ -51,6 +59,7 @@ type Step struct {
 type Plan struct {
 	Steps []Step `json:"steps"`
 	opts  Options
+	end   time.Time
 }
 
 // Go's regexp \b only recognizes ASCII word boundaries.
@@ -77,10 +86,14 @@ var intents = []struct {
 	{regexp.MustCompile(`\bargo[ -]?cd\b`), []Kind{ArgoCD}},
 	{regexp.MustCompile(`\b(flux|fluxcd|kustomization)\b`), []Kind{Flux}},
 	{regexp.MustCompile(`\bhelmrelease\b`), []Kind{HelmRelease}},
+	{words(`prometheus|промете(й|я|е)`), []Kind{Prometheus}},
+	{words(`loki|локи`), []Kind{Loki}},
+	{words(`grafana|графан(а|е|у|ы)`), []Kind{Grafana}},
 }
 
-// Match returns the built-in checks in plan order, before targets are supplied.
-func Match(request string) []Kind {
+// Match returns built-in checks in plan order. Generic terms like "logs"
+// only select services already attached to this invocation.
+func (o Options) Match(request string) []Kind {
 	wanted := map[Kind]bool{}
 	request = strings.ToLower(request)
 	for _, intent := range intents {
@@ -88,6 +101,11 @@ func Match(request string) []Kind {
 			for _, k := range intent.kinds {
 				wanted[k] = true
 			}
+		}
+	}
+	for k, pattern := range telemetryTerms {
+		if o.HasTelemetry(k) && pattern.MatchString(request) {
+			wanted[k] = true
 		}
 	}
 	// "Flux HelmRelease" describes one resource, not a second Kustomization.
@@ -103,13 +121,13 @@ var failure = words(`fail(ed|ing)?|unhealthy|crash(ing|ed)?|stuck|упал(а|и
 
 // DirectMatch keeps simple explicit requests reliable even on a small model.
 // General questions and qualified requests need interpretation instead.
-func DirectMatch(request string) []Kind {
+func (o Options) DirectMatch(request string) []Kind {
 	text := strings.ToLower(strings.TrimSpace(request))
 	why := strings.HasPrefix(text, "why ") || strings.HasPrefix(text, "почему ")
 	if qualifier.MatchString(text) || !(directAction.MatchString(text) || (why && failure.MatchString(text))) {
 		return nil
 	}
-	return Match(text)
+	return o.Match(text)
 }
 
 func ordered(wanted map[Kind]bool) []Kind {
@@ -124,7 +142,7 @@ func ordered(wanted map[Kind]bool) []Kind {
 
 // Build does no I/O. Only explicit flags supply paths and cluster targets.
 func Build(request string, opts Options) (Plan, error) {
-	return Select(Match(request), opts)
+	return Select(opts.Match(request), opts)
 }
 
 // Select validates explicit check kinds and builds a read-only preview without I/O.
@@ -143,7 +161,7 @@ func Select(kinds []Kind, opts Options) (Plan, error) {
 // ValidateKinds rejects an entire proposal before asking for any target input.
 func ValidateKinds(kinds []Kind) error {
 	if len(kinds) == 0 {
-		return errors.New("mention Git, Docker, Kubernetes, Helm, a rollout, Terraform, OpenTofu, Ansible, Argo CD or Flux")
+		return errors.New("mention Git, Docker, Kubernetes, Helm, a rollout, Terraform, OpenTofu, Ansible, Argo CD, Flux, Prometheus, Loki or Grafana")
 	}
 	for _, k := range kinds {
 		if !slices.Contains(checkOrder, k) {
@@ -185,6 +203,9 @@ func build(wanted map[Kind]bool, opts Options) (Plan, error) {
 		return p, errors.New("--name requires Argo CD, Flux or HelmRelease in the request")
 	}
 	p.opts = opts
+	if err := p.scopeTelemetry(wanted); err != nil {
+		return Plan{}, err
+	}
 	for _, k := range ordered(wanted) {
 		var target string
 		switch k {
@@ -194,6 +215,8 @@ func build(wanted map[Kind]bool, opts Options) (Plan, error) {
 			target = "all containers in the current Docker context"
 		case Terraform, OpenTofu, Ansible:
 			target = opts.file(k)
+		case Prometheus, Loki, Grafana:
+			target = p.telemetryTarget(k)
 		default:
 			if opts.Snapshots != "" {
 				target = filepath.Join(opts.Snapshots, string(k)+".json")
@@ -233,9 +256,10 @@ func (o Options) file(k Kind) string {
 }
 
 type Result struct {
-	Steps    []Step              `json:"steps"`
-	Findings []analysis.Finding  `json:"findings"`
-	Evidence []analysis.Evidence `json:"evidence,omitempty"`
+	Steps     []Step               `json:"steps"`
+	Findings  []analysis.Finding   `json:"findings"`
+	Evidence  []analysis.Evidence  `json:"evidence,omitempty"`
+	Telemetry []analysis.Telemetry `json:"telemetry,omitempty"`
 	analysis.Infrastructure
 }
 
@@ -247,6 +271,11 @@ func (p Plan) collect(ctx context.Context, k Kind) (string, error) {
 		return source.Snapshot(ctx, "docker", "")
 	case Terraform, OpenTofu, Ansible:
 		return source.Read(p.opts.file(k), nil)
+	case Prometheus, Loki, Grafana:
+		if p.opts.Snapshots != "" {
+			return source.Read(filepath.Join(p.opts.Snapshots, string(k)+".json"), nil)
+		}
+		return source.Telemetry(ctx, string(k), p.opts.Endpoint(k), p.opts.Namespace, p.end.Add(-p.opts.Window), p.end, p.opts.Limit)
 	case Pods, Events, Releases, ArgoCD, Flux, HelmRelease:
 		if p.opts.Snapshots != "" {
 			return source.Read(filepath.Join(p.opts.Snapshots, string(k)+".json"), nil)
@@ -263,6 +292,10 @@ func (p Plan) collect(ctx context.Context, k Kind) (string, error) {
 func (p Plan) Run(ctx context.Context) (Result, error) {
 	if err := p.ValidateRun(); err != nil {
 		return Result{}, err
+	}
+	// All sources in a confirmed batch share one end time.
+	if p.end.IsZero() {
+		p.end = time.Now().UTC().Truncate(time.Second)
 	}
 	return p.execute(ctx, p.collect)
 }
@@ -286,6 +319,9 @@ func (p Plan) execute(ctx context.Context, collect func(context.Context, Kind) (
 	var failed int
 	for i := range r.Steps {
 		s := &r.Steps[i]
+		if _, ok := telemetryTerms[s.Kind]; ok {
+			s.Target = p.telemetryTarget(s.Kind)
+		}
 		if ctx.Err() != nil {
 			s.Status = "skipped"
 			continue
@@ -320,6 +356,12 @@ func (p Plan) execute(ctx context.Context, collect func(context.Context, Kind) (
 				if err == nil {
 					r.GitOps = append(r.GitOps, summary)
 				}
+			case Prometheus, Loki, Grafana:
+				var summary analysis.Telemetry
+				summary, err = analysis.ParseTelemetry(string(s.Kind), data, p.opts.Namespace, p.end.Add(-p.opts.Window), p.end, p.opts.Limit)
+				if err == nil {
+					r.Telemetry = append(r.Telemetry, summary)
+				}
 			default:
 				err = cluster.Add(string(s.Kind), data)
 			}
@@ -336,6 +378,7 @@ func (p Plan) execute(ctx context.Context, collect func(context.Context, Kind) (
 	r.Evidence = evidence
 	r.Findings = append(r.Findings, findings...)
 	r.Findings = append(r.Findings, r.Infrastructure.Findings()...)
+	r.Findings = append(r.Findings, analysis.CorrelateTelemetry(r.Evidence, r.Telemetry)...)
 	if ctx.Err() != nil {
 		return r, ctx.Err()
 	}

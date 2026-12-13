@@ -47,12 +47,15 @@ type Cluster struct {
 }
 
 type Evidence struct {
-	Pod        string   `json:"pod"`
-	Containers []string `json:"containers,omitempty"`
-	Warnings   []string `json:"warnings,omitempty"`
-	Release    string   `json:"release,omitempty"`
-	Revision   string   `json:"revision,omitempty"`
-	Status     string   `json:"status,omitempty"`
+	Pod         string   `json:"pod"`
+	Containers  []string `json:"containers,omitempty"`
+	Warnings    []string `json:"warnings,omitempty"`
+	Release     string   `json:"release,omitempty"`
+	Revision    string   `json:"revision,omitempty"`
+	Status      string   `json:"status,omitempty"`
+	DownTargets int      `json:"down_targets,omitempty"`
+	ErrorLines  int      `json:"error_lines,omitempty"`
+	Annotations int      `json:"annotations,omitempty"`
 }
 
 func (c *Cluster) Add(kind, raw string) error {

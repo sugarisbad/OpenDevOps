@@ -86,7 +86,11 @@ func run(ctx context.Context, tool string, args ...string) (string, error) {
 func cloudEnv(s config.Settings) []string {
 	env := slices.DeleteFunc(os.Environ(), func(entry string) bool {
 		name, _, _ := strings.Cut(entry, "=")
-		return strings.EqualFold(name, "OPENAI_API_KEY")
+		switch strings.ToUpper(name) {
+		case "OPENAI_API_KEY", "OPENDEVOPS_PROMETHEUS_TOKEN", "OPENDEVOPS_LOKI_TOKEN", "OPENDEVOPS_GRAFANA_TOKEN":
+			return true
+		}
+		return false
 	})
 	if s.AWSProfile != "" && os.Getenv("AWS_PROFILE") == "" && os.Getenv("AWS_DEFAULT_PROFILE") == "" {
 		env = append(env, "AWS_PROFILE="+s.AWSProfile)

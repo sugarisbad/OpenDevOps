@@ -30,6 +30,11 @@ The first command compares the complete ordered list for each case. The benchmar
 | ANS001 | At least one task reported failure |
 | ANS002 | At least one task reported an unreachable host |
 | GITOPS001 | A selected application or Flux resource is not confirmed healthy |
+| OBS001 | At least one Prometheus `up` series ends its in-window samples at zero |
+| OBS002 | Loki returns at least one in-scope line matching `error`, `fatal` or `panic`, ignoring case |
+| OBS003 | A pod with Kubernetes evidence matches both a down target and a log signal by namespace and exact name in the same batch |
+
+The [telemetry replay](observability.md#replay-a-synthetic-outage) uses the 15 minutes ending `2026-01-15T12:15:00Z`. Four cases cover isolated telemetry, a matching rollout, a different namespace and recovery. The six-source replay expects `HELM001`, `POD001`, `POD003`, `OBS001`, `OBS002` and `OBS003` in order. A recovered scrape and empty Loki and Grafana responses produce no findings. Empty data does not establish health. The transport tests use local HTTP servers to verify request scope, timeout handling, response limits and credential isolation.
 
 Review locations are new-file line numbers. Diagnostic locations refer to the first occurrence of each symptom in a log, or the affected resource in a live snapshot. `kubectl get pods` only exposes current tabular statuses. Use a saved event log for details like scheduling failures. The Helm adapter uses the first page of `helm list --failed --pending -o json`.
 

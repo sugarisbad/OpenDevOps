@@ -17,6 +17,7 @@ import (
 
 const chatHelp = `Describe a read-only investigation, e.g. "Review my Git changes" or "Check Docker".
 For Kubernetes, Helm or GitOps, supply a context or start chat with --snapshots DIR.
+Use --prometheus, --loki and --grafana with explicit URLs or --snapshots DIR --until RFC3339.
 Use /ask QUESTION for model advice about the last report, /clear to forget it, /exit to quit.
 Use /agent QUESTION for a bounded investigation with a tool-capable model.
 Use /history, /save, /sessions, /resume ID or /rerun. Saving is opt-in.
@@ -198,8 +199,8 @@ func (c *chat) turn(ctx context.Context, line string) error {
 	}
 	var kinds []planner.Kind
 	if c.complete == nil {
-		kinds = planner.Match(line)
-	} else if kinds = planner.DirectMatch(line); len(kinds) == 0 {
+		kinds = c.opts.Match(line)
+	} else if kinds = c.opts.DirectMatch(line); len(kinds) == 0 {
 		var err error
 		kinds, err = c.complete.Route(ctx, line)
 		if err != nil {

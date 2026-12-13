@@ -14,7 +14,7 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parents[1]
 RULES = set("""
     ANS001 ANS002 CI001 CI002 CI003 CI004 CTR001 CTR002 GITOPS001 HELM001 HELM002
-    IAC001 IMG001 K8S001 K8S002 POD001 POD002 POD003 POD004
+    IAC001 IMG001 K8S001 K8S002 POD001 POD002 POD003 POD004 OBS001 OBS002 OBS003
 """.split())
 
 
@@ -25,6 +25,12 @@ def fixture(case):
     path = "examples/" + case["file"] if "file" in case else "-"
     if adapter == "compare":
         return ["terraform", "--file", path, "--compare", "examples/" + case["compare"]]
+    if adapter == "telemetry":
+        request = "Check Prometheus, Loki and Grafana"
+        if case.get("rollout"):
+            request += " for the rollout"
+        return ["plan", "--snapshots", path, "--namespace", case["namespace"],
+                "--until", "2026-01-15T12:15:00Z", "--run", request]
     if adapter in {"argocd", "flux", "helmrelease"}:
         return ["gitops", "--kind", adapter, "--namespace", "staging", "--name", "checkout", "--file", path]
     if adapter in {"ansible", "ci"}:
@@ -59,8 +65,13 @@ def check(executable, sandbox):
     cases = json.loads((ROOT / "evaluations/cases.json").read_text(encoding="utf-8"))
     seen = set()
     for case in cases:
-        args = fixture(case) + ["--fail-on-finding"]
-        data = report(args, int(bool(case["want"])), case.get("input", ""))
+        args = fixture(case)
+        args.insert(1, "--fail-on-finding")
+        stdin = "yes\n" if args[0] == "plan" else case.get("input", "")
+        data = report(args, int(bool(case["want"])), stdin)
+        if case.get("adapter") == "telemetry":
+            if len(data["telemetry"]) != 3 or "synthetic-private" in json.dumps(data):
+                raise ValueError("Missing summary or raw telemetry in report")
         actual = [f["id"] for f in data["findings"]]
         if actual != case["want"]:
             raise ValueError(f"{case['name']}: got {actual}, expected {case['want']}")

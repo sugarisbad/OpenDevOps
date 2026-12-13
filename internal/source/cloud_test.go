@@ -57,8 +57,8 @@ func TestCloudEnvPrecedence(t *testing.T) {
 	}
 }
 
-func TestCloudEnvOmitsOpenAIKey(t *testing.T) {
-	keys := []string{"OPENAI_API_KEY"}
+func TestCloudEnvOmitsAPICredentials(t *testing.T) {
+	keys := []string{"OPENAI_API_KEY", "OPENDEVOPS_PROMETHEUS_TOKEN", "OPENDEVOPS_LOKI_TOKEN", "OPENDEVOPS_GRAFANA_TOKEN"}
 	if runtime.GOOS == "windows" {
 		keys = append(keys, "OpenAI_Api_Key")
 	}
@@ -75,7 +75,7 @@ func TestCloudEnvOmitsOpenAIKey(t *testing.T) {
 			for _, entry := range cloudEnv(config.Settings{}) {
 				name, _, _ := strings.Cut(entry, "=")
 				if name == key || (runtime.GOOS == "windows" && strings.EqualFold(name, key)) {
-					t.Error("cloudEnv passed the OpenAI key to the child")
+					t.Error("cloudEnv passed a service credential to the child")
 				}
 				if entry == "OPENAI_API_KEY_EXTRA=keep" {
 					kept = true
@@ -85,7 +85,7 @@ func TestCloudEnvOmitsOpenAIKey(t *testing.T) {
 				t.Error("cloudEnv removed an unrelated variable")
 			}
 			if os.Getenv(key) != "test-placeholder" {
-				t.Error("cloudEnv changed the parent OpenAI key")
+				t.Error("cloudEnv changed a parent credential")
 			}
 		})
 	}

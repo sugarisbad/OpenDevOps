@@ -1,0 +1,14 @@
+[
+  {
+    "id": 41,
+    "time": 1768478520000,
+    "tags": ["namespace:staging"],
+    "text": "Started synthetic-private rollout of checkout revision 12."
+  },
+  {
+    "id": 42,
+    "time": 1768478760000,
+    "tags": ["namespace:staging", "pod:checkout-76bc6"],
+    "text": "Memory usage approached the container limit during synthetic-private cache warmup."
+  }
+]
