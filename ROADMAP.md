@@ -1,6 +1,6 @@
 # OpenDevOps roadmap
 
-**Next: [v1.0.0 — Stable CLI and release support](https://github.com/sugarisbad/OpenDevOps/issues/5).** Verify compatibility, clean installs and upgrades, then publish the support matrix and acceptance results.
+**Current release: [v1.0.0 — Stable CLI and release support](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.0.0).** See [acceptance results](CHANGELOG.md#release-acceptance), [supported platforms](docs/support.md) and the [v1 compatibility contract](docs/compatibility.md).
 
 Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones) to find a release. Each tracking issue has an editable task list. Check off work there as it merges and update this list at release time. Versions indicate intended order, not deadlines.
 
@@ -46,11 +46,17 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 - [x] Record a redacted audit trail and verify the resulting desired replica count.
 - [x] Demonstrate recovery and rollback in a [disposable Kubernetes cluster](.github/workflows/scale-integration.yml).
 
-## Next · [v1.0.0 — Stable CLI and release support](https://github.com/sugarisbad/OpenDevOps/milestone/6) · [Track #5](https://github.com/sugarisbad/OpenDevOps/issues/5)
+## Shipped · [v1.0.0 — Stable CLI and release support](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.0.0) · [#5](https://github.com/sugarisbad/OpenDevOps/issues/5)
 
-- [ ] Test compatibility of flags, exit codes, rule IDs and JSON output.
-- [ ] Verify clean installs and upgrades on Linux, macOS and Windows.
-- [ ] Publish the support matrix, migration guide and troubleshooting runbook.
-- [ ] Run the release acceptance suite and publish the results with the changelog.
+- [x] Test compatibility of flags, exit codes, rule IDs and JSON output.
+- [x] Verify clean installs and upgrades on Linux, macOS and Windows.
+- [x] Publish the support matrix, [migration guide](docs/migration.md) and [troubleshooting runbook](docs/troubleshooting.md).
+- [x] Run the release acceptance suite and publish the results with the changelog.
 
-Want to help? Pick an unchecked item, comment on its tracking issue and follow the [contribution guide](CONTRIBUTING.md).
+## After 1.0 · Feedback and evaluation
+
+- [ ] Collect reproducible reports from maintainers using the CLI in their own release workflows.
+- [ ] Add independently reviewed incidents that challenge the workload-first heuristic in the [triage pilot](evaluations/triage/README.md).
+- [ ] Publish a held-out comparison of rule-based and model-assisted next checks, including unsupported claims and token usage.
+
+Want to help? [Open an issue](https://github.com/sugarisbad/OpenDevOps/issues/new/choose) with a synthetic example and follow the [contribution guide](CONTRIBUTING.md).

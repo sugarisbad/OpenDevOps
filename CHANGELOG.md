@@ -7,6 +7,19 @@
 - Test clean installs and upgrades from v0.5.0 using the candidate binaries and native Debian packages.
 - Publish the [support matrix](docs/support.md), [migration guide](docs/migration.md) and [troubleshooting runbook](docs/troubleshooting.md). Existing settings require no conversion.
 
+### Release acceptance
+
+Results for [v1.0.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.0.0), commit [`b4536cb`](https://github.com/sugarisbad/OpenDevOps/commit/b4536cb941945dbd5b9914bc4f04883d82d72f26):
+
+| Suite | Result |
+|---|---|
+| [Cross-platform CI](https://github.com/sugarisbad/OpenDevOps/actions/runs/49097682768) | Passed on Linux, macOS and Windows. Includes offline Go tests; Linux also exercises terminal setup, Docker and Debian packaging. |
+| [Schema and release binaries](https://github.com/sugarisbad/OpenDevOps/actions/runs/49097746702) | Passed for all 10 JSON commands, 30 fixture cases and 19 rule IDs. All five native targets passed a clean install and a v0.5.0 upgrade: Linux AMD64/ARM64, macOS Intel/Apple silicon, Windows x64. |
+| [Debian packages](https://github.com/sugarisbad/OpenDevOps/actions/runs/49097987552) | Fresh installation, removal, upgrade from v0.5.0 and binary equality checks passed on Ubuntu AMD64 and ARM64. |
+| [Kubernetes integration](https://github.com/sugarisbad/OpenDevOps/actions/runs/49097682747) | Passed in a disposable kind cluster: stale approval rejection, conditional rollback, desired count verification and redacted audit events. |
+
+The [native tests](scripts/test-install.py) used isolated home directories and verified that synthetic preferences and audit data survived replacement. They did not exercise saved provider credentials. The [local model pilot](evaluations/triage/README.md) is separate from release acceptance; no live OpenAI generation was required.
+
 ## 0.5.0
 
 - Preview a named Kubernetes Deployment scale change offline with `change scale`.
