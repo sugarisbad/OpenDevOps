@@ -12,7 +12,7 @@
 | Accounts and live targets | [Connections](connections.md) | [Подключения](connections.ru.md) |
 | External assistants | [MCP guide](mcp.md) | [Руководство по MCP](mcp.ru.md) |
 
-OpenDevOps reviews changes, diagnoses failures and compares evidence locally. A model is optional. **24 chat dialogs** guide tasks, **23 read-only checks** collect evidence, and **27 deterministic rules** identify symptoms. These are separate catalogs: a single rollout request can run three checks and produce several findings.
+OpenDevOps reviews changes, provisions clusters and diagnoses failures. A model is optional. **26 chat dialogs** guide tasks, **23 read-only checks** collect evidence, and **27 deterministic rules** identify symptoms. These are separate catalogs: a single rollout request can run three checks and produce several findings.
 
 ## Platforms, setup and providers
 
@@ -25,7 +25,7 @@ OpenDevOps reviews changes, diagnoses failures and compares evidence locally. A 
 - **Live targets:** only bare interactive chat attaches saved targets automatically. Use `--saved` for `chat` with options or a request, `plan`, `team` and `incident` (cluster and telemetry only). Explicit flags override saved targets. Snapshot directories exclude `--saved`. Review each proposed check before confirming.
 - **Models:** `offline` (default chat) uses English and Russian keyword matching. It disables model calls; confirmed live checks can still use the network. `local` uses an OpenAI-compatible HTTP server on loopback with an explicit port and `/v1` (e.g. Ollama, LM Studio, llama.cpp or vLLM). `openai` uses the OpenAI Responses API. A key alone can select OpenAI for standalone report advice and `check-api`, but chat requires provider selection. A local failure does not switch to OpenAI.
 
-## CLI to chat: 24 local dialogs
+## CLI to chat: local dialogs
 
 Run `opendevops` in a terminal or use `opendevops chat`. With no arguments in CI or with redirected streams, the CLI prints help. For one turn, use `opendevops chat "REQUEST"` or pass a single quoted multiword request to `opendevops`. A single turn can still prompt for inputs and approval.
 
@@ -41,6 +41,8 @@ Type `/do` to list dialogs. Use `/do NAME` to bypass language matching. The CLI 
 | `/do team` | `team` | Choose exact checks to authorize and run across specialist roles. |
 | `/do incident` | `incident` | Diagnose Deployment capacity; optionally review a live scale change and repeat checks. |
 | `/do scale` | `change scale` | Preview a desired replica change, then decide whether to read live state for approval. |
+| `/do provision` | `provision` | [Create or resume a Yandex Cloud cluster](provision.md), managed or K3s on VMs. |
+| `/do destroy` | `provision --destroy` | Review removal of the recorded stack using its original parameters. |
 | `/do settings` | `setup --status` | Show effective settings, key source, saved cloud defaults and current chat provider. |
 | `/do provider` | `setup --provider` | Save provider and, for local use, URL and model ID. The current chat keeps its provider. |
 | `/do models` | `models` | List model IDs on the configured local server. Use the CLI for a one-off URL. |

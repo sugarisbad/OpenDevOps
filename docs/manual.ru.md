@@ -398,6 +398,16 @@ opendevops mcp --serve --allow CHECKS [--budget N] [--snapshots DIR] [--namespac
 
 JSON-RPC 2.0 с одним объектом на строку поддерживает `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `notifications/cancelled`. Версии протокола: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. Используйте уникальные строковые или целочисленные ID; одновременно допускается один активный вызов. Лимиты: 16 КиБ на сообщение, 256 входящих сообщений, 16 принятых вызовов, 30 секунд на вызов, пять минут на процесс. См. [настройку клиента MCP](mcp.ru.md).
 
+## provision
+
+```text
+opendevops provision (--saved | --profile NAME --folder ID) --name NAME
+  --mode managed|k3s --zone ZONE --version VERSION --workers N --admin-cidr IPv4/32
+  [--ha] [--public-key FILE --identity FILE --known-hosts FILE] [--destroy] [--run] [--json]
+```
+
+Составляет план [создания кластера в Yandex Cloud](provision.ru.md). Для K3s обязательны все три абсолютных пути SSH. `--saved` подставляет профиль и каталог Yandex Cloud. С `--run` программа запросит разрешение проверить облако, а затем отдельное `approve ID`. Для продолжения повторите команду с исходными параметрами. `--destroy` показывает план удаления ресурсов по локальному журналу. Если закрыть терминал, уже начатая операция в облаке может продолжиться.
+
 ## change scale
 
 ```text

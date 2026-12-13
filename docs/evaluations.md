@@ -86,6 +86,12 @@ The [native installation test](../scripts/test-install.py) checks that a default
 
 A Windows smoke test used v1.2.0 to configure the local server above in a temporary profile. The v1.3.0 candidate saved an offline investigation of `Почему упал деплой?` and resumed it in a separate process. Qwen answered `Which historical findings should I recheck?` with only `Prioritize read-only verification.` (136 input and 7 output tokens). This verified the connection but gave no finding-specific advice. A confirmed offline `/rerun` showed `HELM001`, `POD001` and `POD003` each at `1 -> 1`. The saved provider configuration remained byte-identical.
 
+## Cluster provisioning
+
+Run `go test -run 'Provision|Cluster|YC' ./internal/change ./internal/source ./cmd/opendevops`. A simulated cloud loses a create response and a delete response. Recovery must preserve the operation key, reject changed inputs and stale approvals, and remove only the recorded resources in reverse order. A competing writer cannot acquire the stack lock. A failed readiness check must not report a verified cluster.
+
+The [operator guide](provision.md) describes the separate live exercise. Offline tests do not establish that a specific Yandex Cloud folder has the necessary privileges, quotas, image availability or Kubernetes version. Track live evidence for each mode in [#34](https://github.com/sugarisbad/OpenDevOps/issues/34).
+
 ## Guided setup
 
 Run `go test -run 'Install|Connection|Connect|SavedGrafana|Wizard' ./cmd/opendevops ./internal/source`. These tests use isolated settings, an in-memory credential store, mock CLIs and temporary HTTP servers. They check package selection and refusal, exact argument lists, credential isolation, scoped overrides, optional sign-in and replay exclusions. The Grafana test verifies a hidden token on the configured origin and its absence on another origin.
@@ -104,7 +110,7 @@ Discovery only checks files. This is not a compatibility test for every client v
 
 ## Conversational workflows
 
-Run `go test -count=1 -run 'Workflow|ChatScale|ChatReport|ChatFix|ChatSettings' ./internal/planner ./internal/advisor ./cmd/opendevops`. [Bilingual cases](../internal/planner/workflows_test.go) exercise 24 dialog names and unrelated or negated phrases. The [CLI tests](../cmd/opendevops/chat_workflows_test.go) check that explicit fields override prose, snapshot chats block scaling, and an inspection cannot escalate to a dialog on a later turn. The provider tests reject mixed, duplicate and parameter-bearing proposals.
+Run `go test -count=1 -run 'Workflow|ChatScale|ChatReport|ChatFix|ChatSettings' ./internal/planner ./internal/advisor ./cmd/opendevops`. [Bilingual cases](../internal/planner/workflows_test.go) exercise local dialog names and unrelated or negated phrases. The [CLI tests](../cmd/opendevops/chat_workflows_test.go) check that explicit fields override prose, snapshot chats block scaling, and an inspection cannot escalate to a dialog on a later turn. The provider tests reject mixed, duplicate and parameter-bearing proposals.
 
 The [native acceptance suite](../scripts/test-install.py) runs Russian and English dialogs in one process, verifies a Dockerfile proposal against committed content and checks upgrades from v2.2.0. The [kind driver](../scripts/test-scale.py) traces three chat paths: decline before any live read, decline the exact review after one read, and approve a verified conditional scale from two to three desired replicas. These test operator controls, not pod readiness.
 

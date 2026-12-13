@@ -17,7 +17,7 @@ import (
 	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
 
-const version = "2.3.0"
+const version = "2.4.0"
 
 const usage = `OpenDevOps — review changes and diagnose deployment failures
 
@@ -41,6 +41,9 @@ Usage:
   opendevops plan --linux-snapshots DIR "Check Linux service, disk and pressure"
   opendevops plan --ssh-host HOST --ssh-user USER --identity FILE --known-hosts FILE --service NAME.service "Check Linux"
   opendevops change scale --context NAME --namespace NS --name DEPLOYMENT --from N --to N [--engine terraform|ansible] [--run]
+  opendevops provision [--run] [--destroy] [--json] --mode managed|k3s (--saved | --profile NAME --folder ID)
+      --name NAME --zone ru-central1-a --workers 2 [--ha] --admin-cidr IPv4/32 --version VERSION
+      [--public-key PATH --identity PATH --known-hosts PATH]
   opendevops fix --repo DIR --base BRANCH --file Dockerfile --line N --digest sha256:HEX [--publish OWNER/REPO]
   opendevops terraform --file PLAN.json [--compare TOFU.json]
   opendevops opentofu --file PLAN.json
@@ -125,6 +128,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		return runMCP(ctx, args[1:], in, out, stderr)
 	case "change":
 		return runChange(ctx, args[1:], in, out, stderr)
+	case "provision":
+		return runProvision(ctx, args[1:], in, out, stderr)
 	case "fix":
 		return runFix(ctx, args[1:], in, out, stderr)
 	case "checklist":

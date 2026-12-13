@@ -6,6 +6,12 @@ import (
 )
 
 func TestWorkflowSelection(t *testing.T) {
+	for _, args := range []string{`{"name":"provision","folder":"other"}`, `{"name":"destroy","approved":true}`} {
+		var d Decision
+		if err := d.parseCall("start_workflow", args, true); err == nil || d.Workflow != "" {
+			t.Fatal("model supplied infrastructure parameters", args)
+		}
+	}
 	const call = `{"type":"function_call","name":"start_workflow","arguments":"{\"name\":\"scale\"}"}`
 	decode := func(items string, first bool) (Decision, error) {
 		return decodeOpenAIDecision([]byte(`{"status":"completed","output":[`+items+`]}`), false, first)

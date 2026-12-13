@@ -1,0 +1,54 @@
+name: Cluster readiness integration
+
+on:
+  push:
+    branches: [main]
+    paths: &cluster-paths
+      - .github/workflows/cluster-integration.yml
+      - internal/source/cluster*.go
+      - internal/source/yc*.go
+      - internal/source/provision.go
+      - internal/change/provision*.go
+      - internal/change/stack*.go
+      - cmd/opendevops/*provision*.go
+      - go.mod
+      - go.sum
+  pull_request:
+    paths: *cluster-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  readiness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify the production readiness check against a disposable K3s server and agent
+        env:
+          # rancher/k3s:v1.34.3-k3s1, linux/amd64
+          IMAGE: rancher/k3s@sha256:c63773f3549c09ac5f79f57ae3b057118e7de394b3ae84cd9faf68a1be872ae5
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d "$RUNNER_TEMP/cluster.XXXXXXXX")
+          trap 'docker rm -fv agent-0 server-0 || true; docker network rm cluster-test || true; rm -rf "$dir"' EXIT
+          export OPENDEVOPS_K3S_TEST_CONFIG="$dir/credentials"
+          docker network create cluster-test
+          docker run -d --privileged --network cluster-test --name server-0 \
+            -p 127.0.0.1:6443:6443 "$IMAGE" server --node-name server-0 --disable traefik
+          timeout 150 bash -c 'until docker exec server-0 kubectl get --raw=/readyz >/dev/null 2>&1; do sleep 2; done'
+          docker exec server-0 cat /var/lib/rancher/k3s/server/agent-token > "$dir/token"
+          docker run -d --privileged --network cluster-test --name agent-0 \
+            --mount "type=bind,src=$dir/token,dst=/run/join-token,readonly" \
+            "$IMAGE" agent --server https://server-0:6443 --token-file /run/join-token --node-name agent-0
+          docker exec server-0 cat /etc/rancher/k3s/k3s.yaml > "$OPENDEVOPS_K3S_TEST_CONFIG"
+          go test -mod=readonly -run '^TestDisposableK3sReadiness$' -v -count=1 ./internal/source

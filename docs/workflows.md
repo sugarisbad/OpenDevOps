@@ -75,6 +75,10 @@ Simple phrases open dialogs locally. Other requests may go to the selected model
 
 The model may propose a dialog name, never a path, cluster, replica count or approval. Supply these separately at the CLI prompts. With a model enabled, `team` and `incident` additionally offer an optional question to send with each specialist's aggregate findings. Press Enter to skip. `/ask QUESTION` requests advice without starting a workflow.
 
+## Create a cluster
+
+Ask `Create a Kubernetes cluster` or enter `/do provision`. Supply the Yandex Cloud scope, select `managed` or `k3s`, then review the resources and costs. Answer `no` at the first confirmation to stop before cloud access. For the live flow, recovery and `/do destroy`, follow the [provisioning guide](provision.md). Both dialogs require a chat without snapshots.
+
 ## Change the desired replica count
 
 Start a fresh chat **without snapshots**. This example uses a sample target. For a live run use your own context, namespace, Deployment and expected count. Check autoscaler and GitOps ownership first.
