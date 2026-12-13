@@ -12,6 +12,8 @@
 - Accept a single workflow name from normal model routing or a first-turn `start_workflow` call. Ask for inputs locally. `/do` lists dialogs and `/do NAME` bypasses model selection.
 - Reuse existing exact approvals, version guards, audit and recovery. Keep snapshot chats separate from live changes. Credential entry and MCP server startup remain separate terminal operations.
 
+[v2.1.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.1.0) passed [CI](https://github.com/sugarisbad/OpenDevOps/actions/runs/49126066378), [chat, incident and scale integration in kind](https://github.com/sugarisbad/OpenDevOps/actions/runs/49126066594), [five native upgrades from v2.0.0](https://github.com/sugarisbad/OpenDevOps/actions/runs/49126144837), [both Debian upgrades](https://github.com/sugarisbad/OpenDevOps/actions/runs/49128366232), [MCP](https://github.com/sugarisbad/OpenDevOps/actions/runs/49126066399) and [SSH](https://github.com/sugarisbad/OpenDevOps/actions/runs/49126066427). The Go module and all nine downloads were verified.
+
 ## 2.0.0
 
 - Add [`incident`](docs/incidents.md) for a Deployment capacity investigation, optional model explanations, separately approved scaling, conditional recovery and repeat diagnostics. Replay the bundled Kubernetes, Helm and telemetry snapshots offline.

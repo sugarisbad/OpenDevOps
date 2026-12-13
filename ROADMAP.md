@@ -1,6 +1,6 @@
 # OpenDevOps roadmap
 
-**Current release: [v2.0.0 — From incident diagnosis to reviewed recovery](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.0.0).** See [acceptance results](CHANGELOG.md), [supported platforms](docs/support.md), [upgrading from v1](docs/migration.md) and the [v2 compatibility contract](docs/compatibility.md).
+**Current release: [v2.1.0 — Guided workflows in English and Russian](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.1.0).** See [acceptance results](CHANGELOG.md), [supported platforms](docs/support.md), [upgrade instructions](docs/migration.md) and the [v2 compatibility contract](docs/compatibility.md).
 
 Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones) to find a release. Each tracking issue has an editable task list. Check off work there as it merges and update this list at release time. Versions indicate intended order, not deadlines.
 
@@ -18,7 +18,7 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 | 1.8.0 | [Shipped: Dockerfile fixes and draft pull requests](docs/fixes.md) | [#15](https://github.com/sugarisbad/OpenDevOps/issues/15) · Test local patches and publish after review |
 | 1.9.0 | [Shipped: specialist teams and MCP diagnostics](docs/team.md) | [#16](https://github.com/sugarisbad/OpenDevOps/issues/16) · Specialist roles, tool permissions and budgets |
 | 2.0.0 | [Shipped: end-to-end incident workflow](docs/incidents.md) | [#17](https://github.com/sugarisbad/OpenDevOps/issues/17) · Deployment capacity investigation, approved scaling, verification and conditional recovery |
-| 2.1.0 | [Guided chat workflows](docs/workflows.md) | [#28](https://github.com/sugarisbad/OpenDevOps/issues/28) · Bilingual selection, 24 dialogs, local parameters, reviewed changes and [Kubernetes acceptance](docs/evaluations.md#conversational-workflows) |
+| 2.1.0 | [Shipped: guided chat workflows](docs/workflows.md) | [#28](https://github.com/sugarisbad/OpenDevOps/issues/28) · Bilingual selection, 24 dialogs, local parameters, reviewed changes and [Kubernetes acceptance](docs/evaluations.md#conversational-workflows) |
 | 2.2.0 | [Local tool discovery](docs/tools.md) | [#30](https://github.com/sugarisbad/OpenDevOps/issues/30) · First-run checks, absolute paths and [bilingual operator documentation](docs/features.md) |
 
 ## Shipped · [v0.1.0 — Local review and diagnostics](https://github.com/sugarisbad/OpenDevOps/releases/tag/v0.1.0)

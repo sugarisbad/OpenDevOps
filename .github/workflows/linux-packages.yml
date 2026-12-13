@@ -54,18 +54,19 @@ jobs:
         if: startsWith(inputs.tag, 'v2.')
         run: |
           set -euo pipefail
-          previous="opendevops_2.0.0_${ARCH}.deb"
+          previous="opendevops_2.1.0_${ARCH}.deb"
           case "$ARCH" in
-            amd64) sha=70e4c8f815c6fcfaaf35af87426e00d1c9d1f5b0b38558dd87319ea24992db45 ;;
-            arm64) sha=19a620741abc4317c3d2e1ef44c3bc0274b9c152f2588179e9e84c3b935d319d ;;
+            amd64) sha=a91a3b1d40ff20d1d20115af340d6ae3c56dcedbf7b0fa4a010743421e8add9f ;;
+            arm64) sha=827c093b3ac5a377a54d992d0572123aa253097e8b7b7bcc4a15b069ab04f70b ;;
           esac
-          curl --max-time 90 -fsSLo "$previous" "https://github.com/sugarisbad/OpenDevOps/releases/download/v2.0.0/$previous"
+          curl --max-time 90 -fsSLo "$previous" "https://github.com/sugarisbad/OpenDevOps/releases/download/v2.1.0/$previous"
           echo "$sha  $previous" | sha256sum --check
           sudo dpkg -i "$previous"
-          test "$(opendevops version)" = 'opendevops 2.0.0'
+          test "$(opendevops version)" = 'opendevops 2.1.0'
           sudo dpkg -i "dist/opendevops_${TAG#v}_${ARCH}.deb"
           test "$(dpkg-query -W -f='${Version}' opendevops)" = "${TAG#v}"
           cmp "opendevops-linux-$ARCH" /usr/bin/opendevops
+          opendevops setup --tools | grep -F kubectl
           opendevops change scale --context lab --namespace staging --name checkout --from 2 --to 3 | grep -F 'Offline preview'
           printf 'yes\n' | opendevops incident --snapshots examples/rollout --namespace staging --deployment checkout --from 2 --to 3 --allow pods,events --run "Check Kubernetes" | grep -F 'Incident | diagnosed'
           printf 'pods,events\nyes\n' | opendevops chat --provider offline --snapshots examples/rollout --namespace staging "Запусти команду специалистов" | grep -F 'Team | complete'
