@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- Preview a named Kubernetes Deployment scale change offline with `change scale`.
+- Require a fresh, five-minute approval and server-side version checks to update desired replicas.
+- Verify the resulting desired count, attempt guarded recovery on a failed verification read and record redacted events in `changes.jsonl`.
+- Exercise stale approval rejection and conditional rollback in a disposable Kubernetes cluster.
+
 ## 0.4.0
 
 - Emit GitHub Actions warnings on changed lines with `review --github`.

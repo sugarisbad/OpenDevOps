@@ -21,7 +21,7 @@ jobs:
         with:
           go-version: '1.26.x'
           cache: false
-      - run: go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v0.4.0
+      - run: go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v0.5.0
       - env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: opendevops review --base "$BASE_SHA" --github

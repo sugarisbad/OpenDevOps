@@ -5,7 +5,15 @@
 
 **Review infrastructure changes and investigate broken deployments from the terminal.** OpenDevOps is a Go CLI for Git, Docker, Kubernetes, Helm, Terraform, OpenTofu, Ansible, Argo CD and Flux. Local checks run without an API key. Ask OpenAI for a second opinion when you want help prioritizing the next check.
 
-[Install on Linux](#linux) · [First-run setup](docs/setup.md) · [Maintainer automation](docs/automation.md) · [Infrastructure and GitOps](docs/infrastructure.md) · [Roadmap checklist](ROADMAP.md) · [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
+[Install on Linux](#linux) · [First-run setup](docs/setup.md) · [Controlled changes](docs/changes.md) · [Maintainer automation](docs/automation.md) · [Infrastructure and GitOps](docs/infrastructure.md) · [Roadmap checklist](ROADMAP.md) · [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
+
+## Preview a Deployment scale change
+
+```sh
+opendevops change scale --context lab --namespace staging --name checkout --from 2 --to 3
+```
+
+The default preview is offline. `--run` reads live state and asks for approval of the exact change before writing. OpenDevOps checks the resource version, verifies the desired count and records a redacted audit trail. See [permissions, approval and conditional recovery](docs/changes.md).
 
 ## Find the failing CI step
 
@@ -77,13 +85,13 @@ No Go toolchain is required. Choose your architecture with `uname -m`.
 
 | Architecture | Debian / Ubuntu | Standalone Linux |
 |---|---|---|
-| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.4.0/opendevops_0.4.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.4.0/opendevops-linux-amd64) |
-| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.4.0/opendevops_0.4.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.4.0/opendevops-linux-arm64) |
+| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.5.0/opendevops_0.5.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.5.0/opendevops-linux-amd64) |
+| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.5.0/opendevops_0.5.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.5.0/opendevops-linux-arm64) |
 
 On Debian or Ubuntu, run these commands from the directory containing the downloaded package:
 
 ```sh
-sudo apt install "./opendevops_0.4.0_$(dpkg --print-architecture).deb"
+sudo apt install "./opendevops_0.5.0_$(dpkg --print-architecture).deb"
 opendevops version
 ```
 
@@ -92,7 +100,7 @@ See the [Linux installation guide](docs/linux.md) for checksum verification, a s
 ### Go
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v0.4.0
+go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v0.5.0
 opendevops version
 ```
 
@@ -150,7 +158,7 @@ The minimal image contains the CLI and CA certificates. Use the native binary fo
 
 ## Behavior and limits
 
-- **Read-only checks:** the CLI collects snapshots and suggests checks. It never runs model-generated commands.
+- **Infrastructure access:** investigations are read-only. Only `change scale --run` can write to a cluster, after explicit approval. The CLI never runs model-generated commands.
 - **Heuristic:** review scans added lines in Dockerfiles, Containerfiles and YAML. Diagnostics recognize known status strings. A clean report does not prove a deployment is healthy.
 - **Exit codes:** `0` for success, `1` when `--fail-on-finding` matches in a report or confirmed plan, `2` for cancellation, partial collection, input, tool or API errors. If the optional API request fails, the CLI still prints the local report.
 - **Automation:** finding reports support `--json` with `command`, `findings` and optional `advice`. Our [CI workflow](.github/workflows/ci.yml) annotates pull requests with review findings.

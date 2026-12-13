@@ -17,13 +17,14 @@ import (
 	"github.com/sugarisbad/OpenDevOps/internal/source"
 )
 
-const version = "0.4.0"
+const version = "0.5.0"
 
 const usage = `OpenDevOps — review changes and diagnose deployment failures
 
 Usage:
   opendevops setup [--status | --remove-key]
   opendevops plan [--run] [--context NAME | --snapshots DIR] [--namespace NS] "REQUEST"
+  opendevops change scale --context NAME --namespace NS --name DEPLOYMENT --from N --to N [--run]
   opendevops terraform --file PLAN.json [--compare TOFU.json]
   opendevops opentofu --file PLAN.json
   opendevops ansible --file CHECK.json
@@ -41,7 +42,7 @@ Report options:
   --json            Write a machine-readable report
   --fail-on-finding Exit 1 if any rule matches (errors exit 2)
 
-Plans preview by default. Review defaults to tracked changes against HEAD.
+Plans and changes preview by default. Review defaults to tracked changes against HEAD.
 Run a command with --help for details.`
 
 type report struct {
@@ -86,6 +87,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		return 0
 	case "plan":
 		return runPlan(ctx, args[1:], in, out, stderr)
+	case "change":
+		return runChange(ctx, args[1:], in, out, stderr)
 	case "checklist":
 		return runChecklist(ctx, args[1:], in, out, stderr)
 	case "ci":

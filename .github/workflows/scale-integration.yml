@@ -1,0 +1,83 @@
+name: Scale integration
+
+on:
+  push:
+    branches: [main]
+    paths: &scale-paths
+      - .github/workflows/scale-integration.yml
+      - scripts/test-scale.py
+      - cmd/opendevops/change*.go
+      - cmd/opendevops/main.go
+      - internal/change/**
+      - internal/config/**
+      - internal/source/scale*.go
+      - internal/source/source.go
+      - go.mod
+      - go.sum
+  pull_request:
+    paths: *scale-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Allocate isolated test directory
+        run: |
+          dir=$(mktemp -d "$RUNNER_TEMP/opendevops-scale.XXXXXXXX")
+          {
+            echo "SCALE_TEST_DIR=$dir"
+            echo "KUBECONFIG=$dir/kubeconfig"
+            echo "HOME=$dir"
+            echo "TMPDIR=$dir"
+            echo "GOPATH=$dir/go"
+            echo "GOBIN=$dir"
+          } >> "$GITHUB_ENV"
+      - name: Build CLI and install kind
+        timeout-minutes: 7
+        run: |
+          kubectl version --client
+          go build -mod=readonly -modcacherw -trimpath -o "$SCALE_TEST_DIR/opendevops" ./cmd/opendevops
+          go install -modcacherw sigs.k8s.io/kind@v0.30.0
+      - name: Create single-node test cluster
+        timeout-minutes: 6
+        run: |
+          # Keep Deployment status writes from racing the scale version guards.
+          "$SCALE_TEST_DIR/kind" create cluster --name opendevops-test \
+            --kubeconfig "$KUBECONFIG" --wait 120s --config=- <<'EOF'
+          kind: Cluster
+          apiVersion: kind.x-k8s.io/v1alpha4
+          nodes:
+            - role: control-plane
+              kubeadmConfigPatches:
+                - |
+                  # Match kind v0.30.0's generated ClusterConfiguration.
+                  apiVersion: kubeadm.k8s.io/v1beta3
+                  kind: ClusterConfiguration
+                  controllerManager:
+                    extraArgs:
+                      controllers: "*,-deployment-controller"
+          EOF
+          docker exec opendevops-test-control-plane grep -F -- '-deployment-controller' /etc/kubernetes/manifests/kube-controller-manager.yaml
+      - name: Exercise scale preview, stale approval, rollback and success
+        timeout-minutes: 4
+        run: python3 scripts/test-scale.py
+      - name: Delete cluster and test directory
+        if: always() && env.SCALE_TEST_DIR != ''
+        timeout-minutes: 2
+        run: |
+          trap 'rm -rf -- "$SCALE_TEST_DIR"' EXIT
+          if [[ -x "$SCALE_TEST_DIR/kind" ]]; then
+            timeout 90s "$SCALE_TEST_DIR/kind" delete cluster --name opendevops-test --kubeconfig "$KUBECONFIG"
+          fi

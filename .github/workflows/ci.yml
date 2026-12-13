@@ -46,6 +46,7 @@ jobs:
           ./opendevops gitops --kind helmrelease --name checkout --namespace staging --file examples/gitops/helmrelease-stale.json | grep -F GITOPS001
           ./opendevops ci --file examples/ci/failed.json | grep -F 'Wait for readiness'
           ./opendevops checklist --version v1.2.3 --file examples/deployment.diff | grep -F 'Kubernetes'
+          ./opendevops change scale --context lab --namespace staging --name checkout --from 2 --to 3 --dry-run | grep -F 'desired replicas: 2 -> 3'
       - name: Verify Debian packaging
         if: runner.os == 'Linux'
         run: |
