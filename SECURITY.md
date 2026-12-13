@@ -8,7 +8,7 @@ OpenDevOps uses the configured local Git, Docker, kubectl and Helm installations
 
 The optional AWS profile name and Google Cloud project ID are saved in `config.json` for kubectl and Helm authentication plugins. Do not enter cloud keys. If you request a login, the AWS or Google Cloud CLI manages the credentials.
 
-`check-api` reads model metadata from OpenAI without testing credits. `--ask` sends your question verbatim and a summary of matched rules. Keep sensitive data out of the question and verify recommendations independently.
+`check-api` reads metadata from the selected provider without testing credits. `--ask` sends your question verbatim and a summary of matched rules. In [model-assisted chat](docs/chat.md), the provider can receive your message before the plan appears. Keep sensitive data out of messages. Local inference uses a loopback connection without credentials, redirects or proxies; choose a trusted server and verify its own forwarding policy.
 
 The planner maps keywords to built-in checks. Its preview does not contact the selected tools or OpenAI. Use explicit cluster targets and review the plan before confirming. Pod JSON, Terraform plans and event logs may contain credentials or private configuration. Keep real inputs out of the repository and share only synthetic fixtures.
 

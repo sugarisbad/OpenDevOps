@@ -20,6 +20,16 @@ type taskReport struct {
 	Advice *advisor.Advice `json:"advice,omitempty"`
 }
 
+func targetFlags(fs *flag.FlagSet, opts *planner.Options) {
+	fs.StringVar(&opts.Namespace, "namespace", "default", "Kubernetes and Helm namespace")
+	fs.StringVar(&opts.Context, "context", "", "explicit kubeconfig context for live cluster checks")
+	fs.StringVar(&opts.Snapshots, "snapshots", "", "directory of Kubernetes, Helm or GitOps JSON snapshots")
+	fs.StringVar(&opts.TerraformFile, "terraform", "", "Terraform show JSON file")
+	fs.StringVar(&opts.OpenTofuFile, "opentofu", "", "OpenTofu show JSON file (compare if Terraform is also selected)")
+	fs.StringVar(&opts.AnsibleFile, "ansible", "", "Ansible check-mode JSON file")
+	fs.StringVar(&opts.Name, "name", "", "selected GitOps workload")
+}
+
 func runPlan(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
 	fs := flag.NewFlagSet("plan", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -32,14 +42,8 @@ func runPlan(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 		fs.PrintDefaults()
 	}
 	fs.BoolVar(&execute, "run", false, "preview and prompt for confirmation before collecting")
-	fs.StringVar(&opts.Namespace, "namespace", "default", "Kubernetes and Helm namespace")
-	fs.StringVar(&opts.Context, "context", "", "explicit kubeconfig context for live cluster checks")
-	fs.StringVar(&opts.Snapshots, "snapshots", "", "directory of Kubernetes, Helm or GitOps JSON snapshots")
-	fs.StringVar(&opts.TerraformFile, "terraform", "", "Terraform show JSON file")
-	fs.StringVar(&opts.OpenTofuFile, "opentofu", "", "OpenTofu show JSON file (compare if Terraform is also selected)")
-	fs.StringVar(&opts.AnsibleFile, "ansible", "", "Ansible check-mode JSON file")
-	fs.StringVar(&opts.Name, "name", "", "selected GitOps workload")
-	fs.StringVar(&question, "ask", "", "send this question and completed finding counts to OpenAI")
+	targetFlags(fs, &opts)
+	fs.StringVar(&question, "ask", "", "send this question and completed finding counts to the selected model")
 	gate := fs.Bool("fail-on-finding", false, "exit 1 for any finding")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -67,7 +71,7 @@ func runPlan(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 		}
 		printSteps(stderr, p.Steps)
 		if question != "" {
-			fmt.Fprintln(stderr, "After successful checks, send the --ask question and finding counts to OpenAI.")
+			fmt.Fprintln(stderr, "After successful checks, send the --ask question and finding counts to the selected model.")
 		}
 		fmt.Fprint(stderr, "Run these checks? Type yes to continue: ")
 		approved := confirmed(ctx, in)
@@ -90,22 +94,7 @@ func runPlan(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 			fmt.Fprintln(out, "Preview only. Add --run before the request to confirm and collect.")
 			return 0
 		}
-		printInfrastructure(out, r.Infrastructure)
-		for _, row := range r.Evidence {
-			fmt.Fprintf(out, "\nPod %s\n", printable(row.Pod))
-			for _, detail := range row.Containers {
-				fmt.Fprintln(out, "  "+printable(detail))
-			}
-			if len(row.Warnings) > 0 {
-				fmt.Fprintln(out, "  Warnings:", printable(strings.Join(row.Warnings, ", ")))
-			}
-			if row.Release != "" {
-				fmt.Fprintf(out, "  Helm: %s revision %s (%s)\n", printable(row.Release), row.Revision, printable(row.Status))
-			}
-		}
-		if len(r.Findings) > 0 || r.Advice != nil || (r.Terraform == nil && r.OpenTofu == nil && r.Ansible == nil && len(r.GitOps) == 0) {
-			report{Command: r.Command, Findings: r.Findings, Advice: r.Advice}.print(out)
-		}
+		r.printResults(out)
 	}
 	if runErr != nil {
 		return fail(runErr)
@@ -114,6 +103,25 @@ func runPlan(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 		return 1
 	}
 	return 0
+}
+
+func (r taskReport) printResults(out io.Writer) {
+	printInfrastructure(out, r.Infrastructure)
+	for _, row := range r.Evidence {
+		fmt.Fprintf(out, "\nPod %s\n", printable(row.Pod))
+		for _, detail := range row.Containers {
+			fmt.Fprintln(out, "  "+printable(detail))
+		}
+		if len(row.Warnings) > 0 {
+			fmt.Fprintln(out, "  Warnings:", printable(strings.Join(row.Warnings, ", ")))
+		}
+		if row.Release != "" {
+			fmt.Fprintf(out, "  Helm: %s revision %s (%s)\n", printable(row.Release), row.Revision, printable(row.Status))
+		}
+	}
+	if len(r.Findings) > 0 || r.Advice != nil || (r.Terraform == nil && r.OpenTofu == nil && r.Ansible == nil && len(r.GitOps) == 0) {
+		report{Command: r.Command, Findings: r.Findings, Advice: r.Advice}.print(out)
+	}
 }
 
 func printSteps(w io.Writer, steps []planner.Step) {

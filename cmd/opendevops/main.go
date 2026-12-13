@@ -17,19 +17,23 @@ import (
 	"github.com/sugarisbad/OpenDevOps/internal/source"
 )
 
-const version = "1.0.0"
+const version = "1.1.0"
 
 const usage = `OpenDevOps — review changes and diagnose deployment failures
 
 Usage:
-  opendevops setup [--status | --remove-key]
+  opendevops                              Start chat in a terminal
+  opendevops "Check the health of my containers"
+  opendevops chat [--provider offline|local|openai] [flags] ["REQUEST"]
+  opendevops models [--url http://127.0.0.1:11434/v1]
+  opendevops setup [--status | --remove-key | --provider local --model ID [--url URL]]
   opendevops plan [--run] [--context NAME | --snapshots DIR] [--namespace NS] "REQUEST"
   opendevops change scale --context NAME --namespace NS --name DEPLOYMENT --from N --to N [--run]
   opendevops terraform --file PLAN.json [--compare TOFU.json]
   opendevops opentofu --file PLAN.json
   opendevops ansible --file CHECK.json
   opendevops gitops --kind argocd|flux|helmrelease --name NAME [--namespace NS] (--file JSON | --context NAME)
-  opendevops check-api   Check OpenAI model metadata without generating tokens
+  opendevops check-api   Check model metadata without generating tokens
   opendevops review [--staged | --base REF | --file PATCH] [--github]
   opendevops ci --file JOBS.json [--json] [--fail-on-finding]
   opendevops checklist --version vX.Y.Z [--base REF | --file PATCH] [--json]
@@ -38,7 +42,7 @@ Usage:
 
 Report options:
   --file -          Read from standard input
-  --ask "QUESTION"  Send the question and finding counts to OpenAI (review, diagnose, ci, plan --run)
+  --ask "QUESTION"  Send the question and finding counts to the selected model (review, diagnose, ci, plan --run)
   --json            Write a machine-readable report
   --fail-on-finding Exit 1 if any rule matches (errors exit 2)
 
@@ -74,6 +78,9 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		}
 	}
 	if len(args) == 0 {
+		if os.Getenv("CI") == "" && interactive(in, out, stderr) {
+			return runChat(ctx, nil, in, out, stderr)
+		}
 		fmt.Fprintln(out, usage)
 		return 0
 	}
@@ -85,6 +92,10 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 	case "help", "-h", "--help":
 		fmt.Fprintln(out, usage)
 		return 0
+	case "chat":
+		return runChat(ctx, args[1:], in, out, stderr)
+	case "models":
+		return listModels(ctx, args[1:], out, stderr)
 	case "plan":
 		return runPlan(ctx, args[1:], in, out, stderr)
 	case "change":
@@ -97,23 +108,19 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		return runInfrastructure(ctx, cmd, args[1:], in, out, stderr)
 	case "check-api":
 		if len(args) != 1 {
-			fmt.Fprintln(stderr, "Usage: opendevops check-api (uses OPENAI_API_KEY or the saved key)")
+			fmt.Fprintln(stderr, "Usage: opendevops check-api")
 			return 2
 		}
-		key, err := openAIKey()
-		if err != nil {
+		if err := checkModel(ctx, out); err != nil {
 			fmt.Fprintln(stderr, "opendevops:", printable(err.Error()))
 			return 2
 		}
-		model, err := advisor.CheckModel(ctx, key, os.Getenv("OPENDEVOPS_MODEL"))
-		if err != nil {
-			fmt.Fprintln(stderr, "opendevops:", printable(err.Error()))
-			return 2
-		}
-		fmt.Fprintf(out, "OpenAI model metadata accessible: %s. No generation requested; quota and billing not verified.\n", printable(model))
 		return 0
 	case "review", "diagnose":
 	default:
+		if len(args) == 1 && !strings.HasPrefix(cmd, "-") && len(strings.Fields(cmd)) > 1 {
+			return runChat(ctx, args, in, out, stderr)
+		}
 		fmt.Fprintf(stderr, "Unknown command %q. Run opendevops --help.\n", cmd)
 		return 2
 	}
@@ -121,7 +128,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	path := fs.String("file", "", "read a patch or log from a file (- for stdin)")
-	question := fs.String("ask", "", "ask OpenAI about the local findings")
+	question := fs.String("ask", "", "ask the selected model about the local findings")
 	asJSON := fs.Bool("json", false, "output JSON")
 	gate := fs.Bool("fail-on-finding", false, "exit 1 for any finding")
 	var staged, github bool
@@ -229,6 +236,10 @@ func (r report) print(out io.Writer) {
 		fmt.Fprintln(out, "No matching rules. This does not establish that the deployment is healthy.")
 	}
 	if a := r.Advice; a != nil {
-		fmt.Fprintf(out, "\n%s | %d input / %d output tokens\n%s\n", printable(a.Model), a.InputTokens, a.OutputTokens, printable(a.Text))
+		printAdvice(out, a)
 	}
+}
+
+func printAdvice(out io.Writer, a *advisor.Advice) {
+	fmt.Fprintf(out, "\n%s | %d input / %d output tokens\n%s\n", printable(a.Model), a.InputTokens, a.OutputTokens, printable(a.Text))
 }

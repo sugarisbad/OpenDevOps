@@ -1,4 +1,4 @@
-// Package planner maps English intent to a closed set of read-only checks.
+// Package planner maps English and Russian intent to a closed set of read-only checks.
 package planner
 
 import (
@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -30,6 +31,8 @@ const (
 	HelmRelease Kind = "helmrelease"
 )
 
+var checkOrder = []Kind{Git, Docker, Pods, Events, Releases, Terraform, OpenTofu, Ansible, ArgoCD, Flux, HelmRelease}
+
 type Options struct {
 	Namespace, Context, Snapshots, TerraformFile string
 	OpenTofuFile, AnsibleFile, Name              string
@@ -47,15 +50,24 @@ type Plan struct {
 	opts  Options
 }
 
+// Go's regexp \b only recognizes ASCII word boundaries.
+func words(pattern string) *regexp.Regexp {
+	return regexp.MustCompile(`(?:^|[^\pL\pN_])(?:` + pattern + `)(?:$|[^\pL\pN_])`)
+}
+
 var intents = []struct {
 	pattern *regexp.Regexp
 	kinds   []Kind
 }{
-	{regexp.MustCompile(`\b(git|diff|patch|code changes|commit|pull request)\b`), []Kind{Git}},
-	{regexp.MustCompile(`\b(docker|containers?)\b`), []Kind{Docker}},
-	{regexp.MustCompile(`\b(kubernetes|k8s|pods?|kubectl|events?|crashloopbackoff)\b`), []Kind{Pods, Events}},
-	{regexp.MustCompile(`\b(helm|releases?|charts?)\b`), []Kind{Releases}},
-	{regexp.MustCompile(`\b(deployments?|deploy|rollouts?|upgrades?)\b`), []Kind{Pods, Events, Releases}},
+	{words(`git|diff|patch|code changes|commit|pull request|` +
+		`(гит|дифф?|патч|коммит)(а|ы|и|ов|ей|е)?|репозитори(й|я|и|ев|ях)|изменения (в коде|кода)`), []Kind{Git}},
+	{words(`docker|containers?|(докер|контейнер)(а|у|е|ом|ы|ов|ам|ами|ах)?`), []Kind{Docker}},
+	// Bare "под" is also the preposition "under".
+	{words(`kubernetes|k8s|pods?|kubectl|events?|crashloopbackoff|` +
+		`(кубер(нет[еи]?с)?|кластер)(а|е|ы|ов)?|под(а|у|е|ом|ы|ов|ам|ами|ах)|событи(е|я|й|ях)`), []Kind{Pods, Events}},
+	{words(`helm|releases?|charts?|(хель?м|релиз|чарт)(а|у|е|ом|ы|ов|ам|ами|ах)?`), []Kind{Releases}},
+	{words(`deployments?|deploy|rollouts?|upgrades?|депло(й|я|ю|е|ем|и|ев)|` +
+		`(деплоймент|роллаут)(а|е|ы|ов)?|выкатк(а|и|у|е|ой)|(разв[её]ртывани|обновлени)(е|я|ю|ем|и|й)`), []Kind{Pods, Events, Releases}},
 	{regexp.MustCompile(`\b(terraform|tfplan)\b`), []Kind{Terraform}},
 	{regexp.MustCompile(`\b(opentofu|tofu)\b`), []Kind{OpenTofu}},
 	{regexp.MustCompile(`\bansible\b`), []Kind{Ansible}},
@@ -64,9 +76,8 @@ var intents = []struct {
 	{regexp.MustCompile(`\bhelmrelease\b`), []Kind{HelmRelease}},
 }
 
-// Build does no I/O. Only explicit flags supply paths and cluster targets.
-func Build(request string, opts Options) (Plan, error) {
-	var p Plan
+// Match returns the built-in checks in plan order, before targets are supplied.
+func Match(request string) []Kind {
 	wanted := map[Kind]bool{}
 	request = strings.ToLower(request)
 	for _, intent := range intents {
@@ -80,9 +91,67 @@ func Build(request string, opts Options) (Plan, error) {
 	if wanted[HelmRelease] && !strings.Contains(request, "kustomization") {
 		delete(wanted, Flux)
 	}
-	if len(wanted) == 0 {
-		return p, errors.New("mention Git, Docker, Kubernetes, Helm, a rollout, Terraform, OpenTofu, Ansible, Argo CD or Flux")
+	return ordered(wanted)
+}
+
+var directAction = regexp.MustCompile(`^(check|inspect|investigate|review|compare|diagnose|проверь|проверьте|посмотри|сравни|исследуй|проанализируй)\s`)
+var qualifier = words(`no|not|except|without|exclude|skip|only|instead|don't|never|не|нет|только|кроме|исключая|без`)
+var failure = words(`fail(ed|ing)?|unhealthy|crash(ing|ed)?|stuck|упал(а|и)?|падает|падают|завис(ла|ли)?|сломал(ся|ась|ись)`)
+
+// DirectMatch keeps simple explicit requests reliable even on a small model.
+// General questions and qualified requests need interpretation instead.
+func DirectMatch(request string) []Kind {
+	text := strings.ToLower(strings.TrimSpace(request))
+	why := strings.HasPrefix(text, "why ") || strings.HasPrefix(text, "почему ")
+	if qualifier.MatchString(text) || !(directAction.MatchString(text) || (why && failure.MatchString(text))) {
+		return nil
 	}
+	return Match(text)
+}
+
+func ordered(wanted map[Kind]bool) []Kind {
+	var kinds []Kind
+	for _, k := range checkOrder {
+		if wanted[k] {
+			kinds = append(kinds, k)
+		}
+	}
+	return kinds
+}
+
+// Build does no I/O. Only explicit flags supply paths and cluster targets.
+func Build(request string, opts Options) (Plan, error) {
+	return Select(Match(request), opts)
+}
+
+// Select validates explicit check kinds and builds a read-only preview without I/O.
+func Select(kinds []Kind, opts Options) (Plan, error) {
+	var p Plan
+	if err := ValidateKinds(kinds); err != nil {
+		return p, err
+	}
+	wanted := map[Kind]bool{}
+	for _, k := range kinds {
+		wanted[k] = true
+	}
+	return build(wanted, opts)
+}
+
+// ValidateKinds rejects an entire proposal before asking for any target input.
+func ValidateKinds(kinds []Kind) error {
+	if len(kinds) == 0 {
+		return errors.New("mention Git, Docker, Kubernetes, Helm, a rollout, Terraform, OpenTofu, Ansible, Argo CD or Flux")
+	}
+	for _, k := range kinds {
+		if !slices.Contains(checkOrder, k) {
+			return errors.New("unknown check")
+		}
+	}
+	return nil
+}
+
+func build(wanted map[Kind]bool, opts Options) (Plan, error) {
+	var p Plan
 	for _, target := range []string{opts.Context, opts.Snapshots, opts.TerraformFile, opts.OpenTofuFile, opts.AnsibleFile} {
 		if strings.IndexFunc(target, unicode.IsControl) >= 0 {
 			return p, errors.New("invalid target")
@@ -113,10 +182,7 @@ func Build(request string, opts Options) (Plan, error) {
 		return p, errors.New("--name requires Argo CD, Flux or HelmRelease in the request")
 	}
 	p.opts = opts
-	for _, k := range []Kind{Git, Docker, Pods, Events, Releases, Terraform, OpenTofu, Ansible, ArgoCD, Flux, HelmRelease} {
-		if !wanted[k] {
-			continue
-		}
+	for _, k := range ordered(wanted) {
 		var target string
 		switch k {
 		case Git:
@@ -137,10 +203,10 @@ func Build(request string, opts Options) (Plan, error) {
 			target += " (namespace: " + opts.Namespace + ")"
 			if k == ArgoCD || k == Flux || k == HelmRelease {
 				if opts.Name == "" {
-					return p, errors.New("supply --name WORKLOAD for GitOps checks")
+					return Plan{}, errors.New("supply --name WORKLOAD for GitOps checks")
 				}
 				if err := source.ValidateGitOps(string(k), opts.Namespace, opts.Name); err != nil {
-					return p, err
+					return Plan{}, err
 				}
 				target += " workload: " + opts.Name
 			}

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- Start [interactive chat](docs/chat.md) from a terminal or use `opendevops "Check my containers"` for a single request. CI and redirected no-argument invocations still print help.
+- Match direct requests locally, including common Russian phrases. For free-form questions, opt into a model to select from 11 built-in read-only checks and explain findings. Confirm each plan before collection.
+- Discover and select a loopback OpenAI-compatible server for chat, `--ask` and `check-api`. Existing OpenAI keys do not automatically opt chat into cloud requests.
+- Use `/ask` for follow-up questions about the last report and `/clear` to discard the in-memory counts. No transcript is saved.
+
 ## 1.0.0
 
 - Establish the [v1 CLI contract](docs/compatibility.md) for commands, flags, exit codes and 19 existing finding IDs.

@@ -4,6 +4,21 @@
 
 Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones) to find a release. Each tracking issue has an editable task list. Check off work there as it merges and update this list at release time. Versions indicate intended order, not deadlines.
 
+## From terminal chat to an AI DevOps platform
+
+| Version | Milestone | Acceptance checklist |
+|---|---|---|
+| 1.1.0 | Interactive CLI and local models | [#8](https://github.com/sugarisbad/OpenDevOps/issues/8) · Chat, one-shot requests, local inference and confirmed diagnostics |
+| 1.2.0 | Tool calling and investigation loop | [#9](https://github.com/sugarisbad/OpenDevOps/issues/9) · Typed tools, bounded follow-up checks and stop conditions |
+| 1.3.0 | Sessions and investigation history | [#10](https://github.com/sugarisbad/OpenDevOps/issues/10) · Opt-in persistence, redaction, expiry and resume |
+| 1.4.0 | Prometheus, Grafana and Loki | [#11](https://github.com/sugarisbad/OpenDevOps/issues/11) · Correlate bounded metrics and logs with deployment evidence |
+| 1.5.0 | AWS, Google Cloud and Azure resources | [#12](https://github.com/sugarisbad/OpenDevOps/issues/12) · Scoped inventory, health and guarded operations |
+| 1.6.0 | SSH and Linux server management | [#13](https://github.com/sugarisbad/OpenDevOps/issues/13) · Verified hosts and typed service, disk and resource checks |
+| 1.7.0 | Terraform and Ansible execution | [#14](https://github.com/sugarisbad/OpenDevOps/issues/14) · Reviewed inputs, approval, guarded execution and recovery |
+| 1.8.0 | Proposed fixes and pull requests | [#15](https://github.com/sugarisbad/OpenDevOps/issues/15) · Test local patches and publish after review |
+| 1.9.0 | Multi-agent coordination and MCP | [#16](https://github.com/sugarisbad/OpenDevOps/issues/16) · Specialist roles, tool permissions and budgets |
+| 2.0.0 | AI DevOps platform | [#17](https://github.com/sugarisbad/OpenDevOps/issues/17) · End-to-end investigation, reviewed remediation and recovery |
+
 ## Shipped · [v0.1.0 — Local review and diagnostics](https://github.com/sugarisbad/OpenDevOps/releases/tag/v0.1.0)
 
 - [x] Review Git changes in Dockerfiles and YAML.

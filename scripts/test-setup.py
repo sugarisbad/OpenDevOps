@@ -31,6 +31,7 @@ def launch(home, first_run):
             deadline = time.monotonic() + 10
             output = b""
             step = 0
+            entered_chat = False
             while True:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0 or not select.select([tty], [], [], remaining)[0]:
@@ -44,6 +45,9 @@ def launch(home, first_run):
                 if not chunk:
                     break
                 output += chunk
+                if not entered_chat and b"OpenDevOps | Try" in output:
+                    tty.write(b"/help\n/exit\n")
+                    entered_chat = True
                 if not first_run:
                     if b"OpenDevOps setup" in output or any(p in output for p, _ in PROMPTS):
                         raise AssertionError("Setup repeated on the second launch")
@@ -51,7 +55,7 @@ def launch(home, first_run):
                     tty.write(PROMPTS[step][1])
                     step += 1
 
-            if proc.wait(timeout=2) != 0 or b"Usage:" not in output:
+            if proc.wait(timeout=2) != 0 or not entered_chat or b"Describe a read-only investigation" not in output:
                 raise AssertionError(f"Unexpected CLI output (exit {proc.returncode}): {output!r}")
             if first_run and step != len(PROMPTS):
                 raise AssertionError(f"Missing prompt: {PROMPTS[step][0]!r}")

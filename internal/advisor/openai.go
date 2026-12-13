@@ -1,4 +1,4 @@
-// Package advisor asks OpenAI for a second opinion on local findings.
+// Package advisor isolates model calls from local data collection.
 package advisor
 
 import (
@@ -12,8 +12,6 @@ import (
 	"net/url"
 	"strings"
 	"time"
-
-	"github.com/sugarisbad/OpenDevOps/internal/analysis"
 )
 
 type Advice struct {
@@ -23,7 +21,7 @@ type Advice struct {
 	OutputTokens int    `json:"output_tokens"`
 }
 
-const defaultModel = "gpt-5.4-mini"
+const DefaultModel = "gpt-5.4-mini"
 
 func request(ctx context.Context, key, method, path string, body io.Reader) (*http.Response, error) {
 	if key == "" {
@@ -52,7 +50,7 @@ func request(ctx context.Context, key, method, path string, body io.Reader) (*ht
 // CheckModel only reads model metadata. This cannot verify generation credits.
 func CheckModel(ctx context.Context, key, model string) (string, error) {
 	if model == "" {
-		model = defaultModel
+		model = DefaultModel
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
@@ -68,26 +66,22 @@ func CheckModel(ctx context.Context, key, model string) (string, error) {
 	return metadata.ID, nil
 }
 
-// Only fields from the built-in rule catalog cross the network boundary.
-// The user-supplied question is sent verbatim.
-func Ask(ctx context.Context, key, model, question string, findings []analysis.Finding) (*Advice, error) {
+func OpenAI(key, model string) Complete {
 	if model == "" {
-		model = defaultModel
+		model = DefaultModel
 	}
-	counts := make(map[string]int)
-	for _, f := range findings {
-		counts[f.ID+" "+f.Issue]++
+	return func(ctx context.Context, instructions, input string) (*Advice, error) {
+		return responses(ctx, key, model, instructions, input)
 	}
-	summary, err := json.Marshal(counts)
-	if err != nil {
-		return nil, err
-	}
+}
+
+func responses(ctx context.Context, key, model, instructions, input string) (*Advice, error) {
 	body, err := json.Marshal(map[string]any{
 		"model":             model,
 		"store":             false,
 		"max_output_tokens": 1200,
-		"instructions":      "You advise a DevOps maintainer. You only have counts of local heuristic findings. Answer in concise English. Separate evidence from hypotheses, prioritize read-only verification and suggest next steps. Never claim to have inspected raw data, executed commands or confirmed a root cause.",
-		"input":             "Findings: " + string(summary) + "\nQuestion: " + question,
+		"instructions":      instructions,
+		"input":             input,
 	})
 	if err != nil {
 		return nil, err
