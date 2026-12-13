@@ -6,6 +6,8 @@
 - Reject changes when the diagnosed Deployment identity, version or desired count changes before review. Include before/after counts in the aggregate incident report.
 - Preserve existing CLI flags, JSON fields, settings and history. **Go installs now require `/v2`**. See [upgrading from v1.9.0](docs/migration.md), [compatibility](docs/compatibility.md) and the [public incident evaluation](docs/evaluations.md#incident-workflow).
 
+[v2.0.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.0.0) passed [CI](https://github.com/sugarisbad/OpenDevOps/actions/runs/49121496898), [six incident scenarios and scale engine integration in kind](https://github.com/sugarisbad/OpenDevOps/actions/runs/49121496820), [13 report commands and five native v1.9.0 upgrades](https://github.com/sugarisbad/OpenDevOps/actions/runs/49121558004), [both Debian upgrades](https://github.com/sugarisbad/OpenDevOps/actions/runs/49122126260), [MCP client integration](https://github.com/sugarisbad/OpenDevOps/actions/runs/49121496999) and [SSH integration](https://github.com/sugarisbad/OpenDevOps/actions/runs/49121496867). The published Go module and all nine release downloads were verified.
+
 ## 1.9.0
 
 - Add [`team`](docs/team.md) for confirmed parallel diagnostics with six scoped roles, a shared check budget, conflicting signal counts and optional isolated model explanations.
