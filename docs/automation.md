@@ -1,0 +1,65 @@
+# Maintainer automation
+
+## Annotate a pull request
+
+`review --github` emits GitHub Actions warnings for added lines in supported configuration files. Each warning includes the new-file line, a rule ID and a suggested check. Unsafe paths produce a warning without a location. A clean patch produces no output.
+
+The [project workflow](../.github/workflows/ci.yml) runs a review on Linux. For another repository, use the following job in a `pull_request` workflow. Fetch the base and head history so Git can find their merge base.
+
+```yaml
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - run: go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v0.4.0
+      - env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: opendevops review --base "$BASE_SHA" --github
+```
+
+Add `--fail-on-finding` to return `1` after printing warnings. Input and tool errors return `2`. `--github` is exclusive with `--json` and `--ask`. To preview the output locally, try `opendevops review --github --file examples/deployment.diff`.
+
+## Find failed jobs
+
+```sh
+opendevops ci --file examples/ci/failed.json
+gh run view "$RUN_ID" --json jobs | opendevops ci --file - --json --fail-on-finding
+```
+
+The first example reports:
+
+```text
+GitHub Actions | 4 jobs: 1 passed, 2 failed, 1 cancelled, 0 skipped, 0 pending
+  [failure] Unit tests
+    Steps: Run unit tests
+  [timed_out] Integration tests
+    Steps: Wait for readiness
+  [cancelled] Browser tests
+```
+
+OpenDevOps reads up to 2 MiB of local JSON: a GitHub Actions REST list-jobs response, `gh run view --json jobs` output or an array of jobs. Only the optional `gh` command needs GitHub access (Actions read permission for private repositories). Supply a complete, nonempty job list. A mismatch with `total_count` returns `2`; without a total the CLI cannot detect omitted pages.
+
+The gate returns `1` for failures or timeouts (`CI002`), cancellations (`CI003`) or incomplete and unknown outcomes (`CI004`). Neutral and skipped jobs count as skipped. Each category produces one finding. JSON includes `ci` with counts and a `problems` list in report order. Failed steps are shown when their conclusions identify a failure or timeout.
+
+The report includes local job and step labels, with common credential patterns redacted. Keep secrets out of names. The parser ignores logs and runner details. `--ask` sends your question and counts of matching rule categories, excluding labels and job data.
+
+## Prepare a release
+
+```sh
+opendevops checklist --version v1.2.3 --base v1.2.2 > release.md
+opendevops checklist --version v1.2.3 --file examples/deployment.diff --json
+```
+
+Use a stable `vMAJOR.MINOR.PATCH` tag. The default compares tracked changes against `HEAD`; `--base` compares committed changes since the merge base with the specified revision. Alternatively, supply a unified diff with `--file` or `--file -`.
+
+The Markdown checklist includes a task for each distinct review rule, targeted tests inferred from changed paths, release steps and rollback preparation. An empty diff prompts a range check. JSON includes `version`, `rule_counts` and `tasks` with `section`, `text` and `checked`. All tasks start unchecked. Generating the checklist performs no tests, tagging or publication.

@@ -30,14 +30,14 @@ func automaticSetup(args []string) bool {
 		return true
 	}
 	switch args[0] {
-	case "review", "diagnose", "terraform", "opentofu", "ansible", "gitops", "check-api":
+	case "review", "diagnose", "ci", "terraform", "opentofu", "ansible", "gitops", "check-api":
 	default:
 		return false
 	}
 	for _, arg := range args[1:] {
 		name, _, _ := strings.Cut(strings.TrimLeft(arg, "-"), "=")
 		switch name {
-		case "json", "h", "help", "fail-on-finding":
+		case "json", "github", "h", "help", "fail-on-finding":
 			return false
 		}
 	}

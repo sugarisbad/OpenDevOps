@@ -44,6 +44,8 @@ jobs:
           ./opendevops terraform --file examples/iac/terraform.json --compare examples/iac/opentofu-drift.json | grep -F IAC001
           ./opendevops ansible --file examples/ansible/failed.json | grep -F ANS002
           ./opendevops gitops --kind helmrelease --name checkout --namespace staging --file examples/gitops/helmrelease-stale.json | grep -F GITOPS001
+          ./opendevops ci --file examples/ci/failed.json | grep -F 'Wait for readiness'
+          ./opendevops checklist --version v1.2.3 --file examples/deployment.diff | grep -F 'Kubernetes'
       - name: Verify Debian packaging
         if: runner.os == 'Linux'
         run: |
@@ -62,4 +64,4 @@ jobs:
         if: github.event_name == 'pull_request' && runner.os == 'Linux'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: ./opendevops review --base "$BASE_SHA"
+        run: ./opendevops review --base "$BASE_SHA" --github

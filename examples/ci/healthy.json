@@ -1,0 +1,20 @@
+{
+  "jobs": [
+    {
+      "name": "Lint",
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {"name": "Check formatting", "conclusion": "success"}
+      ]
+    },
+    {
+      "name": "Unit tests",
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {"name": "Run unit tests", "conclusion": "success"}
+      ]
+    }
+  ]
+}

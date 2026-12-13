@@ -17,7 +17,7 @@ import (
 	"github.com/sugarisbad/OpenDevOps/internal/source"
 )
 
-const version = "0.3.0"
+const version = "0.4.0"
 
 const usage = `OpenDevOps — review changes and diagnose deployment failures
 
@@ -29,13 +29,15 @@ Usage:
   opendevops ansible --file CHECK.json
   opendevops gitops --kind argocd|flux|helmrelease --name NAME [--namespace NS] (--file JSON | --context NAME)
   opendevops check-api   Check OpenAI model metadata without generating tokens
-  opendevops review [--staged | --base REF | --file PATCH]
+  opendevops review [--staged | --base REF | --file PATCH] [--github]
+  opendevops ci --file JOBS.json [--json] [--fail-on-finding]
+  opendevops checklist --version vX.Y.Z [--base REF | --file PATCH] [--json]
   opendevops diagnose (--file LOG | --source docker|kubernetes|helm) [--namespace NS]
   opendevops version
 
 Report options:
   --file -          Read from standard input
-  --ask "QUESTION"  Send the question and finding counts to OpenAI (review, diagnose, plan --run)
+  --ask "QUESTION"  Send the question and finding counts to OpenAI (review, diagnose, ci, plan --run)
   --json            Write a machine-readable report
   --fail-on-finding Exit 1 if any rule matches (errors exit 2)
 
@@ -84,6 +86,10 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		return 0
 	case "plan":
 		return runPlan(ctx, args[1:], in, out, stderr)
+	case "checklist":
+		return runChecklist(ctx, args[1:], in, out, stderr)
+	case "ci":
+		return runCI(ctx, args[1:], in, out, stderr)
 	case "terraform", "opentofu", "ansible", "gitops":
 		return runInfrastructure(ctx, cmd, args[1:], in, out, stderr)
 	case "check-api":
@@ -115,9 +121,10 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 	question := fs.String("ask", "", "ask OpenAI about the local findings")
 	asJSON := fs.Bool("json", false, "output JSON")
 	gate := fs.Bool("fail-on-finding", false, "exit 1 for any finding")
-	var staged bool
+	var staged, github bool
 	var base, tool, ns string
 	if cmd == "review" {
+		fs.BoolVar(&github, "github", false, "emit line-level GitHub Actions warnings only")
 		fs.BoolVar(&staged, "staged", false, "review staged changes only")
 		fs.StringVar(&base, "base", "", "review committed changes from the merge base with this ref to HEAD")
 	} else {
@@ -136,6 +143,9 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 	}
 	if fs.NArg() != 0 {
 		return fail(fmt.Errorf("unexpected argument %q", fs.Arg(0)))
+	}
+	if github && (*asJSON || *question != "") {
+		return fail(errors.New("--github cannot be combined with --json or --ask"))
 	}
 
 	var data string
@@ -170,7 +180,11 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 	if *question != "" {
 		r.Advice, adviceErr = ask(ctx, *question, r.Findings)
 	}
-	if *asJSON {
+	if github {
+		if err := writeAnnotations(out, r.Findings); err != nil {
+			return fail(err)
+		}
+	} else if *asJSON {
 		if err := json.NewEncoder(out).Encode(r); err != nil {
 			return fail(err)
 		}
@@ -198,13 +212,15 @@ func printable(s string) string {
 func (r report) print(out io.Writer) {
 	fmt.Fprintf(out, "OpenDevOps %s | %d findings\n", r.Command, len(r.Findings))
 	for _, f := range r.Findings {
-		location := fmt.Sprintf("line %d", f.Line)
+		location := ""
 		if f.File != "" {
-			location = fmt.Sprintf("%s:%d", printable(f.File), f.Line)
+			location = fmt.Sprintf(" (%s:%d)", printable(f.File), f.Line)
 		} else if f.Resource != "" {
-			location = printable(f.Resource)
+			location = " (" + printable(f.Resource) + ")"
+		} else if f.Line > 0 {
+			location = fmt.Sprintf(" (line %d)", f.Line)
 		}
-		fmt.Fprintf(out, "\n[%s] %s (%s)\n  %s\n", f.ID, f.Issue, location, f.Action)
+		fmt.Fprintf(out, "\n[%s] %s%s\n  %s\n", f.ID, f.Issue, location, f.Action)
 	}
 	if len(r.Findings) == 0 {
 		fmt.Fprintln(out, "No matching rules. This does not establish that the deployment is healthy.")

@@ -24,5 +24,9 @@
   {"name":"flux healthy","adapter":"flux","file":"gitops/flux-healthy.json","want":[]},
   {"name":"flux drift","adapter":"flux","file":"gitops/flux-drift.json","want":["GITOPS001"]},
   {"name":"helmrelease current","adapter":"helmrelease","file":"gitops/helmrelease-healthy.json","want":[]},
-  {"name":"helmrelease stale","adapter":"helmrelease","file":"gitops/helmrelease-stale.json","want":["GITOPS001"]}
+  {"name":"helmrelease stale","adapter":"helmrelease","file":"gitops/helmrelease-stale.json","want":["GITOPS001"]},
+  {"name":"successful workflow","adapter":"ci","file":"ci/healthy.json","want":[]},
+  {"name":"failed timed out and cancelled jobs","adapter":"ci","file":"ci/failed.json","want":["CI002","CI003"]},
+  {"name":"queued job","adapter":"ci","input":"[{\"name\":\"Build\",\"status\":\"queued\",\"conclusion\":null}]","want":["CI004"]},
+  {"name":"neutral and skipped jobs","adapter":"ci","input":"[{\"name\":\"Lint\",\"conclusion\":\"neutral\"},{\"name\":\"Docs\",\"conclusion\":\"skipped\"}]","want":[]}
 ]

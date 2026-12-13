@@ -77,6 +77,11 @@ func TestCLI(t *testing.T) {
 		{"keep local findings", []string{"diagnose", "--file", "-", "--ask", "Explain"}, "OOMKilled", 2, 1},
 		{"invalid patch", []string{"review", "--file", "-"}, "plain log", 2, -1},
 		{"conflicting options", []string{"review", "--base", "main", "--staged"}, "", 2, -1},
+		{"annotations conflict", []string{"review", "--github", "--file", "-"}, "", 2, -1},
+		{"CI gate", []string{"ci", "--file", "../../examples/ci/failed.json", "--fail-on-finding"}, "", 1, 2},
+		{"CI pass", []string{"ci", "--file", "../../examples/ci/healthy.json", "--fail-on-finding"}, "", 0, 0},
+		{"CI partial page", []string{"ci", "--file", "-"}, `{"total_count":2,"jobs":[{"name":"unit","conclusion":"success"}]}`, 2, -1},
+		{"CI local report on API error", []string{"ci", "--file", "-", "--ask", "Explain", "--fail-on-finding"}, `[{"name":"build","status":"queued"}]`, 2, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out, stderr bytes.Buffer
@@ -91,5 +96,14 @@ func TestCLI(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestReviewGitHubGate(t *testing.T) {
+	var out, stderr bytes.Buffer
+	args := []string{"review", "--github", "--file", "../../examples/deployment.diff", "--fail-on-finding"}
+	code := run(t.Context(), args, nil, &out, &stderr)
+	if code != 1 || stderr.Len() != 0 || strings.Count(out.String(), "\n") != 2 || !strings.HasPrefix(out.String(), "::warning file=deploy/checkout.yaml,line=6,title=K8S001") || !strings.Contains(out.String(), "\n::warning file=deploy/checkout.yaml,line=8,title=IMG001") {
+		t.Fatalf("exit %d: %s %s", code, out.String(), stderr.String())
 	}
 }

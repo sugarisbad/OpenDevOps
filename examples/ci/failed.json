@@ -1,0 +1,40 @@
+{
+  "total_count": 4,
+  "jobs": [
+    {
+      "name": "Lint",
+      "status": "completed",
+      "conclusion": "success",
+      "steps": [
+        {"name": "Check formatting", "conclusion": "success"}
+      ]
+    },
+    {
+      "name": "Unit tests",
+      "status": "completed",
+      "conclusion": "failure",
+      "steps": [
+        {"name": "Check out code", "conclusion": "success"},
+        {"name": "Run unit tests", "conclusion": "failure"},
+        {"name": "Publish coverage", "conclusion": "skipped"}
+      ]
+    },
+    {
+      "name": "Integration tests",
+      "status": "completed",
+      "conclusion": "timed_out",
+      "steps": [
+        {"name": "Start services", "conclusion": "success"},
+        {"name": "Wait for readiness", "conclusion": "timed_out"}
+      ]
+    },
+    {
+      "name": "Browser tests",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "steps": [
+        {"name": "Run browser tests", "conclusion": "cancelled"}
+      ]
+    }
+  ]
+}

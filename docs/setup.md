@@ -1,6 +1,6 @@
 # First-run setup
 
-Run `opendevops` in a terminal to start the wizard. It also opens on your first interactive `review`, `diagnose`, `terraform`, `opentofu`, `ansible`, `gitops` or `check-api` command. Plans, help, version, CI jobs, `--json`, `--fail-on-finding` and pipes skip automatic setup.
+Run `opendevops` in a terminal to start the wizard. It also opens on your first interactive `review`, `diagnose`, `ci`, `terraform`, `opentofu`, `ansible`, `gitops` or `check-api` command. Plans, checklists, help, version, CI jobs, `--github`, `--json`, `--fail-on-finding` and pipes skip automatic setup.
 
 Local checks need no API key. Press **Enter** to skip an optional prompt or keep its current value. Enter `-` at a cloud prompt to clear that saved default.
 

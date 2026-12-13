@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Emit GitHub Actions warnings on changed lines with `review --github`.
+- Summarize failed jobs and steps, cancellations and pending checks from GitHub Actions JSON with `ci`.
+- Generate Markdown or JSON release checklists based on changed files and review findings.
+- Publish a [local triage comparison](evaluations/triage/README.md) with paired scenarios, prompts, token counts and failures.
+
 ## 0.3.0
 
 - Compare Terraform and OpenTofu resource actions without printing addresses or values.

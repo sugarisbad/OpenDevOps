@@ -1,0 +1,62 @@
+[
+  {
+    "name": "memory and restarts",
+    "events": ["CrashLoopBackOff", "Last termination: OOMKilled"],
+    "first_check": "POD003",
+    "reason": "The previous exit identifies memory pressure more specifically than the restart loop."
+  },
+  {
+    "name": "registry and release",
+    "events": ["Error: UPGRADE FAILED: timeout", "ImagePullBackOff"],
+    "first_check": "POD002",
+    "reason": "Check the image and registry before investigating the outer release failure."
+  },
+  {
+    "name": "scheduling and release",
+    "events": ["FailedScheduling", "Error: INSTALLATION FAILED: timeout"],
+    "first_check": "POD004",
+    "reason": "Verify why the pod could not be placed before debugging the release timeout."
+  },
+  {
+    "name": "memory and docker exit",
+    "events": ["OOMKilled", "Exited (137) 2 seconds ago"],
+    "first_check": "POD003",
+    "reason": "An explicit memory termination is more specific than the exit status alone."
+  },
+  {
+    "name": "probe and upgrade",
+    "events": ["Error: UPGRADE FAILED: timeout", "Readiness probe failed: connection refused"],
+    "first_check": "CTR002",
+    "reason": "Verify the readiness endpoint that prevented the workload from becoming ready."
+  },
+  {
+    "name": "restart and install",
+    "events": ["CrashLoopBackOff", "Error: INSTALLATION FAILED: timeout"],
+    "first_check": "POD001",
+    "reason": "Inspect the restarting container before the release wrapper."
+  },
+  {
+    "name": "pending release and image",
+    "events": ["Status: pending-upgrade", "ErrImagePull"],
+    "first_check": "POD002",
+    "reason": "Investigate the concrete image pull error before the pending release state."
+  },
+  {
+    "name": "pending release and scheduler",
+    "events": ["Unschedulable", "Status: pending-install"],
+    "first_check": "POD004",
+    "reason": "A scheduling blocker is more actionable than the pending installation state."
+  },
+  {
+    "name": "pending release and restarts",
+    "events": ["Status: pending-upgrade", "Back-off restarting failed container"],
+    "first_check": "POD001",
+    "reason": "The restart loop indicates a workload problem worth checking first."
+  },
+  {
+    "name": "memory and upgrade",
+    "events": ["OOMKilled", "Error: UPGRADE FAILED: deadline exceeded"],
+    "first_check": "POD003",
+    "reason": "Check the memory limit and consumption before the generic upgrade failure."
+  }
+]

@@ -1,6 +1,6 @@
 # Evaluating OpenDevOps
 
-The [public fixture set](../evaluations/cases.json) contains synthetic logs, patches, plan comparisons, Ansible reports and GitOps snapshots, including healthy examples. Each case lists the expected rule IDs in output order. Run it locally without a cluster or API credentials:
+The [public fixture set](../evaluations/cases.json) contains synthetic logs, patches, GitHub Actions jobs, plan comparisons, Ansible reports and GitOps snapshots, including healthy examples. Each case lists the expected rule IDs in output order. Run it locally without a cluster or API credentials:
 
 ```sh
 go test -v -run TestEvaluation ./internal/analysis
@@ -15,6 +15,9 @@ The first command compares the complete ordered list for each case. The benchmar
 | K8S001 | A `replicas` field is set to zero |
 | K8S002 | `imagePullPolicy` is `Never` |
 | CI001 | A step has `continue-on-error: true` |
+| CI002 | One or more jobs failed, timed out or failed to start |
+| CI003 | One or more jobs were cancelled |
+| CI004 | One or more jobs are pending or have an unrecognized conclusion |
 | POD001 | Crash loop or repeated container restarts |
 | POD002 | Failed image pull or image pull backoff |
 | POD003 | `OOMKilled` |
@@ -34,6 +37,8 @@ Review locations are new-file line numbers. Diagnostic locations refer to the fi
 
 The fixtures are regression tests for known patterns. They are small, hand-authored and visible during development. Their pass rate is not a production accuracy estimate. Tests for the AI adapter use a simulated HTTP response to check the payload boundary and token accounting.
 
-## Planned model evaluation
+## Which check comes first?
 
-For each labeled incident, compare the local report with a model-assisted report using the same findings. Ask reviewers to grade the first suggested verification step, unsupported claims and unnecessary changes. Publish prompts, model IDs, repeat counts, token usage, disagreements and failures alongside the results. Keep model evaluation separate from regular CI so contributors can run the full regression suite offline.
+The [local triage pilot](../evaluations/triage/README.md) compares three ways of choosing between two findings. Across 10 synthetic incidents presented in both orders, the first reported finding matched the label in 10/20 trials, a workload-first heuristic in 18/20, and FLAN-T5-small in 8/20. The [full results](../evaluations/triage/results.json) include every prompt, response and token count. This experiment runs separately from Go tests and does not measure OpenAI performance.
+
+Future work: have independent reviewers grade the usefulness of free-form verification steps, unsupported claims and unnecessary changes on a more diverse set of incidents.

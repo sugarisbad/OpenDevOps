@@ -26,7 +26,21 @@ func TestEvaluation(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
 			var findings []Finding
-			if c.Adapter != "" {
+			if c.Adapter == "ci" {
+				raw := c.Input
+				if c.File != "" {
+					data, err := os.ReadFile("../../examples/" + c.File)
+					if err != nil {
+						t.Fatal(err)
+					}
+					raw = string(data)
+				}
+				s, err := CI(raw)
+				if err != nil {
+					t.Fatal(err)
+				}
+				findings = s.Findings()
+			} else if c.Adapter != "" {
 				load := func(path string) string {
 					t.Helper()
 					data, err := os.ReadFile("../../examples/" + path)

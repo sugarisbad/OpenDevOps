@@ -5,7 +5,15 @@
 
 **Review infrastructure changes and investigate broken deployments from the terminal.** OpenDevOps is a Go CLI for Git, Docker, Kubernetes, Helm, Terraform, OpenTofu, Ansible, Argo CD and Flux. Local checks run without an API key. Ask OpenAI for a second opinion when you want help prioritizing the next check.
 
-[Install on Linux](#linux) · [First-run setup](docs/setup.md) · [Infrastructure and GitOps](docs/infrastructure.md) · [Roadmap checklist](ROADMAP.md) · [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
+[Install on Linux](#linux) · [First-run setup](docs/setup.md) · [Maintainer automation](docs/automation.md) · [Infrastructure and GitOps](docs/infrastructure.md) · [Roadmap checklist](ROADMAP.md) · [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
+
+## Find the failing CI step
+
+```sh
+gh run view "$RUN_ID" --json jobs | opendevops ci --file -
+```
+
+Or try `opendevops ci --file examples/ci/failed.json` from a checkout. The report identifies failed jobs, the steps that failed or timed out, and any cancellations or incomplete checks. See [maintainer automation](docs/automation.md) for pull request annotations and release checklists.
 
 ## Compare infrastructure plans
 
@@ -69,13 +77,13 @@ No Go toolchain is required. Choose your architecture with `uname -m`.
 
 | Architecture | Debian / Ubuntu | Standalone Linux |
 |---|---|---|
-| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.3.0/opendevops_0.3.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.3.0/opendevops-linux-amd64) |
-| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.3.0/opendevops_0.3.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.3.0/opendevops-linux-arm64) |
+| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.4.0/opendevops_0.4.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.4.0/opendevops-linux-amd64) |
+| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.4.0/opendevops_0.4.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.4.0/opendevops-linux-arm64) |
 
 On Debian or Ubuntu, run these commands from the directory containing the downloaded package:
 
 ```sh
-sudo apt install "./opendevops_0.3.0_$(dpkg --print-architecture).deb"
+sudo apt install "./opendevops_0.4.0_$(dpkg --print-architecture).deb"
 opendevops version
 ```
 
@@ -84,7 +92,7 @@ See the [Linux installation guide](docs/linux.md) for checksum verification, a s
 ### Go
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v0.3.0
+go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v0.4.0
 opendevops version
 ```
 
@@ -109,6 +117,9 @@ Use `opendevops setup` to revisit the optional OpenAI key, AWS profile and Googl
 | Review tracked changes against HEAD | `opendevops review` |
 | Check the Git index before committing | `opendevops review --staged` |
 | Review a branch from its merge base | `opendevops review --base origin/main` |
+| Annotate a GitHub Actions run | `opendevops review --base origin/main --github` |
+| Gate a build on saved job results | `opendevops ci --file jobs.json --fail-on-finding` |
+| Generate a Markdown release checklist | `opendevops checklist --version v1.2.3 --base v1.2.2` |
 | Find stopped, restarting or unhealthy containers | `opendevops diagnose --source docker` |
 | Inspect pod statuses | `opendevops diagnose --source kubernetes --namespace staging` |
 | Check failed or pending releases | `opendevops diagnose --source helm --namespace staging` |
@@ -142,7 +153,7 @@ The minimal image contains the CLI and CA certificates. Use the native binary fo
 - **Read-only checks:** the CLI collects snapshots and suggests checks. It never runs model-generated commands.
 - **Heuristic:** review scans added lines in Dockerfiles, Containerfiles and YAML. Diagnostics recognize known status strings. A clean report does not prove a deployment is healthy.
 - **Exit codes:** `0` for success, `1` when `--fail-on-finding` matches in a report or confirmed plan, `2` for cancellation, partial collection, input, tool or API errors. If the optional API request fails, the CLI still prints the local report.
-- **Automation:** `--json` returns `command`, `findings` and optional `advice`. Our [CI workflow](.github/workflows/ci.yml) runs a local review on pull requests.
+- **Automation:** finding reports support `--json` with `command`, `findings` and optional `advice`. Our [CI workflow](.github/workflows/ci.yml) annotates pull requests with review findings.
 
 ## Project
 
