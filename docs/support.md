@@ -9,7 +9,7 @@ Choose the release for your **operating system and CPU**. The standalone binarie
 | Linux x86-64 | `opendevops-linux-amd64` | `ubuntu-24.04` | Secret Service |
 | Linux ARM64 | `opendevops-linux-arm64` | `ubuntu-24.04-arm` | Secret Service |
 | macOS Intel | `opendevops-darwin-amd64` | `macos-15-intel` | Keychain |
-| macOS Apple silicon | `opendevops-darwin-arm64` | `macos-15` | Keychain |
+| macOS Apple silicon | `opendevops-darwin-arm64` | `macos-26` (previously `macos-15`) | Keychain |
 | Windows x64 | `opendevops-windows-amd64.exe` | `windows-2025` | Credential Manager |
 
 The [Linux guide](linux.md) covers standalone binaries and `amd64` / `arm64` Debian packages. Native `.deb` checks target both Ubuntu runners. Other distributions and OS versions are outside this matrix. There is no native Windows ARM64 or 32-bit release.
