@@ -6,6 +6,8 @@
 - Restrict the available checks to the current scope and remove checks after collection. Require confirmation per batch. Stop after three batches, four model calls or five minutes.
 - Report combined token usage on the final answer and keep tool output local. See the [scripted comparison](docs/evaluations.md#investigation-loop) for the limits of the evaluation.
 
+[v1.2.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.2.0) passed [cross-platform CI](https://github.com/sugarisbad/OpenDevOps/actions/runs/49101694437), [schema validation and native installation, upgrade and chat replay on five targets](https://github.com/sugarisbad/OpenDevOps/actions/runs/49101740284), [native AMD64 and ARM64 Debian package checks](https://github.com/sugarisbad/OpenDevOps/actions/runs/49102052554) and [isolated Kubernetes integration](https://github.com/sugarisbad/OpenDevOps/actions/runs/49101694473). The [local smoke test](docs/evaluations.md#local-smoke-test) exercised llama.cpp. OpenAI adapter tests used simulated responses.
+
 ## 1.1.0
 
 - Start [interactive chat](docs/chat.md) from a terminal or use `opendevops "Check my containers"` for a single request. CI and redirected no-argument invocations still print help.

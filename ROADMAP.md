@@ -1,6 +1,6 @@
 # OpenDevOps roadmap
 
-**Current release: [v1.1.0 — Terminal chat and local models](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.1.0).** See [acceptance results](CHANGELOG.md), [supported platforms](docs/support.md) and the [v1 compatibility contract](docs/compatibility.md).
+**Current release: [v1.2.0 — Multi-step investigations](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.2.0).** See [acceptance results](CHANGELOG.md), [supported platforms](docs/support.md) and the [v1 compatibility contract](docs/compatibility.md). Next: [sessions and investigation history](https://github.com/sugarisbad/OpenDevOps/issues/10).
 
 Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones) to find a release. Each tracking issue has an editable task list. Check off work there as it merges and update this list at release time. Versions indicate intended order, not deadlines.
 
@@ -9,7 +9,7 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 | Version | Milestone | Acceptance checklist |
 |---|---|---|
 | 1.1.0 | [Shipped: interactive CLI and local models](docs/chat.md) | [#8](https://github.com/sugarisbad/OpenDevOps/issues/8) · Chat, one-shot requests, local inference and confirmed diagnostics |
-| 1.2.0 | Tool calling and investigation loop | [#9](https://github.com/sugarisbad/OpenDevOps/issues/9) · Typed tools, bounded follow-up checks and stop conditions |
+| 1.2.0 | [Shipped: tool calling and investigation loop](docs/chat.md#multi-step-investigations) | [#9](https://github.com/sugarisbad/OpenDevOps/issues/9) · Typed tools, bounded follow-up checks and stop conditions |
 | 1.3.0 | Sessions and investigation history | [#10](https://github.com/sugarisbad/OpenDevOps/issues/10) · Opt-in persistence, redaction, expiry and resume |
 | 1.4.0 | Prometheus, Grafana and Loki | [#11](https://github.com/sugarisbad/OpenDevOps/issues/11) · Correlate bounded metrics and logs with deployment evidence |
 | 1.5.0 | AWS, Google Cloud and Azure resources | [#12](https://github.com/sugarisbad/OpenDevOps/issues/12) · Scoped inventory, health and guarded operations |
