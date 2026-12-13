@@ -11,6 +11,8 @@ func TestWorkflowSelection(t *testing.T) {
 		`{"name":"platform","image":"other"}`, `{"name":"platform","replicas":2}`,
 		`{"name":"delivery","output":"/tmp"}`, `{"name":"rollout","to":"image"}`,
 		`{"name":"observe","telegram_chat_id":42}`, `{"name":"ops","node":"worker"}`,
+		`{"name":"infra","cloud":"aws"}`, `{"name":"infra","workers":4}`,
+		`{"name":"verify-cluster","context":"prod"}`,
 	} {
 		var d Decision
 		if err := d.parseCall("start_workflow", args, true); err == nil || d.Workflow != "" {

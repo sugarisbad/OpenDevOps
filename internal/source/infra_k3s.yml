@@ -1,0 +1,335 @@
+---
+# One-time K3s @VERSION@ bootstrap. Use a private (0700) project on a POSIX
+# controller with ansible-core >= 2.16, OpenSSH and an SSH agent. Independently
+# verify and pin each public IP's host key in ~/.ssh/known_hosts first.
+#   umask 077
+#   terraform output -json k3s_nodes > nodes.json
+#   ansible-playbook -i localhost, bootstrap.yml
+#   kubectl --kubeconfig ./kubeconfig get nodes
+# Recovery: after a partial installation, inspect the VMs and Terraform state.
+# Preserve any needed data, replace the entire disposable fleet, re-pin the new
+# host keys and regenerate nodes.json. Never resume on partially installed VMs.
+# Securely archive any previous kubeconfig before starting a new cluster.
+
+- name: Validate the entire Terraform output before opening SSH connections
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  tasks:
+    - name: Require an unfiltered local inventory and an SSH agent
+      ansible.builtin.assert:
+        that:
+          - groups['all'] == ['localhost']
+          - ansible_limit | default('', true) | length == 0
+          - not ansible_check_mode
+          - lookup('ansible.builtin.env', 'SSH_AUTH_SOCK') | length > 0
+
+    # Do not expose untrusted JSON to Jinja or the Ansible inventory parser.
+    - name: Require a private project, absent kubeconfig and @NODES@ unique IPv4 pairs
+      ansible.builtin.command:
+        chdir: "{{ playbook_dir }}"
+        expand_argument_vars: false
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - -I
+          - -c
+          - |
+            import ipaddress, json, os, stat
+
+            def node(pairs):
+                if len(pairs) != 2 or set(dict(pairs)) != {"public_ip", "private_ip"}:
+                    raise SystemExit("Expected exactly public_ip and private_ip")
+                return dict(pairs)
+
+            project = os.stat(".")
+            if project.st_uid != os.getuid() or project.st_mode & 0o077 or os.path.lexists("kubeconfig"):
+                raise SystemExit("Use a private project without a kubeconfig")
+            info = os.lstat("nodes.json")
+            if not stat.S_ISREG(info.st_mode) or info.st_size > 16384:
+                raise SystemExit("Expected a small regular nodes.json file")
+            with open("nodes.json", encoding="utf-8") as src:
+                nodes = json.load(src, object_pairs_hook=node)
+            if type(nodes) is not list or len(nodes) != @NODES@:
+                raise SystemExit("Unexpected fleet size")
+            private = [ipaddress.ip_network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+            seen = set()
+            for entry in nodes:
+                if type(entry) is not dict:
+                    raise SystemExit("Expected node objects")
+                for key, value in entry.items():
+                    if type(value) is not str:
+                        raise SystemExit("Expected IPv4 strings")
+                    ip = ipaddress.IPv4Address(value)
+                    if str(ip) != value or ip in seen:
+                        raise SystemExit("Expected unique canonical IPv4 addresses")
+                    seen.add(ip)
+                    if key == "public_ip":
+                        if not ip.is_global or ip.is_multicast or ip.is_reserved:
+                            raise SystemExit("Expected public unicast IPv4")
+                    elif not any(ip in network for network in private):
+                        raise SystemExit("Expected RFC1918 private IPv4")
+            print(json.dumps(nodes))
+      changed_when: false
+      register: validated
+      no_log: true
+
+    - name: Register only fixed aliases and SSH options, server first
+      ansible.builtin.add_host:
+        name: "k3s-{{ idx }}"
+        groups: k3s_nodes
+        ansible_host: "{{ item.public_ip }}"
+        node_ip: "{{ item.private_ip }}"
+        ansible_connection: ssh
+        ansible_user: ubuntu
+        ansible_ssh_host_key_checking: true
+        ansible_python_interpreter: /usr/bin/python3
+        ansible_ssh_args: >-
+          -F none -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes
+          -o UserKnownHostsFile=~/.ssh/known_hosts -o GlobalKnownHostsFile=none
+          -o VerifyHostKeyDNS=no -o UpdateHostKeys=no -o PreferredAuthentications=publickey
+          -o IdentityFile=none -o ForwardAgent=no -o ClearAllForwardings=yes
+          -o ControlMaster=no -o ControlPath=none -o ServerAliveInterval=15 -o ServerAliveCountMax=3
+      loop: "{{ validated.stdout | from_json }}"
+      loop_control:
+        index_var: idx
+
+    - name: Fetch the official amd64 release checksums once for the fleet
+      ansible.builtin.uri:
+        url: https://github.com/k3s-io/k3s/releases/download/@RELEASE@/sha256sum-amd64.txt
+        validate_certs: true
+        use_netrc: false
+        return_content: true
+        timeout: 30
+      register: manifest
+
+    - name: Select only the exact k3s binary
+      ansible.builtin.set_fact:
+        checksums: "{{ manifest.content.splitlines() | select('match', '^[0-9a-f]{64} +k3s$') | list }}"
+
+    - name: Require an unambiguous SHA-256
+      ansible.builtin.assert:
+        that: checksums | length == 1
+
+- name: Install only after every new VM passes preflight
+  hosts: k3s_nodes
+  strategy: linear
+  any_errors_fatal: true
+  remote_user: ubuntu
+  become: true
+  become_flags: -n
+  gather_facts: true
+  vars:
+    unit: "{{ 'k3s' if inventory_hostname == 'k3s-0' else 'k3s-agent' }}.service"
+  tasks:
+    - name: Bind each pinned SSH host to its expected local address
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == @NODES@
+          - ansible_facts.distribution == 'Ubuntu'
+          - ansible_facts.architecture == 'x86_64'
+          - ansible_facts.service_mgr == 'systemd'
+          - node_ip in ansible_facts.all_ipv4_addresses
+
+    - name: Reject installed binaries, units, drop-ins and partial cluster state
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -I
+          - -c
+          - |
+            import glob, os, shutil
+            paths = ["/opt/opendevops-k3s", "/etc/rancher", "/var/lib/rancher",
+                     "/etc/kubernetes", "/var/lib/kubelet", "/run/k3s", "/etc/cni/net.d"]
+            if shutil.which("k3s") or any(os.path.lexists(p) for p in paths):
+                raise SystemExit("Expected a fresh VM without Kubernetes state")
+            for base in ("/etc", "/run", "/usr/lib", "/usr/local/lib", "/lib"):
+                for pattern in ("/k3s*", "/*.wants/k3s*"):
+                    if glob.glob(base + "/systemd/system" + pattern):
+                        raise SystemExit("Existing K3s systemd configuration")
+      changed_when: false
+
+    - name: Exclusively claim an empty installation directory
+      ansible.builtin.command:
+        argv: [/usr/bin/mkdir, -m, "0700", /opt/opendevops-k3s]
+
+    - name: Install the pinned binary only after SHA-256 verification
+      ansible.builtin.get_url:
+        url: https://github.com/k3s-io/k3s/releases/download/@RELEASE@/k3s
+        checksum: "sha256:{{ hostvars['localhost'].checksums[0].split()[0] }}"
+        dest: /opt/opendevops-k3s/k3s
+        mode: "0700"
+        validate_certs: true
+        use_netrc: false
+        timeout: 120
+
+    - name: Create the node service without replacing an existing unit
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - -I
+          - -c
+          - |
+            import os, sys
+            os.umask(0o022)
+            with open(sys.argv[1], "x") as unit:
+                unit.write(sys.stdin.read())
+          - "/etc/systemd/system/{{ unit }}"
+        stdin: |
+          [Unit]
+          Description=K3s @VERSION@
+          Wants=network-online.target
+          After=network-online.target
+          [Service]
+          Type=notify
+          Delegate=yes
+          KillMode=process
+          LimitNOFILE=1048576
+          TasksMax=infinity
+          Restart=always
+          RestartSec=5
+          TimeoutStartSec=240
+          ExecStartPre=-/sbin/modprobe br_netfilter
+          ExecStartPre=-/sbin/modprobe overlay
+          {% if inventory_hostname == 'k3s-0' %}
+          ExecStart=/opt/opendevops-k3s/k3s server --node-name={{ inventory_hostname }} --node-ip={{ node_ip }} --advertise-address={{ node_ip }} --tls-san={{ ansible_host }} --write-kubeconfig-mode=0600 --agent-token-file=/opt/opendevops-k3s/agent
+          {% else %}
+          ExecStart=/opt/opendevops-k3s/k3s agent --node-name={{ inventory_hostname }} --node-ip={{ node_ip }} --server=https://{{ hostvars['k3s-0'].node_ip }}:6443 --token-file=/opt/opendevops-k3s/join
+          {% endif %}
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Bootstrap the server
+      when: inventory_hostname == 'k3s-0'
+      block:
+        - name: Generate a separate agent secret on the server
+          ansible.builtin.command:
+            argv:
+              - /usr/bin/python3
+              - -I
+              - -c
+              - |
+                import os, secrets
+                os.umask(0o077)
+                with open("/opt/opendevops-k3s/agent", "x") as secret:
+                    secret.write(secrets.token_hex(32))
+          no_log: true
+
+        - name: Start the server
+          ansible.builtin.systemd_service:
+            name: k3s.service
+            daemon_reload: true
+            enabled: true
+            state: started
+
+        - name: Wait for the Kubernetes API
+          ansible.builtin.command:
+            argv: [/opt/opendevops-k3s/k3s, kubectl, --request-timeout=5s, get, --raw=/readyz]
+          register: api
+          until: api.rc == 0 and api.stdout == 'ok'
+          retries: 40
+          delay: 3
+          changed_when: false
+
+        - name: Read only the secure agent join token
+          ansible.builtin.slurp:
+            src: /var/lib/rancher/k3s/server/agent-token
+          register: agent_token
+          no_log: true
+
+        - name: Require a CA-bound node credential
+          ansible.builtin.assert:
+            that: (agent_token.content | b64decode | trim) is match('^K10[0-9a-f]{64}::node:[0-9a-f]{64}$')
+          no_log: true
+
+    - name: Join the agents over the private network
+      when: inventory_hostname != 'k3s-0'
+      block:
+        - name: Supply the token through a new root-only file
+          ansible.builtin.copy:
+            content: "{{ hostvars['k3s-0'].agent_token.content | b64decode | trim }}"
+            dest: /opt/opendevops-k3s/join
+            mode: "0600"
+            force: false
+          register: join_file
+          failed_when: join_file is failed or not join_file.changed
+          no_log: true
+          diff: false
+
+        - name: Start the agent
+          ansible.builtin.systemd_service:
+            name: k3s-agent.service
+            daemon_reload: true
+            enabled: true
+            state: started
+
+    - name: Verify the full fleet before exporting credentials
+      when: inventory_hostname == 'k3s-0'
+      block:
+        - name: Wait for exactly the expected node names
+          ansible.builtin.command:
+            argv: [/opt/opendevops-k3s/k3s, kubectl, --request-timeout=10s, get, nodes, -o, name]
+          register: registered
+          until:
+            - registered.rc == 0
+            - registered.stdout_lines | sort == groups['k3s_nodes'] | map('regex_replace', '^', 'node/') | sort
+          retries: 40
+          delay: 3
+          changed_when: false
+
+        - name: Require every named node to be Ready
+          ansible.builtin.command:
+            argv: "{{ ['/opt/opendevops-k3s/k3s', 'kubectl', 'wait', '--for=condition=Ready', '--timeout=180s', 'node'] + groups['k3s_nodes'] }}"
+          changed_when: false
+
+        - name: Fetch the private admin configuration in memory
+          ansible.builtin.command:
+            argv: [/opt/opendevops-k3s/k3s, kubectl, --kubeconfig=/etc/rancher/k3s/k3s.yaml, config, view, --minify, --raw, -o, json]
+          register: admin_config
+          changed_when: false
+          no_log: true
+
+- name: Publish only embedded client credentials for the pinned server
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  tasks:
+    - name: Atomically publish a new mode 0600 kubeconfig without overwriting
+      ansible.builtin.command:
+        chdir: "{{ playbook_dir }}"
+        expand_argument_vars: false
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - -I
+          - -c
+          - |
+            import base64, json, os, sys, tempfile
+            raw = json.loads(base64.b64decode(sys.stdin.read()))
+            cluster = raw["clusters"][0]["cluster"]
+            user = raw["users"][0]["user"]
+            ca = cluster["certificate-authority-data"]
+            cert = user["client-certificate-data"]
+            key = user["client-key-data"]
+            if not all(base64.b64decode(v, validate=True) for v in (ca, cert, key)):
+                raise SystemExit("Missing embedded credentials")
+            config = {
+                "apiVersion": "v1", "kind": "Config", "current-context": "k3s",
+                "clusters": [{"name": "k3s", "cluster": {
+                    "server": "https://" + sys.argv[1] + ":6443", "certificate-authority-data": ca}}],
+                "users": [{"name": "admin", "user": {
+                    "client-certificate-data": cert, "client-key-data": key}}],
+                "contexts": [{"name": "k3s", "context": {"cluster": "k3s", "user": "admin"}}]
+            }
+            with tempfile.NamedTemporaryFile(dir=".", prefix=".kubeconfig-") as staged:
+                staged.write(json.dumps(config).encode())
+                staged.flush()
+                os.fsync(staged.fileno())
+                os.link(staged.name, "kubeconfig")
+          - "{{ hostvars['k3s-0'].ansible_host }}"
+        stdin: "{{ hostvars['k3s-0'].admin_config.stdout | b64encode }}"
+      no_log: true
+      diff: false

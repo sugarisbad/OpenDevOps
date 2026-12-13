@@ -19,6 +19,7 @@ func TestOpsOffline(t *testing.T) {
 	args := []string{"ops", "--kubeconfig", path, "--context", "lab"}
 	for _, invalid := range []string{
 		"--kubeconfig relative", "--context=", "--node bad/node", "--target-version v1.33", "--target-version 1.33.1",
+		"--expect-workers 2", "--expect-version 1.33", "--expect-workers 13 --expect-version 1.33", "--expect-workers 1 --expect-version latest",
 		"--node-hourly-cents 0x10", "--node-hourly-cents -1", "--node-hourly-cents 1000001",
 		"--snapshots missing", "--ask=question", "--yes", "extra",
 	} {
@@ -44,6 +45,18 @@ func TestOpsOffline(t *testing.T) {
 	preview, _, offered := strings.Cut(prompts, "Type yes")
 	if out != "" || !offered || !strings.Contains(preview, strings.Split(text, "Add --run")[0]) || strings.Contains(prompts, "Type approve") {
 		t.Fatal(out, prompts)
+	}
+}
+
+func TestOpsExpectedTopologyMismatch(t *testing.T) {
+	o := opsOptions{run: true, json: true, spec: source.OpsSpec{Kubeconfig: t.TempDir(), Context: "lab", ExpectWorkers: 2, ExpectVersion: "1.34"}}
+	var out, prompts strings.Builder
+	c := chat{reader: bufio.NewReader(strings.NewReader("yes\n")), out: &out, prompts: &prompts}
+	err := o.execute(t.Context(), &c, func(context.Context, source.OpsSpec) (source.OpsReport, error) {
+		return source.OpsReport{ClusterCheck: "not_ready"}, nil
+	})
+	if err == nil || !strings.Contains(prompts.String(), "kube-dns") || !strings.Contains(out.String(), `"cluster_check":"not_ready"`) {
+		t.Fatal(err, prompts.String(), out.String())
 	}
 }
 

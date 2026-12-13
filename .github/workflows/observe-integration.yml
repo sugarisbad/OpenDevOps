@@ -23,7 +23,7 @@ permissions:
 jobs:
   observe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -55,8 +55,8 @@ jobs:
         run: |
           "$OBSERVE_TEST_DIR/kind" create cluster --name opendevops-observe \
             --kubeconfig "$KUBECONFIG" --wait 120s
-      - name: Exercise observe approval, service APIs, recovery and read-only ops
-        timeout-minutes: 15
+      - name: Prepare pinned images and exercise observe approval, service APIs, recovery and read-only ops
+        timeout-minutes: 25
         run: python3.12 -u scripts/test-observe.py
       - name: Delete cluster and test directory
         if: always() && env.OBSERVE_TEST_DIR != ''

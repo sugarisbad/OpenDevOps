@@ -22,6 +22,7 @@ The CLI and report schema have separate versions. v2.0.0 adds `incident` to `rep
 | [`platform`](platform.md) | `spec`, `objects`, `status`, `completed`; optional `plan_id`. `objects` contains desired manifests and Secret references, without credential values, private paths or live status. |
 | [`delivery`, `rollout`](delivery.md) | `spec`, `status`; optional `plan_id`. Delivery can include `commit`, `runtime` and a `files` map containing proposed file contents. `exported` means file verification succeeded. A `rolled_back` rollout exits 2. |
 | [`observe`, `ops`](observe.md) | `spec`, `status`. Monitoring includes `objects`, `completed` and optional `plan_id`. `ops` includes an aggregate `report` after a successful inspection. |
+| [`infra`](infra.md) | `spec`, `status`, generated `files` on preview and export, `plan_id` during approval. An `exported` report covers local files only. With `ops --expect-workers N --expect-version VERSION`, check `report.cluster_check` and the exit code. |
 | `team` | `status`, `budget`, `assignments`, optional `results` with rule counts, `coordination` and per-role `advice` |
 | [`incident`](incidents.md) | `status`, `from`, `to`, `assignments`; optional `observed` (integer desired replica count), `before` and `after` (aggregate team results), `change` (`status` and `plan_id`). The report omits `target`. |
 | `terraform`, `opentofu`, `ansible`, `gitops` | `steps`, `findings` and the selected summary; `--compare` adds `comparison` and `opentofu` to `terraform` |

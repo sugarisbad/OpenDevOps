@@ -2,6 +2,10 @@
 
 [Knowledge base](README.md) · [Каталог правил на русском](features.ru.md#каталог-правил-27-id)
 
+## Cloud projects
+
+`go test -run 'Infra|Ops' ./...` covers [offline projects](infra.md), approval replay and refusal, directory collisions, input validation, topology and DNS readiness. [Provider validation](../.github/workflows/infra-integration.yml) compares ten local exports to the approved previews, runs Terraform formatting and schema checks, and checks the five K3s playbooks with Ansible. `terraform test` uses mocked providers and a plan-only assertion per project to verify the managed worker count and version or the VM fleet and inventory length. [Disposable K3s](../.github/workflows/cluster-integration.yml) checks a matching fleet and a missing worker. These checks do not establish cloud IAM, billing, VM bootstrap or teardown behavior.
+
 ## Monitoring and maintenance
 
 `go test -run 'Observe|Ops' ./...` exercises the [monitoring workflow](observe.md), including immutable configuration, notification references, interrupted creation, readiness failures and changed receiver IDs. `ops` estimates node charges at an operator-provided flat rate. A maintenance preview cannot verify eviction safety or future workload placement. No external notification is required for offline testing.

@@ -1,4 +1,4 @@
-# Справочник по CLI OpenDevOps · v2.6.0
+# Справочник по CLI OpenDevOps · v2.7.0
 
 [English](manual.md) · **Русский** · [База знаний](README.ru.md) · [Все возможности](features.ru.md) · [Практические инструкции](how-to.ru.md) · [Сценарии чата](workflows.ru.md) · [Внешние утилиты](tools.ru.md)
 
@@ -29,7 +29,7 @@ opendevops version | --version
 
 Без аргументов, когда все три стандартных потока подключены к терминалу, OpenDevOps после первоначальной настройки открывает чат. Если поток перенаправлен или `CI` не пуста, выводится справка. Сокращённая форма принимает один аргумент из нескольких слов, который не начинается с `-`. Для одного слова, флагов или явного запуска чата используйте `chat "REQUEST"`.
 
-См. [установку и проверку контрольных сумм](how-to.ru.md#установка). Для Go 1.26+ команда установки — `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.6.0`. Примеры с путями `examples/` запускайте из [корня репозитория версии v2.6.0](how-to.ru.md#как-получить-примеры). Для проверки кодов возврата используйте установленный исполняемый файл. Минимальный Docker-образ поддерживает анализ файлов и стандартного ввода; внешние утилиты устанавливаются отдельно.
+См. [установку и проверку контрольных сумм](how-to.ru.md#установка). Для Go 1.26+ команда установки — `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.7.0`. Примеры с путями `examples/` запускайте из [корня репозитория версии v2.7.0](how-to.ru.md#как-получить-примеры). Для проверки кодов возврата используйте установленный исполняемый файл. Минимальный Docker-образ поддерживает анализ файлов и стандартного ввода; внешние утилиты устанавливаются отдельно.
 
 ## Подтверждение и права доступа
 
@@ -398,6 +398,16 @@ opendevops mcp --serve --allow CHECKS [--budget N] [--snapshots DIR] [--namespac
 
 JSON-RPC 2.0 с одним объектом на строку поддерживает `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `notifications/cancelled`. Версии протокола: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. Используйте уникальные строковые или целочисленные ID; одновременно допускается один активный вызов. Лимиты: 16 КиБ на сообщение, 256 входящих сообщений, 16 принятых вызовов, 30 секунд на вызов, пять минут на процесс. См. [настройку клиента MCP](mcp.ru.md).
 
+## infra
+
+```text
+opendevops infra --cloud aws|gcp|azure|selectel|vk --account ID --region REGION_OR_GCP_ZONE
+  --name NAME --mode managed|k3s --workers N --admin-cidr IPv4/32 --version VERSION
+  --node-hourly-cents N [--control-hourly-cents N] --output ABS [--run] [--json]
+```
+
+Выберите от 1 до 12 рабочих узлов и минорную версию управляемого Kubernetes (`1.34`) или точный выпуск K3s (`v1.34.3+k3s1`). Тарифы задаются в центах США за час. Для K3s в расчёт входит ещё одна серверная ВМ. Для Selectel и VK можно указать `--availability-zone` с [параметрами региона](infra.ru.md). В `--json` есть содержимое файлов. С `--run` введите `yes` для проверки пути и `approve ID` для записи в новый каталог. Terraform и Ansible запускаются отдельно.
+
 ## observe и ops
 
 ```text
@@ -405,7 +415,7 @@ opendevops observe --kubeconfig ABS --context NAME --namespace NS --name NAME
   --admin-secret NAME [--slack-secret NAME] [--telegram-secret NAME --telegram-chat-id ID]
   [--run] [--json]
 opendevops ops --kubeconfig ABS --context NAME [--node NAME] [--target-version 1.NN]
-  [--node-hourly-cents N] [--run] [--json]
+  [--node-hourly-cents N] [--expect-workers N --expect-version VERSION] [--run] [--json]
 ```
 
 По умолчанию обе команды работают локально. `observe --run` отдельно запрашивает доступ для проверки пространства имён и подтверждение создания недостающих ресурсов. Используйте имена существующих Secret в изолированном пространстве имён. `ops --run` после разрешения на чтение оценивает ресурсы, месячную стоимость узлов и условия для обслуживания. См. [мониторинг и эксплуатацию](observe.ru.md).

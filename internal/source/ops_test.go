@@ -25,9 +25,9 @@ func opsTestNodes(first string, others ...string) string {
 }
 
 type opsStub struct {
-	version, nodes string
-	failAt         int
-	calls          []string
+	version, nodes, dns string
+	failAt              int
+	calls               []string
 }
 
 func (c *opsStub) command(_ context.Context, input []byte, args ...string) ([]byte, error) {
@@ -38,7 +38,32 @@ func (c *opsStub) command(_ context.Context, input []byte, args ...string) ([]by
 	if args[0] == "version" {
 		return []byte(c.version), nil
 	}
+	if args[1] == "endpointslices.discovery.k8s.io" {
+		return []byte(c.dns), nil
+	}
 	return []byte(c.nodes), nil
+}
+
+func TestOpsClusterCheck(t *testing.T) {
+	const readyDNS = `{"items":[{"ports":[{"port":53,"protocol":"UDP"}],"endpoints":[{"addresses":["10.1.1.1"],"conditions":{"ready":true}}]}]}`
+	server := strings.Replace(opsTestWorker, `"extra"`, `"node-role.kubernetes.io/control-plane"`, 1)
+	k3s := strings.Replace(opsTestVersion, "-private-build", "+k3s1", 1)
+	for _, tt := range []struct {
+		version, expected, nodes, dns, want string
+	}{
+		{opsTestVersion, "1.32", opsTestNodes(opsTestWorker), readyDNS, "verified"},
+		{opsTestVersion, "1.32", opsTestNodes(opsTestWorker), "{}", "not_ready"},
+		{opsTestVersion, "1.33", opsTestNodes(opsTestWorker), readyDNS, "not_ready"},
+		{k3s, "v1.32.4+k3s1", opsTestNodes(server, opsTestWorker), readyDNS, "verified"},
+		{k3s, "v1.32.5+k3s1", opsTestNodes(server, opsTestWorker), readyDNS, "not_ready"},
+		{k3s, "v1.32.4+k3s1", opsTestNodes(opsTestWorker, opsTestWorker), readyDNS, "not_ready"},
+	} {
+		c := &opsStub{version: tt.version, nodes: tt.nodes, dns: tt.dns}
+		report, err := inspectOps(t.Context(), OpsSpec{ExpectWorkers: 1, ExpectVersion: tt.expected}, c)
+		if err != nil || report.ClusterCheck != tt.want || !slices.Equal(c.calls, []string{"version -o json", "get nodes -o json", "get endpointslices.discovery.k8s.io --selector=kubernetes.io/service-name=kube-dns -o json", "recheck"}) {
+			t.Errorf("expected %s, got %s (%v): %q", tt.want, report.ClusterCheck, err, c.calls)
+		}
+	}
 }
 
 func (c *opsStub) Recheck(context.Context) error {

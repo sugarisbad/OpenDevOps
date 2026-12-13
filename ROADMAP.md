@@ -24,8 +24,8 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 | 2.4.0 | [Yandex Cloud provisioning](docs/provision.md) | [#34](https://github.com/sugarisbad/OpenDevOps/issues/34) · Managed clusters and K3s on VMs, cost preview, verification, recovery and teardown. Live cloud acceptance remains open. |
 | 2.5.0 | [Application platform](docs/platform.md) | [#35](https://github.com/sugarisbad/OpenDevOps/issues/35) · Application and database deployment, ingress, DNS, TLS, snapshot requests and scaling. External integrations and restore with real data remain open. |
 | 2.6.0 | [Application delivery](docs/delivery.md) | [#36](https://github.com/sugarisbad/OpenDevOps/issues/36) · Reviewed CI/CD and GitOps files, image rollout verification and conditional rollback. Registry publication and controller activation are operator actions. |
-| 2.7.0 | [Ongoing operations](https://github.com/sugarisbad/OpenDevOps/milestone/23) | [#37](https://github.com/sugarisbad/OpenDevOps/issues/37) · Observability, alerts, cost analysis and maintenance |
-| 2.8.0 | [More clouds](https://github.com/sugarisbad/OpenDevOps/milestone/24) | [#38](https://github.com/sugarisbad/OpenDevOps/issues/38) · Provisioning on AWS, Google Cloud, Azure, Selectel and VK Cloud |
+| 2.7.0 | [Ongoing operations](docs/observe.md) | [#37](https://github.com/sugarisbad/OpenDevOps/issues/37) · Monitoring, pod recovery, capacity and maintenance previews. External notification delivery remains open. |
+| 2.8.0 | [Cloud projects](docs/infra.md) | [#38](https://github.com/sugarisbad/OpenDevOps/issues/38) · Managed Kubernetes or K3s projects for AWS, Google Cloud, Azure, Selectel and VK Cloud. Terraform apply, VM bootstrap and teardown are separate operator steps. |
 
 ## Shipped · [v0.1.0 — Local review and diagnostics](https://github.com/sugarisbad/OpenDevOps/releases/tag/v0.1.0)
 

@@ -57,6 +57,10 @@ func verifyClusterOnce(ctx context.Context, s ClusterSpec, kubeconfig string) er
 }
 
 func bootstrapNodesReady(s ClusterSpec, raw []byte) bool {
+	return clusterTopologyReady(bootstrapServers(s), s.Workers, raw)
+}
+
+func clusterTopologyReady(wantServers, workers int, raw []byte) bool {
 	var list struct {
 		Items []struct {
 			Metadata struct {
@@ -69,7 +73,7 @@ func bootstrapNodesReady(s ClusterSpec, raw []byte) bool {
 			}
 		}
 	}
-	if json.Unmarshal(raw, &list) != nil || len(list.Items) != bootstrapServers(s)+s.Workers {
+	if json.Unmarshal(raw, &list) != nil || len(list.Items) != wantServers+workers {
 		return false
 	}
 	seen := map[string]bool{}
@@ -96,7 +100,7 @@ func bootstrapNodesReady(s ClusterSpec, raw []byte) bool {
 			return false
 		}
 	}
-	return servers == bootstrapServers(s)
+	return servers == wantServers
 }
 
 func bootstrapDNSReady(raw []byte) bool {
