@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [Set up monitoring and preview maintenance](docs/observe.md) with Prometheus, Alertmanager, Loki, a Grafana dashboard and optional Slack or Telegram receivers. Inspect node capacity and estimate compute charges. [Инструкция на русском](docs/observe.ru.md).
+
+## 2.6.0
+
 - [Prepare delivery from Git](docs/delivery.md) with a Dockerfile, GitHub Actions or GitLab CI, Helm or Kustomize, and Argo CD or Flux. Review a separate [image rollout](docs/delivery.md#4-roll-out-one-image-directly) with guarded recovery. [Инструкция на русском](docs/delivery.ru.md).
 
 ## 2.5.0

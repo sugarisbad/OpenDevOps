@@ -14,6 +14,7 @@
 | Создаю кластер в пустом каталоге Yandex Cloud | [Managed Kubernetes или K3s на ВМ](provision.ru.md) · [Provisioning guide](provision.md) |
 | Разворачиваю приложение в Kubernetes | [Приложение, Ingress, базы данных и восстановление](platform.ru.md) · [English guide](platform.md) |
 | Настраиваю доставку из Git | [CI/CD, GitOps, обновление образа и откат](delivery.ru.md) · [English guide](delivery.md) |
+| Обслуживаю кластер | [Установка мониторинга, ресурсы и планирование работ](observe.ru.md) · [English guide](observe.md) |
 | На дежурстве разбираю сбой релиза | [Проверить поды, события и Helm](how-to.ru.md#kubernetes-и-helm) → [Сопоставить метрики и логи](how-to.ru.md#prometheus-loki-и-grafana) → [Проверить число реплик](how-to.ru.md#инциденты-и-масштабирование) |
 | Проверяю pull request | [Посмотреть изменения](manual.ru.md#review) → [Добавить предупреждения к строкам кода](how-to.ru.md#git-pr-и-ci) → [Найти сбойный шаг CI](manual.ru.md#ci) |
 | Отвечаю за инфраструктуру | [Сравнить планы](how-to.ru.md#terraform-opentofu-и-ansible) → [Проверить состояние GitOps](how-to.ru.md#argo-cd-и-flux) → [Запустить проверки параллельно](manual.ru.md#team) |

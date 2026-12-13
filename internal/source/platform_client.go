@@ -42,6 +42,13 @@ func OpenPlatform(ctx context.Context, s PlatformSpec) (*PlatformClient, error) 
 	if err != nil {
 		return nil, err
 	}
+	return openPlatformClient(ctx, s, objects)
+}
+
+func openPlatformClient(ctx context.Context, s PlatformSpec, objects []PlatformObject) (*PlatformClient, error) {
+	if err := s.validateContext(); err != nil {
+		return nil, err
+	}
 	client, err := identifyTool("kubectl")
 	if err != nil {
 		return nil, errors.New("cannot identify kubectl")
@@ -154,6 +161,7 @@ func (c *PlatformClient) Recheck(ctx context.Context) error {
 
 // Fully qualified resources avoid ambiguity with similarly named extensions.
 var platformResources = map[string]string{
+	"ConfigMap":             "configmaps",
 	"PersistentVolumeClaim": "persistentvolumeclaims", "Service": "services",
 	"Deployment": "deployments.apps", "StatefulSet": "statefulsets.apps",
 	"Ingress": "ingresses.networking.k8s.io", "HorizontalPodAutoscaler": "horizontalpodautoscalers.autoscaling",
@@ -225,6 +233,17 @@ func (c *PlatformClient) inspect(body, raw []byte) (PlatformRecord, error) {
 		json.Unmarshal(body, &want) != nil || json.Unmarshal(raw, &got) != nil {
 		return PlatformRecord{}, errPlatformDrift
 	}
+	if id.Kind == "ConfigMap" {
+		// The complete immutable payload is part of the approval. Unlike
+		// spec fields, data keys cannot be added by server defaulting.
+		data, ok := got["data"].(PlatformObject)
+		expected, _ := want["data"].(PlatformObject)
+		if !ok || len(data) == 0 || len(data) != len(expected) || got["immutable"] != true || got["binaryData"] != nil || !platformContains(got, want) {
+			return PlatformRecord{}, errPlatformDrift
+		}
+		b, _ := json.Marshal(data)
+		return PlatformRecord{UID: id.Metadata.UID, SpecHash: platformHash(b)}, nil
+	}
 	spec, ok := got["spec"].(PlatformObject)
 	if !ok {
 		return PlatformRecord{}, errPlatformDrift
@@ -289,6 +308,10 @@ func (c *PlatformClient) Wait(ctx context.Context, index int, owner string, want
 			return errPlatformDrift
 		}
 		kind := c.objects[index]["kind"].(string)
+		if kind == "ConfigMap" {
+			// No asynchronous controller. read already verified the full payload.
+			return nil
+		}
 		ready, err := platformReady(kind, raw)
 		if err != nil {
 			return err

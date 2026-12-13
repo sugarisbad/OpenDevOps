@@ -6,6 +6,86 @@
   "type": "object",
   "oneOf": [
     {
+      "required": ["command", "spec", "objects", "status", "completed"],
+      "properties": {
+        "command": { "const": "observe" },
+        "spec": {
+          "type": "object",
+          "required": ["context", "namespace", "name", "admin_secret"],
+          "properties": {
+            "context": { "type": "string" },
+            "namespace": { "type": "string" },
+            "name": { "type": "string" },
+            "admin_secret": { "type": "string" },
+            "slack_secret": { "type": "string" },
+            "telegram_secret": { "type": "string" },
+            "telegram_chat_id": { "type": "integer" }
+          },
+          "dependentRequired": { "telegram_secret": ["telegram_chat_id"], "telegram_chat_id": ["telegram_secret"] }
+        },
+        "objects": {
+          "type": "array", "minItems": 9, "maxItems": 9,
+          "items": {
+            "type": "object", "required": ["apiVersion", "kind", "metadata"],
+            "properties": {
+              "apiVersion": { "type": "string" },
+              "kind": { "enum": ["ConfigMap", "Service", "Deployment"] },
+              "metadata": { "type": "object", "required": ["name", "namespace"], "additionalProperties": {} },
+              "immutable": { "type": "boolean" },
+              "data": { "type": "object", "additionalProperties": { "type": "string" } },
+              "spec": { "type": "object", "additionalProperties": {} }
+            },
+            "if": { "properties": { "kind": { "const": "ConfigMap" } } },
+            "then": { "required": ["data", "immutable"], "properties": { "immutable": { "const": true } } },
+            "else": { "required": ["spec"] }
+          }
+        },
+        "status": { "enum": ["preview", "invalid", "read_failed", "prepared", "cancelled", "expired", "declined", "approved", "stale", "write_started", "write_uncertain", "state_failed", "applied", "verify_failed", "verified"] },
+        "completed": { "type": "integer", "minimum": 0, "maximum": 9 },
+        "plan_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      },
+      "if": { "properties": { "status": { "const": "verified" } } },
+      "then": { "required": ["plan_id"], "properties": { "completed": { "const": 9 } } }
+    },
+    {
+      "required": ["command", "spec", "status"],
+      "properties": {
+        "command": { "const": "ops" },
+        "spec": {
+          "type": "object", "required": ["context"],
+          "properties": {
+            "context": { "type": "string" },
+            "node": { "type": "string" },
+            "target_version": { "type": "string", "pattern": "^1\\.[1-9][0-9]$" },
+            "node_hourly_cents": { "type": "integer", "minimum": 1, "maximum": 1000000 }
+          }
+        },
+        "status": { "enum": ["preview", "inspected", "read_failed"] },
+        "report": {
+          "type": "object",
+          "required": ["server_version", "nodes", "ready", "schedulable", "cpu_milli", "memory_mib", "schedulable_cpu_milli", "schedulable_memory_mib", "recommendations"],
+          "properties": {
+            "server_version": { "type": "string" },
+            "nodes": { "type": "integer", "minimum": 0 },
+            "ready": { "type": "integer", "minimum": 0 },
+            "schedulable": { "type": "integer", "minimum": 0 },
+            "cpu_milli": { "type": "integer", "minimum": 0 },
+            "memory_mib": { "type": "integer", "minimum": 0 },
+            "schedulable_cpu_milli": { "type": "integer", "minimum": 0 },
+            "schedulable_memory_mib": { "type": "integer", "minimum": 0 },
+            "monthly_cost_cents": { "type": "integer", "minimum": 0 },
+            "target_version": { "type": "string" },
+            "upgrade": { "enum": ["blocked", "review"] },
+            "maintenance": { "enum": ["blocked", "review"] },
+            "warnings": { "type": "array", "items": { "type": "string" } },
+            "recommendations": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      },
+      "if": { "properties": { "status": { "const": "inspected" } } },
+      "then": { "required": ["report"] }
+    },
+    {
       "required": ["command", "spec", "status"],
       "properties": {
         "command": { "const": "delivery" },

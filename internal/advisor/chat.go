@@ -65,6 +65,8 @@ Create a Kubernetes cluster in Yandex Cloud => ["workflow:provision"]
 Разверни приложение в Kubernetes => ["workflow:platform"]
 Настрой CI/CD => ["workflow:delivery"]
 Update deployment image => ["workflow:rollout"]
+Настрой мониторинг => ["workflow:observe"]
+Plan cluster maintenance => ["workflow:ops"]
 Remove my provisioned Yandex cluster => ["workflow:destroy"]
 Review failed GitHub Actions jobs => ["workflow:ci"]
 Workflow names (prefix with workflow:): `

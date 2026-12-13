@@ -6,7 +6,12 @@ import (
 )
 
 func TestWorkflowSelection(t *testing.T) {
-	for _, args := range []string{`{"name":"provision","folder":"other"}`, `{"name":"destroy","approved":true}`, `{"name":"platform","image":"other"}`, `{"name":"platform","replicas":2}`, `{"name":"delivery","output":"/tmp"}`, `{"name":"rollout","to":"image"}`} {
+	for _, args := range []string{
+		`{"name":"provision","folder":"other"}`, `{"name":"destroy","approved":true}`,
+		`{"name":"platform","image":"other"}`, `{"name":"platform","replicas":2}`,
+		`{"name":"delivery","output":"/tmp"}`, `{"name":"rollout","to":"image"}`,
+		`{"name":"observe","telegram_chat_id":42}`, `{"name":"ops","node":"worker"}`,
+	} {
 		var d Decision
 		if err := d.parseCall("start_workflow", args, true); err == nil || d.Workflow != "" {
 			t.Fatal("model supplied infrastructure parameters", args)

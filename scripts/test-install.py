@@ -213,6 +213,13 @@ def check_provision_previews(cli):
     ))
     if destination.exists() or any(r["status"] != "preview" or "plan_id" in r for r in (delivery, rollout)):
         raise AssertionError("Expected offline delivery and rollout previews")
+    scope = ("--kubeconfig", cli.env["KUBECONFIG"], "--context", "lab", "--json")
+    observe = json.loads(cli.run("observe", *scope, "--namespace", "lab", "--name", "demo",
+                                 "--admin-secret", "grafana-auth"))
+    ops = json.loads(cli.run("ops", *scope, "--node-hourly-cents", "10"))
+    if (observe["status"] != "preview" or len(observe["objects"]) != 9 or "report" in ops
+            or ops["status"] != "preview" or cli.settings.with_name("observability").exists()):
+        raise AssertionError("Expected offline monitoring and maintenance previews")
 
 
 def check_commands(cli):

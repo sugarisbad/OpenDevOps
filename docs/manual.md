@@ -398,6 +398,18 @@ Each call accepts only a nonempty array of distinct allowed names, e.g. `{"check
 
 Newline-delimited JSON-RPC 2.0 supports `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `notifications/cancelled`. Protocols: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. Use distinct string or integer IDs, one active call. Limits: 16 KiB per message, 256 incoming messages, 16 admitted calls, 30 seconds per call, five minutes per process. See [MCP client configuration](mcp.md).
 
+## observe and ops
+
+```text
+opendevops observe --kubeconfig ABS --context NAME --namespace NS --name NAME
+  --admin-secret NAME [--slack-secret NAME] [--telegram-secret NAME --telegram-chat-id ID]
+  [--run] [--json]
+opendevops ops --kubeconfig ABS --context NAME [--node NAME] [--target-version 1.NN]
+  [--node-hourly-cents N] [--run] [--json]
+```
+
+Both preview offline. `observe --run` asks to inspect the namespace, then requests approval to create missing resources and verify readiness. Use existing Secret names in an isolated namespace. `ops --run` asks for read access to estimate capacity and monthly compute charges and preview maintenance. See [monitoring and operations](observe.md).
+
 ## delivery and rollout
 
 ```text

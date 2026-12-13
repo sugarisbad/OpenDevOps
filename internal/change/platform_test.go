@@ -53,7 +53,7 @@ func TestPlatformGuardedRecovery(t *testing.T) {
 	r := platformRunner{d, approve, func(string) {}}
 	run := func(want string) PlatformResult {
 		t.Helper()
-		result, err := r.run(t.Context(), dir, s)
+		result, err := runStack(t.Context(), dir, r, s)
 		if result.Status != want || (err == nil) != (want == "verified") {
 			t.Fatalf("expected %s, got %+v: %v", want, result, err)
 		}
@@ -109,5 +109,35 @@ func TestPlatformGuardedRecovery(t *testing.T) {
 		return err
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestObserveResumeRequiresSameReceiverAndConfig(t *testing.T) {
+	dir := t.TempDir()
+	s := source.ObserveSpec{Kubeconfig: filepath.Join(dir, "config"), Context: "kind", Namespace: "lab", Name: "demo",
+		AdminSecret: "admin-auth", TelegramSecret: "message-auth", TelegramChatID: -2307819}
+	d := &fakePlatform{live: map[int]source.PlatformRecord{}, failWait: -1, lost: 0}
+	approvals := 0
+	r := platformRunner{d, func(_ context.Context, id string) string { approvals++; return id }, func(string) {}}
+	check := func(want string, approved, written int) {
+		t.Helper()
+		result, err := runStack(t.Context(), dir, r, s)
+		if result.Status != want || (err == nil) != (want == "verified") || approvals != approved || len(d.created) != written {
+			t.Fatalf("want %s, got %+v: %v, approvals %d writes %v", want, result, err, approvals, d.created)
+		}
+	}
+	check("write_uncertain", 1, 1)
+	s.TelegramChatID++
+	check("invalid", 1, 1)
+	s.TelegramChatID--
+	d.failWait = 4
+	check("verify_failed", 2, 9)
+	d.failWait = -1
+	check("verified", 3, 9)
+	d.live[0] = source.PlatformRecord{UID: d.live[0].UID, SpecHash: digest("different-config")}
+	check("read_failed", 3, 9)
+	log, err := os.ReadFile(filepath.Join(dir, auditName))
+	if err != nil || !strings.Contains(string(log), `"operation":"observe"`) || strings.Contains(string(log), "2307819") || strings.Contains(string(log), s.AdminSecret) {
+		t.Fatal("unexpected observation audit", err)
 	}
 }

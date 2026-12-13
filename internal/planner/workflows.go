@@ -20,6 +20,8 @@ var workflows = []struct {
 	name   string
 	intent *regexp.Regexp
 }{
+	{"observe", words(clusterPrefix + `((set up|configure) (cluster )?monitoring|(настрой|настройте) (мне )?мониторинг)`)},
+	{"ops", words(clusterPrefix + `(plan (the )?cluster maintenance|(спланируй|спланируйте) обслуживание кластера)`)},
 	{"provision", words(clusterPrefix + `(provision|create|deploy|set up|spin up|launch|build|создай|создайте|разверни|разверните|подними|поднимите|установи) ` +
 		clusterModifiers + `(` + clusterObject + `|` + clusterPlatform + `($| (in|on|в|на))|infrastructure from scratch|инфраструктуру с нуля)`)},
 	{"destroy", words(clusterPrefix + `(destroy|delete|remove|tear down|удали|удалите|уничтожь|снеси) ` +
@@ -78,7 +80,7 @@ func MatchWorkflow(request string) string {
 	generic := workflowVerb.MatchString(text)
 	for _, w := range workflows {
 		switch w.name {
-		case "provision", "destroy", "platform", "delivery", "rollout":
+		case "provision", "destroy", "platform", "delivery", "rollout", "observe", "ops":
 			// These workflows match their own leading verb and direct object.
 		default:
 			if !generic {

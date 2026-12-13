@@ -398,6 +398,18 @@ opendevops mcp --serve --allow CHECKS [--budget N] [--snapshots DIR] [--namespac
 
 JSON-RPC 2.0 с одним объектом на строку поддерживает `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `notifications/cancelled`. Версии протокола: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. Используйте уникальные строковые или целочисленные ID; одновременно допускается один активный вызов. Лимиты: 16 КиБ на сообщение, 256 входящих сообщений, 16 принятых вызовов, 30 секунд на вызов, пять минут на процесс. См. [настройку клиента MCP](mcp.ru.md).
 
+## observe и ops
+
+```text
+opendevops observe --kubeconfig ABS --context NAME --namespace NS --name NAME
+  --admin-secret NAME [--slack-secret NAME] [--telegram-secret NAME --telegram-chat-id ID]
+  [--run] [--json]
+opendevops ops --kubeconfig ABS --context NAME [--node NAME] [--target-version 1.NN]
+  [--node-hourly-cents N] [--run] [--json]
+```
+
+По умолчанию обе команды работают локально. `observe --run` отдельно запрашивает доступ для проверки пространства имён и подтверждение создания недостающих ресурсов. Используйте имена существующих Secret в изолированном пространстве имён. `ops --run` после разрешения на чтение оценивает ресурсы, месячную стоимость узлов и условия для обслуживания. См. [мониторинг и эксплуатацию](observe.ru.md).
+
 ## delivery и rollout
 
 ```text

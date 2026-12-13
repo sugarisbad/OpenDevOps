@@ -44,6 +44,8 @@ func TestReportSchema(t *testing.T) {
 		{"ci", []string{"ci", "--json", "--file", root + "ci/failed.json"}},
 		{"checklist", []string{"checklist", "--json", "--version", "v1.2.3", "--file", root + "deployment.diff"}},
 		{"preview", []string{"plan", "--json", "Check the rollout"}},
+		{"observe", []string{"observe", "--json", "--kubeconfig", t.TempDir(), "--context", "lab", "--namespace", "staging", "--name", "demo", "--admin-secret", "grafana-auth", "--slack-secret", "slack-auth", "--telegram-secret", "bot-auth", "--telegram-chat-id", "-1234"}},
+		{"ops", []string{"ops", "--json", "--kubeconfig", t.TempDir(), "--context", "lab", "--node", "node-1", "--target-version", "1.34", "--node-hourly-cents", "10"}},
 		{"platform", []string{"platform", "--json", "--kubeconfig", t.TempDir(), "--context", "lab", "--namespace", "staging", "--name", "demo", "--port", "8080", "--replicas", "1", "--image", "example.org/demo@sha256:" + strings.Repeat("a", 64)}},
 		{"provision", strings.Fields("provision --json --mode managed --profile lab --folder b1g0123456789abcdef0 --name demo --zone ru-central1-a --workers 2 --admin-cidr 203.0.113.8/32 --version 1.34")},
 		{"snapshots", []string{"plan", "--json", "--run", "--namespace", "staging", "--snapshots", root + "rollout",

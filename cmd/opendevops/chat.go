@@ -22,6 +22,7 @@ For Yandex Cloud, try "Provision a Kubernetes cluster" or "Destroy the cluster".
 Можно также сказать «Создай кластер Kubernetes» или «Удали кластер».
 For an existing cluster, try "Deploy an application" or «Разверни приложение».
 Try "Set up CI/CD" («Настрой CI/CD») or "Update deployment image" («Обнови образ приложения»).
+Try "Set up monitoring" («Настрой мониторинг») or "Plan cluster maintenance" («Спланируй обслуживание кластера»).
 Type /do to list dialogs. Supply targets separately; never put secrets in messages.
 Use setup --connections in a terminal, then chat --saved to attach those live targets.
 For Kubernetes, Helm or GitOps, supply a context or start chat with --snapshots DIR.
