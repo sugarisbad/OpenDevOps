@@ -1,5 +1,7 @@
 # Save and resume an investigation
 
+[Knowledge base](README.md) · [Продолжение расследования на русском](how-to.ru.md#как-продолжить-расследование)
+
 Chat keeps the last 20 completed investigations in memory. Saving is optional. A session is a snapshot of diagnostic results, not a recording of your conversation.
 
 ## Try it offline

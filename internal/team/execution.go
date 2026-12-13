@@ -145,6 +145,10 @@ func specialistOptions(role Role, checks []planner.Kind, opts planner.Options) p
 	var o planner.Options
 	has := func(k planner.Kind) bool { return slices.Contains(checks, k) }
 	switch role {
+	case Workspace:
+		if has(planner.Docker) {
+			o.DockerContext = opts.DockerContext
+		}
 	case Rollout:
 		o.Namespace, o.Context, o.Snapshots, o.Name = opts.Namespace, opts.Context, opts.Snapshots, opts.Name
 	case Telemetry:

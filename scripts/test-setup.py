@@ -15,10 +15,19 @@ PROMPTS = (
     (b"Absolute path to helm", b"relative/helm\n"),
     (b"enter an absolute local path", b"/bin/false\n"),
     (b"Updated helm.", b"\n"),
+    (b"Install missing tools", b"\n"),
+    (b"Connection names", b"openai,aws,grafana\n"),
+    (b"OpenAI model ID", b"\n"),
+    (b"Use OpenAI by default", b"\n"),
     (b"OpenAI API key", b"\n"),
+    (b"Check openai model metadata", b"n\n"),
     (b"AWS profile name", b"team\n"),
-    (b"Configure this profile", b"\n"),
-    (b"Google Cloud project ID", b"\n"),
+    (b"AWS region", b"us-east-1\n"),
+    (b"configure SSO profile", b"\n"),
+    (b"grafana origin", b"https://grafana.example\n"),
+    (b"grafana bearer token", b"\n"),
+    (b"Check grafana", b"n\n"),
+    (b"Connection names", b"\n"),
 )
 
 
@@ -35,6 +44,7 @@ def launch(home, first_run):
             deadline = time.monotonic() + 10
             output = b""
             step = 0
+            start = 0
             entered_chat = False
             while True:
                 remaining = deadline - time.monotonic()
@@ -50,16 +60,18 @@ def launch(home, first_run):
                     break
                 output += chunk
                 if not entered_chat and b"OpenDevOps | Try" in output:
-                    tty.write(b"/help\n/do\nShow CLI version\n/exit\n")
+                    tty.write(b"/help\n/do\nCheck Grafana\nno\nShow CLI version\n/exit\n")
                     entered_chat = True
                 if not first_run:
                     if b"OpenDevOps setup" in output or any(p in output for p, _ in PROMPTS):
                         raise AssertionError("Setup repeated on the second launch")
-                elif step < len(PROMPTS) and PROMPTS[step][0] in output:
+                elif step < len(PROMPTS) and PROMPTS[step][0] in output[start:]:
+                    start = len(output)
                     tty.write(PROMPTS[step][1])
                     step += 1
 
-            expected = (b"Describe a read-only investigation", b"Local dialogs:", b"opendevops 2.")
+            expected = (b"Describe a read-only investigation", b"Local dialogs:", b"opendevops 2.",
+                        b"https://grafana.example (namespace: default", b"Type yes")
             if proc.wait(timeout=2) != 0 or not entered_chat or not all(text in output for text in expected):
                 raise AssertionError(f"Unexpected CLI output (exit {proc.returncode}): {output!r}")
             if first_run and step != len(PROMPTS):
@@ -75,6 +87,10 @@ with tempfile.TemporaryDirectory() as home:
     config = Path(home, "opendevops", "config.json")
     if json.loads(config.with_name("tools.json").read_text()) != {"helm": "/bin/false"}:
         raise AssertionError("Expected the explicit Helm override only")
-    if json.loads(config.read_text(encoding="utf-8")) != {"aws_profile": "team"}:
-        raise AssertionError("Expected only the AWS profile in config.json")
+    if json.loads(config.read_text(encoding="utf-8")) != {
+        "guided_setup": True, "aws_profile": "team",
+        "connections": {"aws": {"account": "team", "location": "us-east-1"},
+                        "grafana": {"origin": "https://grafana.example"}},
+    }:
+        raise AssertionError("Unexpected settings after first launch")
     launch(home, first_run=False)

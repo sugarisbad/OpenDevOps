@@ -1,5 +1,7 @@
 # OpenDevOps v2 compatibility contract
 
+[Knowledge base](README.md) · [Отчёты и коды возврата на русском](manual.ru.md#отчёты-и-коды-возврата)
+
 The public interface is the `opendevops` executable. v2.0.0 preserves v1.9.0 commands, flags, exit codes and JSON report fields. The [upgrade](migration.md) keeps existing preferences, audit logs and session files. Go installs use the new `/v2` module path.
 
 During 2.x, documented commands, flags and exit codes retain their meanings, and existing JSON fields keep their names and types. New commands, optional flags, findings and report fields may be added. Incompatible changes require a new major version. Go packages under `internal/` are implementation details.

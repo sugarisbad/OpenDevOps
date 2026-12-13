@@ -46,6 +46,7 @@ func Kinds() []Kind { return slices.Clone(checkOrder) }
 type Options struct {
 	CloudOptions
 	SSH                                          source.SSHScope
+	DockerContext                                string
 	LinuxSnapshots                               string
 	Namespace, Context, Snapshots, TerraformFile string
 	OpenTofuFile, AnsibleFile, Name              string
@@ -164,7 +165,7 @@ func ordered(wanted map[Kind]bool) []Kind {
 	return kinds
 }
 
-// Build does no I/O. Only explicit flags supply paths and cluster targets.
+// Build does no I/O. Only caller-supplied options provide target parameters.
 func Build(request string, opts Options) (Plan, error) {
 	return Select(opts.Match(request), opts)
 }
@@ -240,6 +241,12 @@ func build(wanted map[Kind]bool, opts Options) (Plan, error) {
 			target = "tracked changes against HEAD in the current repository"
 		case Docker:
 			target = "all containers in the current Docker context"
+			if opts.DockerContext != "" {
+				if err := source.ValidateDockerContext(opts.DockerContext); err != nil {
+					return Plan{}, err
+				}
+				target = "all containers in Docker context " + opts.DockerContext
+			}
 		case Terraform, OpenTofu, Ansible:
 			target = opts.file(k)
 		case Prometheus, Loki, Grafana:
@@ -304,7 +311,7 @@ func (p Plan) collect(ctx context.Context, k Kind) (string, error) {
 	case Git:
 		return source.Diff(ctx, false, "")
 	case Docker:
-		return source.Snapshot(ctx, "docker", "")
+		return source.Docker(ctx, p.opts.DockerContext)
 	case Terraform, OpenTofu, Ansible:
 		return source.Read(p.opts.file(k), nil)
 	case Service, Disk, Pressure:

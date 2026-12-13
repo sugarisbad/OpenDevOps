@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0
+
+- Choose missing clients after discovery, review the package manager commands and confirm with `yes`. Repeat with [`setup --install`](docs/install-tools.md).
+- Configure models, GitHub, Docker, Kubernetes, SSH, Prometheus, Loki, Grafana and six cloud providers with [`setup --connections`](docs/connections.md). Store tokens in the OS credential store. Remove a connection with `setup --forget NAME`.
+- Reuse targets in bare interactive chat or with `--saved` in `chat`, `plan`, `team` and `incident`. Snapshot replay stays separate.
+- Browse the [English](docs/README.md) or [Russian](docs/README.ru.md) knowledge base and connect [MCP clients](docs/mcp.md) to local snapshots.
+
 ## 2.2.0
 
 - Discover 12 optional local clients at first interactive setup. List them with `setup --tools`, select an absolute executable with `setup --tool NAME --path FILE` and restore discovery with `setup --tool NAME --reset`.

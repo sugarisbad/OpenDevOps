@@ -52,6 +52,7 @@ Preview by default. Collection and a live scale change require separate confirma
 		fs.PrintDefaults()
 	}
 	o.flags(fs)
+	saved := savedFlag(fs, false)
 	targets := flag.NewFlagSet("targets", flag.ContinueOnError)
 	targetFlags(targets, &o.opts)
 	o.opts.Namespace = ""
@@ -90,6 +91,9 @@ Preview by default. Collection and a live scale change require separate confirma
 	fs.StringVar(&o.question, "ask", "", "send this question and each specialist's initial counts separately")
 	var empty team.Plan
 	if err := fs.Parse(args); err != nil {
+		return empty, err
+	}
+	if err := savedTargets(fs, &o.opts, *saved); err != nil {
 		return empty, err
 	}
 	if err := o.validate(); err != nil {

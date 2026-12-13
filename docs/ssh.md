@@ -1,5 +1,7 @@
 # Check a Linux host over SSH
 
+[Knowledge base](README.md) · [Linux по SSH на русском](how-to.ru.md#linux-по-ssh)
+
 Use one explicit host per invocation. OpenDevOps can check a named systemd service, root filesystem space and Linux resource pressure. It runs one fixed read-only command per selected check, after you confirm the batch. It cannot run free-form commands, restart a service or remove files.
 
 ## Try a saved incident
@@ -21,6 +23,8 @@ pressure | PSI some avg60 | CPU: 63.20% | memory: 12.50% | I/O: 15.30%
 Repeat with `examples/linux/healthy` for a clean comparison. `--linux-snapshots DIR` reads `service.txt`, `disk.txt` and `pressure.txt` for the requested checks. Each file holds the standard output of the corresponding command below. Keep real snapshots private. Do not mix SSH flags with replay. To combine with saved cloud or cluster data, supply `--cloud-snapshots` or `--snapshots` as well.
 
 ## Connect to a host
+
+To reuse these settings, select `ssh` in [`opendevops setup --connections`](connections.md). The optional access check reads root disk usage. Preview `opendevops plan --saved "Check Linux disk"` afterward.
 
 1. Install the OpenSSH client on the machine running OpenDevOps. Use a dedicated, non-root Linux account with public-key access and permission to read the selected information without `sudo`.
 2. Obtain the server's public host key from a trusted source, such as your provisioning system or server administrator. Verify the fingerprint through an independent channel. Put the verified entry in a dedicated OpenSSH `known_hosts` file outside the checkout. Use the exact host name or IP and, for nonstandard ports, `[host]:port`. A key observed on the network alone does not establish trust.

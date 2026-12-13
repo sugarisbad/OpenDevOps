@@ -1,6 +1,6 @@
-# OpenDevOps CLI reference · v2.2.0
+# OpenDevOps CLI reference · v2.3.0
 
-**English** · [Русский](manual.ru.md) · [Feature inventory](features.md) · [How-to guides](how-to.md) · [Chat walkthroughs](workflows.md) · [External tools](tools.md)
+**English** · [Русский](manual.ru.md) · [Knowledge base](README.md) · [Feature inventory](features.md) · [How-to guides](how-to.md) · [Chat walkthroughs](workflows.md) · [External tools](tools.md)
 
 Use a **direct command** for a known input, **`plan`** to preview a set of checks, or **`chat`** to work interactively. **`team`** runs checks in parallel by specialty. **`incident`** compares a Deployment's desired replica count with an operator-supplied target and can open a separate change review.
 
@@ -25,11 +25,11 @@ opendevops help | -h | --help
 opendevops version | --version
 ```
 
-In syntax blocks, `UPPERCASE` denotes a value to replace, `[ ]` optional input, `( )` a group and `|` alternatives. Put flags **after the command and before the request**. Quote a request or question as one argument. Options belong to the indicated command; switches are off unless supplied. Use `opendevops COMMAND --help` for commands with flags. Top-level `help` prints the overview; `version` prints the installed version.
+In syntax blocks, `UPPERCASE` denotes a value to replace, `[ ]` optional input, `( )` a group and `|` alternatives. Put flags **after the command and before the request**. Quote a request or question as one argument. Options belong to the indicated command. Use `opendevops COMMAND --help` for commands with flags. Top-level `help` prints the overview; `version` prints the installed version.
 
 With no arguments and all three streams connected to a terminal, OpenDevOps starts chat after any first-run setup. With redirection or nonempty `CI`, it prints help instead. The shortcut takes one multiword argument that does not start with `-`. Use `chat "REQUEST"` for a single word, flags or an explicit chat invocation.
 
-See [supported platforms](support.md) and [Linux packages](linux.md). For Go 1.26+, install with `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.2.0`. Examples using `examples/` assume the [repository root](../examples). Use the installed executable for exit codes. The minimal Docker image supports file/stdin analysis; external CLIs are separate installations.
+See [installation and checksums](how-to.md#install). For Go 1.26+, install with `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.3.0`. Run commands using `examples/` from the [v2.3.0 checkout](how-to.md#get-the-examples). Use the installed executable for exit codes. The minimal Docker image supports file/stdin analysis; external CLIs are separate installations.
 
 ## Confirmation and access
 
@@ -51,6 +51,9 @@ Confirmation records intent; control of stdin matters. Credentials, filesystem p
 
 ```text
 opendevops setup
+opendevops setup --install
+opendevops setup --connections
+opendevops setup --forget NAME
 opendevops setup --status
 opendevops setup --remove-key
 opendevops setup --provider (offline | openai)
@@ -60,12 +63,17 @@ opendevops setup --tool NAME --path ABSOLUTE_PATH
 opendevops setup --tool NAME --reset
 ```
 
-The wizard requires a terminal. On a bare interactive launch or interactive `review`, `diagnose`, `ci`, `terraform`, `opentofu`, `ansible`, `gitops` or `check-api`, it offers tool and provider setup independently when the corresponding file is missing. `opendevops chat` by itself offers only the tool step. Chat with flags or a request skips the wizard. Nonempty `CI`, redirection, help, `--json`, `--github` and `--fail-on-finding` suppress automatic setup.
+`opendevops` and `opendevops chat` without arguments offer the full wizard on first interactive use, including upgrades without the `guided_setup` marker. Interactive `review`, `diagnose`, `ci`, `terraform`, `opentofu`, `ansible`, `gitops` and `check-api` can also trigger it. Automatic setup stops once `tools.json` exists and the wizard is complete. Chat with flags or a request, nonempty `CI`, redirected streams, help, `--json`, `--github` and `--fail-on-finding` skip automatic setup. Run `opendevops setup` in a terminal to repeat all steps.
 
-- Press Enter to skip or retain an optional value; `-` clears a cloud default. First-run setup offers optional CLI detection and path configuration.
-- Enter an OpenAI key only at the hidden prompt (`sk-`, at least 16 characters, no whitespace). If `OPENAI_API_KEY` is set, unset it before replacing the stored key. Storage uses Windows Credential Manager, macOS Keychain or Linux Secret Service, with no plaintext fallback.
-- AWS profile and Google Cloud project names are defaults for `kubectl` and Helm authentication plugins. If requested, setup delegates login to `aws configure sso --profile NAME` or `gcloud auth login --project=ID` (10 minutes per command). These can change provider settings. VM inventory requires separate explicit scopes.
-- `--status` shows the config path, key source, effective providers and saved settings without contacting providers or verifying the stored key. `--remove-key` deletes the keyring entry; environment variables still apply.
+- **Paths → installation → connections.** Press Enter at the tool list to save path choices. [`--install`](install-tools.md) opens only the missing-client list. Select names or numbers separated by commas, review the package commands and type exactly `yes` to install. Enter skips installation. Unsupported combinations show manual instructions.
+- [`--connections`](connections.md) accepts comma-separated names: `offline`, `local`, `openai`, `github`, `docker`, `kubernetes`, `prometheus`, `loki`, `grafana`, `aws`, `gcp`, `azure`, `yandex`, `selectel`, `vk`, `ssh`. Use `help` or `status` at the menu. Enter keeps a field, `-` clears an optional visible field. Enter or `done` at the menu marks setup complete. Each connection saves separately before any optional login or check; retry failed access with `setup --connections`.
+- For `openai`, enter an optional model ID and choose the default for chat and advice **before** entering the key: `y` selects OpenAI, `n` selects offline, Enter keeps the current preference. Selecting OpenAI requires a key. Use only the hidden prompt (`sk-`, at least 16 characters, no whitespace). Unset `OPENAI_API_KEY` before replacing a stored key. Storage uses Windows Credential Manager, macOS Keychain or Linux Secret Service, with no plaintext fallback.
+- For GitHub and telemetry, use the hidden prompt for a single bearer token without the `Bearer ` prefix. Enter skips or keeps a token for the same origin. Unset the corresponding environment variable to replace it.
+- Optional checks ask `[y/N]`. OpenAI and local models offer a metadata check. With a token, GitHub can read the viewer ID via GraphQL without checking repository permissions. Prometheus, Loki and Grafana can query the last minute with limit `1` in the saved Kubernetes namespace or `default`.
+- AWS offers `configure` (`aws configure sso`), `login` (`aws sso login`) or Enter to skip. Google Cloud, Azure and Yandex Cloud offer `gcloud auth login`, `az login` and `yc init`. These commands can change vendor settings. An AWS profile or GCP project alone supports cluster authentication; add a region or zone to save a VM scope.
+- Answer `y` or `yes` at `[y/N]` to authorize the displayed action. Access checks include `docker info`, `kubectl auth can-i get pods`, a server list in a named OpenStack cloud and region, or SSH root disk usage. A successful check does not establish all permissions needed for an investigation.
+- `--status` shows settings and authentication sources without contacting providers or reading secret values. `OS credential store` is an unverified marker; a variable name means the environment wins. `no saved token` means neither source is configured for that service.
+- `--remove-key` deletes only the saved OpenAI key. `--forget NAME` removes one connection and its stored secret; forgetting the selected model provider switches the saved preference to `offline`. Neither command clears environment variables or vendor sessions.
 - `--provider` saves a preference. `--model` and `--url` are local-only; a saved local ID or URL can be reused. No provider switch installs a model.
 - `--tools` checks files without executing them or saving changes. `--tool NAME` takes exactly one of `--path ABSOLUTE_PATH` to select an executable or `--reset` to restore discovery. Use the order shown. In the wizard, `-` resets a path; press Enter at the tool list to save.
 
@@ -89,8 +97,8 @@ The settings directory is `%AppData%\opendevops` on Windows, `~/Library/Applicat
 
 | Location | Contents |
 |---|---|
-| `config.json` | Non-secret preferences: `provider`, `local_url`, `local_model`, `aws_profile`, `gcp_project`, `openai_key_stored` (a marker). |
-| OS credential store | Service `OpenDevOps`, account `openai-api-key`. |
+| `config.json` | Provider, `local_url`, `local_model`, `openai_model`, `aws_profile`, `gcp_project`, `connections` (including paths and scopes), `guided_setup` and credential markers `openai_key_stored` and `token_stored`. No secret values. |
+| OS credential store | Service `OpenDevOps`: `openai-api-key` and separate token entries bound to the service and exact origin. |
 | `tools.json` | Machine-specific map of executable overrides. `{}` records completion of the tool prompt with automatic discovery. |
 | `sessions/ID.json` | Opt-in, versioned [investigation history](#sessions). |
 | `changes.jsonl` | Append-only local [change events](#audit-and-recovery). |
@@ -100,24 +108,27 @@ The settings directory is `%AppData%\opendevops` on Windows, `~/Library/Applicat
 | `CI` | Any nonempty value suppresses automatic setup and bare-launch chat. |
 | `OPENDEVOPS_PROVIDER` | `offline`, `local` or `openai`; overrides the saved preference. `chat --provider` takes priority. |
 | `OPENAI_API_KEY` | Overrides the keyring. With no provider selection, a key or stored-key marker makes report `--ask` and standalone `check-api` default to OpenAI. Chat still defaults to offline. |
-| `OPENDEVOPS_MODEL` | OpenAI model only; default `gpt-5.4-mini`. |
+| `OPENDEVOPS_MODEL` | Overrides the saved OpenAI model ID; fallback `gpt-5.4-mini`. |
 | `OPENDEVOPS_LOCAL_MODEL`, `OPENDEVOPS_LOCAL_URL` | Override saved local model ID and API root at runtime. |
-| `PATH`, `VIRTUAL_ENV`, `KUBECONFIG` | Executable lookup, additional OpenStack/Ansible locations and Kubernetes client configuration. Direct Docker checks use the current Docker context. |
+| `PATH`, `VIRTUAL_ENV` | Executable lookup and additional OpenStack/Ansible locations. |
+| `KUBECONFIG` | Overrides the saved absolute kubeconfig path. That file applies to all `kubectl` and Helm calls even without `--saved`. |
 | `AWS_PROFILE`, `AWS_DEFAULT_PROFILE`, `CLOUDSDK_CORE_PROJECT` | Take priority over saved cluster authentication defaults. |
-| `OPENDEVOPS_PROMETHEUS_TOKEN`, `OPENDEVOPS_LOKI_TOKEN`, `OPENDEVOPS_GRAFANA_TOKEN` | Optional bearer tokens for the corresponding explicit [telemetry origins](#telemetry). |
+| `OPENDEVOPS_PROMETHEUS_TOKEN`, `OPENDEVOPS_LOKI_TOKEN`, `OPENDEVOPS_GRAFANA_TOKEN` | Override stored bearer tokens for the respective [telemetry services](#telemetry), including when you change the destination. |
 | `SSH_AUTH_SOCK` | Local SSH agent, e.g. for an already unlocked key. |
-| `GH_TOKEN` | GitHub.com token for `fix --publish`; neither `ci` nor `review --github` needs it. |
+| `GH_TOKEN` | Overrides the saved `github` token for `fix --publish`; neither `ci` nor `review --github` needs it. |
 
 `team` and `incident` default to offline regardless of saved or environment provider. For their advice calls select the provider explicitly. See [setup](setup.md) for credential replacement and headless use.
 
 ## chat
 
 ```text
-opendevops chat [--provider offline|local|openai] [--agent] [--save]
+opendevops chat [--provider offline|local|openai] [--agent] [--save] [--saved]
                 [--resume ID] [--ttl DURATION] [TARGETS] ["REQUEST"]
 ```
 
-Without a request, read one line at a time; with a request, process one turn, including any prompts. The line buffer is 16 KiB; leave room for the newline. `TARGETS` means the [shared flags](#target-flags-and-snapshots). Missing context, GitOps name or infrastructure filenames can be prompted for. Supply cloud, SSH and telemetry scopes at startup. Stdin is reserved for chat, not evidence.
+Without a request, read one line at a time; with a request, process one turn, including any prompts. The line buffer is 16 KiB; leave room for the newline. `TARGETS` means the [shared flags](#target-flags-and-snapshots). Missing context, GitOps name or infrastructure filenames can be prompted for. Attach cloud, SSH and telemetry scopes at startup. Stdin is reserved for chat, not evidence.
+
+**`--saved` attaches live targets; `--save` writes history.** Only bare interactive `opendevops` or `opendevops chat` outside CI attaches saved targets automatically. To omit them, run `opendevops chat --saved=false`. To include them with a flag or request, use `opendevops chat --provider offline --saved "Check Docker"`. The shortcut `opendevops "REQUEST"` does not attach saved targets.
 
 English and Russian requests can open local dialogs. Otherwise offline chat matches check keywords. With a model, simple checks can match locally; other messages can first go to the model for routing. A model-proposed dialog requires confirmation to open. After successful ordinary checks the model can explain the findings. A normal turn can use two generation calls; displayed usage covers the answer. Starting collection clears the previous advice context even if collection fails.
 
@@ -235,7 +246,7 @@ Use the controller object's namespace (default `default`). A single Kubernetes o
 ## plan
 
 ```text
-opendevops plan [TARGETS] [--json] [--run [--ask "QUESTION"] [--fail-on-finding]] "REQUEST"
+opendevops plan [--saved] [TARGETS] [--json] [--run [--ask "QUESTION"] [--fail-on-finding]] "REQUEST"
 ```
 
 English and Russian keywords select a deduplicated set in catalog execution order. Negation is not interpreted. The request supplies no filenames, commands, arguments or resource identifiers. `--run` is required for advice and the gate. The preview may show a missing live cluster context; supply it to run.
@@ -261,12 +272,20 @@ These are also the literal names for `--allow`. The role names identify [team](#
 
 ### Target flags and snapshots
 
-`chat`, `plan` and `team` accept all flags in this section and the four source sections below. `incident` and `mcp` accept only the subsets documented under those commands. An omitted target has no implicit live account or file.
+`chat`, `plan` and `team` accept the flags below. `incident` and `mcp` accept only their documented subsets. `--saved` attaches live targets from `setup --connections` before selecting checks. It does not authorize collection. `plan`, `team` and `incident` require the flag to attach saved targets. `incident` imports only cluster and telemetry settings. `--saved` conflicts with **any** of `--snapshots`, `--cloud-snapshots` and `--linux-snapshots`.
+
+With `--saved`, explicit options take precedence:
+
+- `--namespace` alone keeps the saved context. `--context` suppresses the saved namespace: supply `--namespace` too or accept `default` where supported.
+- Each telemetry URL and `--docker-context NAME` overrides its own setting. Use an existing Docker context name from `docker context ls`, not a daemon URL.
+- Either flag for a cloud provider replaces that provider's whole pair. Supply both values. Any SSH host, user, port, identity or known-hosts option replaces the saved SSH group; `--service` alone changes only the unit.
+
+For example, `opendevops plan --saved --namespace staging "Check Kubernetes"` previews the saved cluster in `staging`. Check the targets, then add `--run` before the request and confirm with `yes`.
 
 - `--terraform FILE`, `--opentofu FILE`, `--ansible FILE` attach the [saved inputs](#terraform-and-opentofu) above. Use real paths, not `-`. Select both plans together for comparison. In `plan` mention every attached infrastructure file type and use `--name` only with GitOps.
 - `--snapshots DIR` replaces cluster, GitOps and telemetry reads. It excludes `--context` and live telemetry URLs. `--cloud-snapshots DIR` and `--linux-snapshots DIR` apply to their own families. **A cloud or Linux directory alone does not supply cluster snapshots.**
 - Any snapshot directory excludes live Git and Docker checks. When combining snapshots, provide a directory for each selected family. Cloud and Linux checks cannot use live scopes alongside other snapshots; `team` also requires saved rollout/telemetry inputs alongside cloud or Linux snapshots. Only selected files are read.
-- Without snapshots, `git` reviews tracked changes against `HEAD` in the current repository and `docker` inspects all containers in the current context. Access to the repository or Docker daemon is required.
+- Without snapshots, `git` reviews tracked changes against `HEAD` in the current repository and `docker` inspects all containers in the selected context (current if none attached). Direct `diagnose --source docker` uses the current context.
 
 ### Kubernetes and Helm
 
@@ -289,7 +308,7 @@ Grant namespace `list` access for pods/events and appropriate read access to Hel
 | `--loki URL` | `loki.json` | `/loki/api/v1/query_range`: matching namespace and pod, case-insensitive error/fatal/panic lines, newest first (`OBS002`). |
 | `--grafana URL` | `grafana.json` | `/api/annotations`: `namespace:NS` tag; `pod:NAME` enables a pod link. Annotations alone do not trigger a finding. |
 
-Use an HTTPS origin with optional port, no credentials, path prefix, query or fragment. HTTP is allowed only on literal `127.0.0.1` and `[::1]`. No redirects, environment proxies or extra tenant headers. Each configured token goes to its matching origin. Allow the listed reads. Each request is limited to 10 seconds and 2 MiB.
+Use an HTTPS origin with optional port, no credentials, path prefix, query or fragment. HTTP is allowed only on literal `127.0.0.1` and `[::1]`. No redirects, environment proxies or extra tenant headers. A stored token is available only for the same service and origin (ignoring a trailing slash), even without `--saved`. An environment token goes to the selected origin, so review it before confirming. Allow the listed reads. Each request is limited to 10 seconds and 2 MiB.
 
 - `--window DURATION`: whole minutes from `1m` to `60m`, default `15m`.
 - `--until RFC3339`: whole-second end, e.g. `2026-01-15T12:15:00Z`. Required for telemetry replay; otherwise defaults to collection time. Live `incident` always uses a fresh window. Historical telemetry does not rewind Kubernetes.
@@ -299,7 +318,7 @@ Replay uses native response JSON in `--snapshots DIR`. Use one cluster per scope
 
 ### Cloud VMs
 
-Supply **both** live flags per provider or `--cloud-snapshots DIR` with complete native JSON. A generic VM request with this directory selects all six files. Sign in through the relevant provider CLI before live use.
+Attach saved VM scopes with `--saved`, supply **both** live flags per provider or use `--cloud-snapshots DIR` with complete native JSON. A generic VM request with this directory selects all six files. Sign in through the relevant provider CLI before live use.
 
 | Check and file | Live flags | CLI, read access and input |
 |---|---|---|
@@ -318,7 +337,7 @@ More than 100 VMs per provider fails that check. Each VM counts once: running, s
 
 ### Linux and SSH
 
-Use `--linux-snapshots DIR` with the commands' text output or supply `--ssh-host HOST --ssh-user USER --identity FILE --known-hosts FILE [--ssh-port PORT] [--service NAME.service]`. Use one DNS name or IP, port 1–65535 (default 22), a non-root account (up to 64 characters) and literal local regular files without SSH expansions. Verify the host key independently; use `[host]:port` for a nonstandard port.
+Use `--linux-snapshots DIR` with the commands' text output, attach saved SSH settings with `--saved` or supply `--ssh-host HOST --ssh-user USER --identity FILE --known-hosts FILE [--ssh-port PORT] [--service NAME.service]`. Use one DNS name or IP, port 1–65535 (default 22), a non-root account (up to 64 characters) and literal local regular files without SSH expansions. Verify the host key independently; use `[host]:port` for a nonstandard port.
 
 OpenSSH uses public-key batch authentication, strict checking against the supplied file, no local SSH configuration or forwarding. The account must read the data without `sudo`. Connection timeout: 5 seconds; command deadline: 15 seconds. A general Linux request selects disk and pressure, plus service when replaying or when a unit is supplied.
 
@@ -333,7 +352,7 @@ PSI measures stalled time, not resource utilization. See [exact SSH commands](ss
 ## team
 
 ```text
-opendevops team --allow CHECKS [--budget N] [TARGETS] [--json]
+opendevops team --allow CHECKS [--budget N] [--saved] [TARGETS] [--json]
                 [--run [--fail-on-finding] [--provider local|openai --ask "QUESTION"]] "REQUEST"
 ```
 
@@ -346,7 +365,8 @@ One `yes` confirms all assignments. Roles collect concurrently within five minut
 ## incident
 
 ```text
-opendevops incident (--context NAME | --snapshots DIR) --namespace NS --deployment NAME
+opendevops incident (--saved [--context NAME] [--namespace NS] | --context NAME --namespace NS
+                    | --snapshots DIR --namespace NS) --deployment NAME
                     --from N --to N --allow CHECKS [--budget N] [--name WORKLOAD]
                     [--prometheus URL] [--loki URL] [--grafana URL]
                     [--window DURATION] [--until RFC3339] [--limit N] [--json]
@@ -354,7 +374,7 @@ opendevops incident (--context NAME | --snapshots DIR) --namespace NS --deployme
                     [--provider local|openai --ask "QUESTION"]] "REQUEST"
 ```
 
-Only `rollout` and `telemetry` role checks are allowed. Select and allow at least `pods,events` (e.g. `"Check Kubernetes"`); `"Check the rollout"` also needs `releases`. `--deployment` names the capacity target; `--name` independently selects GitOps. Evidence covers the namespace. Supply distinct decimal replica counts 1–100, as for [change scale](#change-scale).
+Live diagnosis requires both context and namespace. `--saved` can supply both; if overriding `--context`, also pass `--namespace`. Only `rollout` and `telemetry` role checks are allowed. Select and allow at least `pods,events` (e.g. `"Check Kubernetes"`); `"Check the rollout"` also needs `releases`. `--deployment` names the capacity target; `--name` independently selects GitOps. Evidence covers the namespace. Supply distinct decimal replica counts 1–100, as for [change scale](#change-scale).
 
 - Preview validates the request. `--run` asks `yes` to read Scale and perform diagnostics. Live access needs `get` on the named `deployments/scale` plus selected read permissions. Diagnosis alone reports the observed count even if it differs from `--from`.
 - Replay also needs a regular `scale.json` (`autoscaling/v1` `Scale`, matching name and namespace, UID, resource version, `spec.replicas`). It excludes live context, endpoints, engine and remediation. `--until` is replay-only here.
@@ -376,7 +396,7 @@ Start as a client-managed stdio process. `--serve` authorizes local reads only. 
 
 Each call accepts only a nonempty array of distinct allowed names, e.g. `{"checks":["pods","events"]}`. The single text item contains JSON with `role`, `checks` and `rules`. Calls share no observations and return no partial results. Invalid or over-budget calls reserve nothing; admitted calls consume one budget unit per check even on cancellation or failure.
 
-Newline-delimited JSON-RPC 2.0 supports `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `notifications/cancelled`. Protocols: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. Use distinct string or integer IDs, one active call. Limits: 16 KiB per message, 256 incoming messages, 16 admitted calls, 30 seconds per call, five minutes per process. See [MCP client configuration](team.md#connect-an-mcp-client).
+Newline-delimited JSON-RPC 2.0 supports `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `notifications/cancelled`. Protocols: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. Use distinct string or integer IDs, one active call. Limits: 16 KiB per message, 256 incoming messages, 16 admitted calls, 30 seconds per call, five minutes per process. See [MCP client configuration](mcp.md).
 
 ## change scale
 
@@ -408,7 +428,7 @@ Select a SHA-1 Git repository root, an explicit local branch (up to 255 characte
 
 Supply an independently verified digest with 64 lowercase hex digits after `sha256:`. The CLI replaces the tag with `@sha256:…`, verifies that `IMG001` matches before the change and clears afterward, applies the patch to a private copy and compares bytes. `tested` does not verify the registry or build. The working tree and index are not edited. `--patch` prints only the tested zero-context diff (Git `--unidiff-zero`); it excludes JSON and publication.
 
-`--publish OWNER/REPO` selects GitHub.com explicitly, not `origin` or a clone URL. Use `GH_TOKEN` with read/write access to contents and pull requests. The base branch and commit must match. After exact approval the CLI creates a fresh `opendevops/pin-…` branch, commits the full updated file (maximum 1 MiB vs 2 MiB locally) and opens a draft PR. It never merges. GitHub requests have a 30-second timeout.
+`--publish OWNER/REPO` selects GitHub.com explicitly, not `origin` or a clone URL. Use `GH_TOKEN` or the token saved for `github` (`https://api.github.com`) with read/write access to contents and pull requests. The base branch and commit must match. After exact approval the CLI creates a fresh `opendevops/pin-…` branch, commits the full updated file (maximum 1 MiB vs 2 MiB locally) and opens a draft PR. It never merges. GitHub requests have a 30-second timeout.
 
 Local input, repository identity, base and expected head are rechecked before each write. Branch creation requires an absent ref and commit creation checks `expectedHeadOid`. Draft creation uses branch names without an atomic SHA condition; returned SHAs are checked. Inspect the branch, commits and PRs on any uncertain outcome. See [publication safeguards](fixes.md).
 

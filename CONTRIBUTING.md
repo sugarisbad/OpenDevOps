@@ -1,6 +1,6 @@
 # Contributing
 
-Use English for code, comments, commits, issues and documentation. Start with a minimal example of a maintainer task or a reproducible failure.
+Use English for code, comments, commits and issues. Keep [English](docs/README.md) and [Russian](docs/README.ru.md) operator guides in sync. Start with a minimal example of a maintainer task or a reproducible failure.
 
 1. Fork the repository, create a branch and install Go 1.26+ and Git.
 2. Keep the change focused. For a rule, include a positive case and a realistic non-match in `evaluations/cases.json`. For an adapter, document the command and its expected output.

@@ -75,6 +75,7 @@ func runTeam(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 	var opts planner.Options
 	var grant permissions
 	targetFlags(fs, &opts)
+	saved := savedFlag(fs, false)
 	grant.flags(fs)
 	execute := fs.Bool("run", false, "confirm all assignments before parallel collection")
 	asJSON := fs.Bool("json", false, "write an aggregate JSON report")
@@ -102,6 +103,9 @@ func runTeam(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 	}
 	if *question != "" && (*provider != "local" && *provider != "openai" || strings.TrimSpace(*question) == "" || len(*question) > 4096) {
 		return fail(errors.New("use --ask QUESTION (up to 4096 bytes) with --provider local or openai"))
+	}
+	if err := savedTargets(fs, &opts, *saved); err != nil {
+		return fail(err)
 	}
 	checks := opts.Match(fs.Arg(0))
 	if len(checks) > grant.budget {

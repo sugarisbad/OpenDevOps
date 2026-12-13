@@ -73,6 +73,19 @@ func TestValidateFixRepo(t *testing.T) {
 	}
 }
 
+func TestGitHubConnectionCheck(t *testing.T) {
+	gh, req := fakeFixGitHub(t, `{"data":{"viewer":{"id":"U_test"}}}`)
+	if err := gh.CheckAccess(t.Context()); err != nil || !strings.Contains(req.Query, "viewer { id }") || strings.Contains(req.Query, "mutation") || len(req.Variables) > 0 {
+		t.Fatal("expected a read-only identity check")
+	}
+	for _, reply := range []string{`{"data":{"viewer":null}}`, `{"data":{"viewer":{"id":"U_test"}},"errors":[{"message":"private"}]}`} {
+		gh, _ := fakeFixGitHub(t, reply)
+		if err := gh.CheckAccess(t.Context()); err == nil || strings.Contains(err.Error(), "private") {
+			t.Fatal("unconfirmed viewer or leaked details")
+		}
+	}
+}
+
 func TestFixGitHubInspect(t *testing.T) {
 	t.Setenv("GH_HOST", "example.invalid")
 	for _, head := range []string{"", ghTestHead} {

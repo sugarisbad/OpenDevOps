@@ -1,6 +1,8 @@
 # Read-only planning
 
-Pass flags first, then one quoted request. The keyword matcher supports English and common Russian terms. The preview does not open files, call local tools or contact a model. Add `--run` to see the same preview and confirm by typing `yes` followed by Enter. Any other answer cancels. See [chat](chat.md) for model-assisted selection.
+[Knowledge base](README.md) · [Планы на русском](manual.ru.md#plan)
+
+Pass flags first, then one quoted request. The keyword matcher supports English and common Russian terms. `--saved` loads [connection settings](connections.md) before planning. The preview does not open investigation inputs, call local tools or contact a model. Add `--run` to see the same preview and confirm by typing `yes` followed by Enter. Any other answer cancels. See [chat](chat.md) for model-assisted selection.
 
 ```sh
 opendevops plan --context dev --namespace staging "Review Git and investigate the rollout"
@@ -12,7 +14,7 @@ opendevops plan --context dev --namespace staging --run "Review Git and investig
 | Words in the request | Check | Scope |
 |---|---|---|
 | Git, diff, patch, pull request | Git diff review | Tracked files against HEAD in the current repository |
-| Docker, containers | Container states | All containers in the current Docker context |
+| Docker, containers | Container states | All containers in `--docker-context NAME`, the saved context with `--saved`, or the current context |
 | Kubernetes, K8s, pods, events | Pod states and warning events | `--context` and `--namespace` |
 | Helm, releases, charts | Deployed, failed and pending releases | First page of `helm list` in the same scope |
 | Rollout, deployment, upgrade | Both Kubernetes and Helm checks | Same cluster and namespace |
@@ -26,7 +28,7 @@ opendevops plan --context dev --namespace staging --run "Review Git and investig
 | AWS, Google Cloud, Azure, Yandex Cloud, Selectel, VK Cloud | VM inventory and lifecycle states | [Explicit provider scopes or `--cloud-snapshots DIR`](cloud.md) |
 | Linux, SSH, service, disk, pressure | One systemd unit, root filesystem and Linux pressure stall information | [Verified SSH host or `--linux-snapshots DIR`](ssh.md) |
 
-This is a local keyword selector, not a general language interpreter. It combines matching checks once in table order. It does not interpret negation or extract names, paths, flags or commands from prose. Supply targets as flags. The default namespace is `default`; choose the intended namespace explicitly when investigating another environment.
+The local keyword selector combines matching checks once in table order. It does not interpret negation or extract names, paths, flags or commands from prose. Supply targets as flags or attach live connections with `--saved`. The fallback namespace is `default`. Keep `--saved` out of snapshot replays.
 
 ## Replay a rollout offline
 

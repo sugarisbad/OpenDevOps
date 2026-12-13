@@ -16,12 +16,18 @@ import (
 
 const setupUsage = `Usage: opendevops setup [--status | --remove-key]
        opendevops setup --tools
+       opendevops setup --install
+       opendevops setup --connections
+       opendevops setup --forget NAME
        opendevops setup --tool NAME --path ABSOLUTE_PATH
        opendevops setup --tool NAME --reset
        opendevops setup --provider local --model ID [--url http://127.0.0.1:11434/v1]
        opendevops setup --provider offline|openai
 
-Run setup in a terminal to configure optional tools, OpenAI, AWS and Google Cloud.
+Run setup in a terminal to configure optional tools and service access.
+--install     Select missing packages and review installation before confirming.
+--connections Configure models, GitHub, telemetry, SSH, Kubernetes, Docker and clouds.
+--forget      Remove one connection and its saved token, not vendor CLI sessions.
 --tools       List local executable paths without running them.
 --tool        Save an absolute executable path or reset to automatic discovery.
 --status      Show settings without revealing credentials or contacting providers.
@@ -31,7 +37,7 @@ func automaticSetup(args []string) bool {
 	if os.Getenv("CI") != "" {
 		return false
 	}
-	if len(args) == 0 {
+	if len(args) == 0 || (len(args) == 1 && args[0] == "chat") {
 		return true
 	}
 	switch args[0] {
@@ -90,7 +96,12 @@ func setup(ctx context.Context, args []string, auto bool, in io.Reader, out, std
 	if err != nil {
 		return err
 	}
-	if len(args) > 0 {
+	if len(args) == 2 && args[0] == "--forget" {
+		return forgetConnection(cfg, path, args[1], out)
+	}
+	install := len(args) == 1 && args[0] == "--install"
+	connections := len(args) == 1 && args[0] == "--connections"
+	if len(args) > 0 && !install && !connections {
 		if args[0] != "--status" {
 			return saveProvider(args, cfg, path, out)
 		}
@@ -123,6 +134,7 @@ func setup(ctx context.Context, args []string, auto bool, in io.Reader, out, std
 		}
 		fmt.Fprintln(out, "Saved AWS profile:", displayDefault(cfg.AWSProfile))
 		fmt.Fprintln(out, "Saved Google Cloud project:", displayDefault(cfg.GCPProject))
+		connectionStatus(out, cfg)
 		return nil
 	}
 	if !interactive(in, out, stderr) {
@@ -131,17 +143,36 @@ func setup(ctx context.Context, args []string, auto bool, in io.Reader, out, std
 		}
 		return errors.New("setup requires an interactive terminal; use environment variables in CI")
 	}
-	if err := setupTools(ctx, in, stderr, auto); err != nil {
-		return err
-	}
-	if auto && exists {
-		return nil
-	}
 	fd := int(in.(*os.File).Fd())
 	w := wizard{
 		in: bufio.NewReader(in), out: stderr,
 		secret: func() ([]byte, error) { return term.ReadPassword(fd) },
 		login:  source.Login,
+		access: source.Connect,
+	}
+	if !connections {
+		paths, found, err := config.LoadTools()
+		if err != nil {
+			return err
+		}
+		if auto && found && cfg.SetupComplete {
+			return nil
+		}
+		if !install {
+			if err := setupTools(ctx, in, stderr, false); err != nil {
+				return err
+			}
+			paths, _, err = config.LoadTools()
+			if err != nil {
+				return err
+			}
+		}
+		if err := w.offerInstall(ctx, paths); err != nil {
+			return err
+		}
+		if install || (auto && cfg.SetupComplete) {
+			return nil
+		}
 	}
 	return w.configure(ctx, cfg, path)
 }
@@ -151,6 +182,7 @@ type wizard struct {
 	out    io.Writer
 	secret func() ([]byte, error)
 	login  func(context.Context, string, config.Settings) error
+	access func(context.Context, string, source.CloudScope) error
 }
 
 func displayDefault(value string) string {
@@ -161,33 +193,51 @@ func displayDefault(value string) string {
 }
 
 func (w wizard) prompt(label string) (string, error) {
-	fmt.Fprint(w.out, label)
-	line, err := w.in.ReadString('\n')
-	if err != nil {
-		return "", errors.New("setup cancelled")
+	if _, err := fmt.Fprint(w.out, label); err != nil {
+		return "", errSetupCancelled
 	}
-	return strings.TrimSpace(line), nil
+	line, err := w.in.ReadSlice('\n')
+	if err != nil {
+		return "", errSetupCancelled
+	}
+	return strings.TrimSpace(string(line)), nil
 }
 
 func (w wizard) field(label, current string) (string, error) {
-	value, err := w.prompt(fmt.Sprintf("%s [%s]: ", label, displayDefault(current)))
+	value, err := w.prompt(fmt.Sprintf("%s [%s]: ", label, printable(displayDefault(current))))
 	if err != nil {
 		return "", err
 	}
 	switch value {
 	case "":
-		return current, nil
+		return current, validateVisibleField(current)
 	case "-":
 		return "", nil
 	default:
-		return value, nil
+		return value, validateVisibleField(value)
 	}
 }
 
-func (w wizard) configure(ctx context.Context, cfg config.Settings, path string) error {
-	fmt.Fprintln(w.out, "\nOpenDevOps setup")
-	fmt.Fprintln(w.out, "All providers are optional. Press Enter to skip or keep a setting.")
-	fmt.Fprintln(w.out, "For a local model, skip the key and run: opendevops setup --provider local --model ID")
+func (w wizard) openAI(ctx context.Context, cfg *config.Settings) error {
+	model, err := w.field("OpenAI model ID (optional)", cfg.OpenAIModel)
+	if err != nil {
+		return err
+	}
+	cfg.OpenAIModel = model
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
+	yes, err := w.prompt("Use OpenAI by default for chat and advice? Messages go to OpenAI (y to enable, n for offline, Enter to keep): ")
+	if err != nil {
+		return err
+	}
+	if affirmative(yes) {
+		cfg.Provider = "openai"
+	} else if strings.EqualFold(yes, "n") || strings.EqualFold(yes, "no") {
+		cfg.Provider = "offline"
+	} else if yes != "" {
+		return errors.New("expected y, n or Enter")
+	}
 	if os.Getenv("OPENAI_API_KEY") != "" {
 		fmt.Fprintln(w.out, "OpenAI: using OPENAI_API_KEY. Unset it to configure a stored key.")
 	} else {
@@ -195,11 +245,13 @@ func (w wizard) configure(ctx context.Context, cfg config.Settings, path string)
 		if cfg.KeyStored {
 			label = "Replacement OpenAI API key"
 		}
-		fmt.Fprintf(w.out, "%s (hidden, saved in the OS credential store): ", label)
+		if _, err := fmt.Fprintf(w.out, "%s (hidden, saved in the OS credential store): ", label); err != nil {
+			return errSetupCancelled
+		}
 		password, err := w.secret()
 		fmt.Fprintln(w.out)
 		if err != nil {
-			return errors.New("could not read hidden input; setup cancelled")
+			return errSetupCancelled
 		}
 		defer clear(password)
 		if ctx.Err() != nil {
@@ -210,57 +262,11 @@ func (w wizard) configure(ctx context.Context, cfg config.Settings, path string)
 				return err
 			}
 			clear(password)
-			if err := cfg.Save(path); err != nil {
-				return fmt.Errorf("key stored, but preferences could not be saved: %w; use opendevops setup --remove-key to delete it", err)
-			}
-			fmt.Fprintln(w.out, "OpenAI key saved. Run opendevops check-api to verify access.")
+			fmt.Fprintln(w.out, "OpenAI key saved.")
 		}
 	}
-	fmt.Fprintln(w.out, "\nCloud defaults for Kubernetes and Helm. Enter names only, never secrets. Use - to clear.")
-	for _, provider := range []string{"aws", "gcloud"} {
-		label, field, action := "AWS profile name", &cfg.AWSProfile, "Configure this profile with AWS CLI SSO now?"
-		if provider == "gcloud" {
-			label, field, action = "Google Cloud project ID", &cfg.GCPProject, "Sign in with the Google Cloud CLI now?"
-		}
-		for {
-			value, err := w.field(label, *field)
-			if err != nil {
-				return err
-			}
-			previous := *field
-			*field = value
-			if err := cfg.Validate(); err != nil {
-				*field = previous
-				fmt.Fprintln(w.out, err)
-				continue
-			}
-			break
-		}
-		if *field == "" {
-			continue
-		}
-		if provider == "aws" && (os.Getenv("AWS_PROFILE") != "" || os.Getenv("AWS_DEFAULT_PROFILE") != "") {
-			fmt.Fprintln(w.out, "AWS profile environment variables take priority in live checks.")
-		}
-		if provider == "gcloud" && os.Getenv("CLOUDSDK_CORE_PROJECT") != "" {
-			fmt.Fprintln(w.out, "CLOUDSDK_CORE_PROJECT takes priority in live checks.")
-		}
-		reply, err := w.prompt(action + " [y/N]: ")
-		if err != nil {
-			return err
-		}
-		if strings.EqualFold(reply, "yes") || strings.EqualFold(reply, "y") {
-			if err := w.login(ctx, provider, cfg); err != nil {
-				return fmt.Errorf("%s sign-in failed: %w; run opendevops setup to retry or select an existing profile", provider, err)
-			}
-		}
+	if cfg.Provider == "openai" && !cfg.KeyStored && os.Getenv("OPENAI_API_KEY") == "" {
+		return errors.New("provide a key before selecting OpenAI or choose offline")
 	}
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	if err := cfg.Save(path); err != nil {
-		return err
-	}
-	fmt.Fprintln(w.out, "Setup complete. Change settings with opendevops setup.")
 	return nil
 }

@@ -32,9 +32,18 @@ jobs:
       - run: go vet ./...
       - run: go test -cover ./...
       - run: go build -trimpath ./cmd/opendevops
+      - name: Check documentation links and knowledge-base coverage
+        if: runner.os == 'Linux'
+        run: python3 scripts/test-docs.py
       - name: Verify first-run terminal interaction
         if: runner.os == 'Linux'
         run: python3 scripts/test-setup.py
+      - name: Confirm one missing package in a disposable Debian container
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm --init --mount "type=bind,src=$PWD/opendevops,dst=/opendevops,readonly" \
+            --mount "type=bind,src=$PWD/scripts/test-install-tools.py,dst=/test.py,readonly" \
+            python:3.13-slim-trixie python /test.py
       - name: Replay an offline investigation
         shell: bash
         run: |

@@ -22,6 +22,7 @@ type taskReport struct {
 }
 
 func targetFlags(fs *flag.FlagSet, opts *planner.Options) {
+	fs.StringVar(&opts.DockerContext, "docker-context", "", "named Docker client context")
 	fs.StringVar(&opts.Namespace, "namespace", "default", "Kubernetes, Helm and telemetry namespace")
 	fs.StringVar(&opts.Context, "context", "", "explicit kubeconfig context for live cluster checks")
 	fs.StringVar(&opts.Snapshots, "snapshots", "", "directory of Kubernetes, Helm, GitOps or telemetry JSON snapshots")
@@ -70,6 +71,7 @@ func runPlan(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 	}
 	fs.BoolVar(&execute, "run", false, "preview and prompt for confirmation before collecting")
 	targetFlags(fs, &opts)
+	saved := savedFlag(fs, false)
 	fs.StringVar(&question, "ask", "", "send this question and completed finding counts to the selected model")
 	gate := fs.Bool("fail-on-finding", false, "exit 1 for any finding")
 	if err := fs.Parse(args); err != nil {
@@ -83,6 +85,9 @@ func runPlan(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 	var runErr error
 	if fs.NArg() != 1 {
 		return fail(errors.New(`put flags first and quote one request, e.g. plan --namespace staging "Check the rollout"`))
+	}
+	if err := savedTargets(fs, &opts, *saved); err != nil {
+		return fail(err)
 	}
 	p, err := planner.Build(fs.Arg(0), opts)
 	if err != nil {

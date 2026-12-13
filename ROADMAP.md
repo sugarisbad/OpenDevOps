@@ -20,6 +20,7 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 | 2.0.0 | [Shipped: end-to-end incident workflow](docs/incidents.md) | [#17](https://github.com/sugarisbad/OpenDevOps/issues/17) · Deployment capacity investigation, approved scaling, verification and conditional recovery |
 | 2.1.0 | [Shipped: guided chat workflows](docs/workflows.md) | [#28](https://github.com/sugarisbad/OpenDevOps/issues/28) · Bilingual selection, 24 dialogs, local parameters, reviewed changes and [Kubernetes acceptance](docs/evaluations.md#conversational-workflows) |
 | 2.2.0 | [Shipped: local tool discovery](docs/tools.md) | [#30](https://github.com/sugarisbad/OpenDevOps/issues/30) · First-run checks, absolute paths and [bilingual operator documentation](docs/features.md) |
+| 2.3.0 | [Guided setup and documentation hub](docs/README.md) | [#32](https://github.com/sugarisbad/OpenDevOps/issues/32) · [Selective installation](docs/install-tools.md), [connections](docs/connections.md) and [MCP client guides](docs/mcp.md) |
 
 ## Shipped · [v0.1.0 — Local review and diagnostics](https://github.com/sugarisbad/OpenDevOps/releases/tag/v0.1.0)
 

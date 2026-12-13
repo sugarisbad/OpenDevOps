@@ -19,7 +19,7 @@ func isolatedConfig(t *testing.T) string {
 		t.Setenv(name, root)
 	}
 	t.Setenv("OPENAI_API_KEY", "")
-	for _, name := range []string{"OPENDEVOPS_PROVIDER", "OPENDEVOPS_LOCAL_URL", "OPENDEVOPS_LOCAL_MODEL", "OPENDEVOPS_MODEL"} {
+	for _, name := range []string{"OPENDEVOPS_PROVIDER", "OPENDEVOPS_LOCAL_URL", "OPENDEVOPS_LOCAL_MODEL", "OPENDEVOPS_MODEL", "OPENDEVOPS_LOKI_TOKEN", "OPENDEVOPS_GRAFANA_TOKEN", "OPENDEVOPS_PROMETHEUS_TOKEN", "GH_TOKEN"} {
 		t.Setenv(name, "")
 	}
 	t.Setenv("CI", "")
@@ -37,7 +37,7 @@ func TestWizardPersistsDefaultsAndHidesKey(t *testing.T) {
 	var out bytes.Buffer
 	var login string
 	w := wizard{
-		in: bufio.NewReader(strings.NewReader("--bad\nteam\ny\nsample-project\nn\n")), out: &out,
+		in: bufio.NewReader(strings.NewReader("openai\n\nn\nn\naws\n--bad\n\naws,gcp\nteam\n\nconfigure\nsample-project\n\nn\n\n")), out: &out,
 		secret: func() ([]byte, error) { return []byte(fake), nil },
 		login: func(_ context.Context, provider string, s config.Settings) error {
 			login += provider
@@ -82,7 +82,7 @@ func TestWizardSkipAndReconfigure(t *testing.T) {
 	if err := w.configure(t.Context(), config.Settings{}, path); err != nil {
 		t.Fatal(err)
 	}
-	if s, ok, err := config.Load(path); err != nil || !ok || s != (config.Settings{}) {
+	if s, ok, err := config.Load(path); err != nil || !ok || s != (config.Settings{SetupComplete: true}) {
 		t.Fatal("empty setup must still finish")
 	}
 	if err := setup(t.Context(), nil, true, nil, &out, &out); err != nil {
@@ -90,8 +90,11 @@ func TestWizardSkipAndReconfigure(t *testing.T) {
 	}
 	t.Setenv("OPENAI_API_KEY", "private-override")
 	w.secret = func() ([]byte, error) { t.Fatal("wizard asked to store environment key"); return nil, nil }
-	w.in = bufio.NewReader(strings.NewReader("-\n\n\n"))
+	w.in = bufio.NewReader(strings.NewReader("openai\n\nn\nn\n\n"))
 	if err := w.configure(t.Context(), config.Settings{AWSProfile: "team", GCPProject: "sample-project"}, path); err != nil {
+		t.Fatal(err)
+	}
+	if err := setup(t.Context(), []string{"--forget", "aws"}, false, nil, &out, &out); err != nil {
 		t.Fatal(err)
 	}
 	s, _, err := config.Load(path)

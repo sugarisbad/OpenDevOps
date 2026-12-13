@@ -17,7 +17,7 @@ import (
 	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
 
-const version = "2.2.0"
+const version = "2.3.0"
 
 const usage = `OpenDevOps — review changes and diagnose deployment failures
 
@@ -30,6 +30,8 @@ Usage:
   opendevops models [--url http://127.0.0.1:11434/v1]
   opendevops setup [--status | --remove-key | --provider local --model ID [--url URL]]
   opendevops setup --tools | --tool NAME (--path ABSOLUTE_PATH | --reset)
+  opendevops setup --install | --connections | --forget NAME
+  opendevops plan --saved "Check Prometheus, Loki and Grafana"
   opendevops plan [--run] [--context NAME | --snapshots DIR] [--namespace NS] "REQUEST"
   opendevops team --allow CHECKS [--run] [--budget N] [flags] "REQUEST"
   opendevops incident --context NAME --namespace NS --deployment NAME --from N --to N --allow pods,events [--run] [--remediate] "Check Kubernetes"
@@ -104,12 +106,6 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		fmt.Fprintln(out, usage)
 		return 0
 	case "chat":
-		if len(args) == 1 && os.Getenv("CI") == "" && interactive(in, out, stderr) {
-			if err := setupTools(ctx, in, stderr, true); err != nil {
-				fmt.Fprintln(stderr, "opendevops:", printable(err.Error()))
-				return 2
-			}
-		}
 		return runChat(ctx, args[1:], in, out, stderr)
 	case "sessions":
 		if err := sessions(args[1:], out); err != nil {

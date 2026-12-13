@@ -1,5 +1,7 @@
 # Evaluating OpenDevOps
 
+[Knowledge base](README.md) · [Каталог правил на русском](features.ru.md#каталог-правил-27-id)
+
 The [public fixture set](../evaluations/cases.json) contains synthetic logs, patches, GitHub Actions jobs, plan comparisons, Ansible reports and GitOps snapshots, including healthy examples. Each case lists the expected rule IDs in output order. Run it locally without a cluster or API credentials:
 
 ```sh
@@ -84,6 +86,12 @@ The [native installation test](../scripts/test-install.py) checks that a default
 
 A Windows smoke test used v1.2.0 to configure the local server above in a temporary profile. The v1.3.0 candidate saved an offline investigation of `Почему упал деплой?` and resumed it in a separate process. Qwen answered `Which historical findings should I recheck?` with only `Prioritize read-only verification.` (136 input and 7 output tokens). This verified the connection but gave no finding-specific advice. A confirmed offline `/rerun` showed `HELM001`, `POD001` and `POD003` each at `1 -> 1`. The saved provider configuration remained byte-identical.
 
+## Guided setup
+
+Run `go test -run 'Install|Connection|Connect|SavedGrafana|Wizard' ./cmd/opendevops ./internal/source`. These tests use isolated settings, an in-memory credential store, mock CLIs and temporary HTTP servers. They check package selection and refusal, exact argument lists, credential isolation, scoped overrides, optional sign-in and replay exclusions. The Grafana test verifies a hidden token on the configured origin and its absence on another origin.
+
+The [Linux terminal test](../scripts/test-setup.py) skips installation, saves AWS and Grafana settings, declines a live read and verifies reuse on the next launch. A separate [Debian container test](../scripts/test-install-tools.py) declines Git, confirms OpenSSH Client and checks rediscovery. The [kind test](../scripts/test-scale.py) removes `KUBECONFIG` from a subprocess and reads pods and events through the saved file, context and namespace. These checks do not establish production IAM access or package availability in every repository.
+
 ## Local tool discovery
 
 Run `go test -count=1 -run 'Tool|Override' ./internal/source ./cmd/opendevops`. These tests use temporary directories, invalid and stale paths, and a stand-in executable. They check the selection order, configuration boundaries and the client identity used in scale reviews. An unavailable override must stop the operation even when another copy is discoverable.
@@ -98,7 +106,7 @@ Discovery only checks files. This is not a compatibility test for every client v
 
 Run `go test -count=1 -run 'Workflow|ChatScale|ChatReport|ChatFix|ChatSettings' ./internal/planner ./internal/advisor ./cmd/opendevops`. [Bilingual cases](../internal/planner/workflows_test.go) exercise 24 dialog names and unrelated or negated phrases. The [CLI tests](../cmd/opendevops/chat_workflows_test.go) check that explicit fields override prose, snapshot chats block scaling, and an inspection cannot escalate to a dialog on a later turn. The provider tests reject mixed, duplicate and parameter-bearing proposals.
 
-The [native acceptance suite](../scripts/test-install.py) runs Russian and English dialogs in one process, verifies a Dockerfile proposal against committed content and checks upgrades from v2.1.0. The [kind driver](../scripts/test-scale.py) traces three chat paths: decline before any live read, decline the exact review after one read, and approve a verified conditional scale from two to three desired replicas. These test operator controls, not pod readiness.
+The [native acceptance suite](../scripts/test-install.py) runs Russian and English dialogs in one process, verifies a Dockerfile proposal against committed content and checks upgrades from v2.2.0. The [kind driver](../scripts/test-scale.py) traces three chat paths: decline before any live read, decline the exact review after one read, and approve a verified conditional scale from two to three desired replicas. These test operator controls, not pod readiness.
 
 **v2.1.0 results:** [All three kind chat scenarios](https://github.com/sugarisbad/OpenDevOps/actions/runs/49126066594) and [five native upgrades from v2.0.0](https://github.com/sugarisbad/OpenDevOps/actions/runs/49126144837) passed.
 

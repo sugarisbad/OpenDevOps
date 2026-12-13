@@ -1,5 +1,7 @@
 # Propose a Dockerfile image pin
 
+[Knowledge base](README.md) · [Исправления и черновики PR на русском](manual.ru.md#fix)
+
 `opendevops fix` handles one `IMG001` finding at a time. It replaces the `:latest` tag in a `FROM` instruction with `@sha256:…` using a digest you supply. It works against a named **local branch commit**. Staged and unstaged changes are ignored, and the original index, working tree and branch stay untouched.
 
 ## Try it locally
@@ -47,7 +49,7 @@ The CLI checks that the original target matches `IMG001` and that the replacemen
 
 ## Publish a GitHub draft
 
-Use a token in `GH_TOKEN` scoped to the intended GitHub.com repository, with read and write access to contents and pull requests. The account must be able to create a branch, commit and draft PR. Keep the token out of command arguments. Supply the destination explicitly; it is **not** inferred from `origin`. Use the same local and GitHub base branch name and commit.
+Select `github` in [`setup --connections`](connections.md) or set `GH_TOKEN` (takes precedence). Scope the GitHub.com token to the intended repository with read and write access to contents and pull requests. The account must be able to create a branch, commit and draft PR. Keep the token out of command arguments. Supply the destination explicitly; it is **not** inferred from `origin`. Use the same local and GitHub base branch name and commit.
 
 ```sh
 opendevops fix --repo . --base main --file services/api/Dockerfile --line 3 \

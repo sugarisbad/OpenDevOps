@@ -1,10 +1,10 @@
-# OpenDevOps v2.2.0: practical guide
+# OpenDevOps v2.3.0: practical guide
 
-English · [Русский](how-to.ru.md) · [Command manual](manual.md) · [Features](features.md) · [Tools](tools.md) · [Chat workflows](workflows.md)
+**English** · [Русский](how-to.ru.md) · [Knowledge base](README.md) · [Command manual](manual.md) · [Features](features.md) · [Tools](tools.md) · [Chat workflows](workflows.md)
 
 Start with a saved deployment failure. You can reproduce the diagnosis without a cluster, cloud account or model. Then use the live example for the system you operate. Replace example targets such as `lab`, `staging` and `checkout` before connecting.
 
-- [Install](#install) · [Set up tools](#set-up-tools) · [Get the examples](#get-the-examples)
+- [Install](#install) · [Set up tools](#set-up-tools) · [Save and use connections](#save-and-use-connections) · [Get the examples](#get-the-examples)
 - [Chat and models](#chat-and-models) · [Resume an investigation](#resume-an-investigation)
 - [Git, PRs and CI](#git-prs-and-ci) · [Docker](#docker) · [Kubernetes and Helm](#kubernetes-and-helm)
 - [Prometheus, Loki and Grafana](#prometheus-loki-and-grafana) · [Terraform, OpenTofu and Ansible](#terraform-opentofu-and-ansible) · [Argo CD and Flux](#argo-cd-and-flux)
@@ -13,12 +13,12 @@ Start with a saved deployment failure. You can reproduce the diagnosis without a
 
 ## Install
 
-Choose **one** method. For a native install, download the file for your platform and its checksum list from the [v2.2.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.2.0). Run the matching block from that download directory. The standalone executables and packages do not require Go.
+Choose **one** method. For a native install, download the file for your platform and its checksum list from the [v2.3.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.3.0). Run the matching block from that download directory. The standalone executables and packages do not require Go.
 
 | Platform | Standalone file (`SHA256SUMS`) | Debian / Ubuntu package (`SHA256SUMS-deb`) |
 |---|---|---|
-| Linux x86-64 | `opendevops-linux-amd64` | `opendevops_2.2.0_amd64.deb` |
-| Linux ARM64 | `opendevops-linux-arm64` | `opendevops_2.2.0_arm64.deb` |
+| Linux x86-64 | `opendevops-linux-amd64` | `opendevops_2.3.0_amd64.deb` |
+| Linux ARM64 | `opendevops-linux-arm64` | `opendevops_2.3.0_arm64.deb` |
 | macOS Intel | `opendevops-darwin-amd64` | — |
 | macOS Apple silicon | `opendevops-darwin-arm64` | — |
 | Windows x64 | `opendevops-windows-amd64.exe` | — |
@@ -26,7 +26,7 @@ Choose **one** method. For a native install, download the file for your platform
 **Debian / Ubuntu.** This installs `/usr/bin/opendevops`. To remove the package later, run `sudo apt remove opendevops`.
 
 ```sh
-file="opendevops_2.2.0_$(dpkg --print-architecture).deb"
+file="opendevops_2.3.0_$(dpkg --print-architecture).deb"
 awk -v f="$file" '$2 == f' SHA256SUMS-deb | sha256sum --check &&
   sudo apt install "./$file"
 ```
@@ -81,7 +81,7 @@ Add `%LOCALAPPDATA%\OpenDevOps\bin` to your user `Path` for new terminals.
 **Go 1.26+**: put `GOBIN` (normally `GOPATH/bin`) on `PATH` and run:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.2.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.3.0
 ```
 
 **Verify any installation** in Bash, zsh or PowerShell:
@@ -91,13 +91,17 @@ opendevops version
 echo 'Warning: ImagePullBackOff' | opendevops diagnose --file - --json
 ```
 
-Expect `opendevops 2.2.0` and `POD002` in `findings`. When upgrading, keep the previous verified package or executable until both checks pass. Use the same install location to avoid shadowing another version.
+Expect `opendevops 2.3.0` and `POD002` in `findings`. When upgrading, keep the previous verified package or executable until both checks pass. Use the same install location to avoid shadowing another version.
 
 ## Set up tools
 
-1. Run `opendevops` in an interactive terminal. First-run setup looks for local executables without running them. At `Tool name to configure`, enter a listed name, then an absolute path without arguments, or `-` to reset it. Press **Enter** at the tool list to save and continue. Press Enter to skip optional provider prompts or keep existing values. At the chat prompt, type `/exit` to return to the shell.
-2. Run `opendevops setup --tools` to list tools and check which executables were found. Install the ones needed for your live checks. You can use the saved examples even when a provider CLI is missing.
-3. If discovery chose the wrong copy, use `opendevops setup --tool NAME --path ABSOLUTE_PATH`. Use the name from the list and the full path to a trusted executable, including its filename. For example, choose **one**:
+Run `opendevops` or `opendevops chat` without arguments in a terminal. Both offer the full first-run wizard, including on upgrade from an older setup. For the saved examples you can press **Enter at each list** and then `/exit` at the chat prompt. `opendevops setup` reopens the wizard without starting chat.
+
+1. **Check paths.** Detection looks for files without running them. At `Tool name to configure`, enter a listed name, then an absolute path without arguments, or `-` to reset it. Press Enter at the tool list to save.
+2. **Choose missing clients.** Enter names or numbers separated by commas, e.g. `kubectl,helm` if both are listed. Review the package commands and type exactly `yes` to install, or press Enter to skip. The package manager may request administrator access. For manual options and supported systems see [Install tools](install-tools.md). Repeat just this step with `opendevops setup --install`.
+3. **Choose connections** as described below, or press Enter to finish. Exit chat with `/exit`. Run `opendevops setup --tools` to check discovery, opening a new terminal if needed.
+
+If discovery chose the wrong copy, use `opendevops setup --tool NAME --path ABSOLUTE_PATH`. Use the name from the list and the full path to a trusted executable, including its filename. For example, choose **one**:
 
 ```sh
 opendevops setup --tool kubectl --path /usr/local/bin/kubectl
@@ -109,14 +113,31 @@ opendevops setup --tool kubectl --path "C:\Tools\kubectl.exe"
 
 Run `opendevops setup --tools` again. Expect `override` and your path. An `unavailable` override in `tools.json` blocks that tool until corrected or reset. Use `opendevops setup --tool NAME --reset`, for example `opendevops setup --tool kubectl --reset`, to search absolute `PATH` entries and then `standard` locations again. `missing` means neither search found a usable executable. Access still depends on the tool's credentials and permissions.
 
-Run `opendevops setup` to revisit the wizard. `opendevops setup --status` shows the config path, providers, key source and cloud defaults. Enter **names only** for the AWS profile and Google Cloud project; `-` clears a saved default. Optional login uses the provider CLI. These defaults help Kubernetes and Helm authentication plugins. VM inventories require their own explicit scopes.
+## Save and use connections
+
+Run `opendevops setup --connections` to open the [access wizard](connections.md). For example, to check a cluster and its metrics:
+
+1. Enter `kubernetes,prometheus`. Supply an optional absolute path to one existing kubeconfig, its context and a namespace. A saved file applies to all `kubectl` and Helm calls unless `KUBECONFIG` is set. Confirm the optional `kubectl auth can-i get pods` check with `y` or skip with Enter. Listing pods and events requires separate `list` permissions.
+2. Enter the Prometheus origin, e.g. `https://metrics.example.org`. Use only the hidden prompt for a token. Enter keeps a field or skips an optional value; `-` clears an optional visible field. The optional `[y/N]` test queries the last minute with limit `1` in the saved namespace or `default`. Each connection saves separately before any access check. If sign-in fails, select the connection again.
+3. Enter `status` to review settings, then Enter at the menu to finish. `opendevops setup --status` also shows authentication sources. A keyring marker means a credential was stored, not that it still works. `opendevops setup --forget prometheus` removes that connection and its saved token. Environment variables and vendor logins remain active.
+
+Only bare interactive `opendevops` or `opendevops chat` attaches saved live targets automatically. With flags or a request, add `--saved`. Try these examples separately, substituting your Deployment and replica counts:
+
+```sh
+opendevops plan --saved "Check Kubernetes and Prometheus"
+opendevops team --saved --allow pods,events,prometheus "Check Kubernetes and Prometheus"
+opendevops incident --saved --deployment checkout --from 2 --to 3 --allow pods,events "Check Kubernetes"
+opendevops chat --saved --provider offline "Check Kubernetes"
+```
+
+The first three preview only. To collect, add `--run` before the request and confirm with `yes`. Chat asks directly. `incident` attaches only cluster and telemetry settings. Explicit options override saved values: supply both flags for a cloud scope, a complete SSH connection when changing hosts, and a namespace when changing cluster context. Never combine `--saved` with `--snapshots`, `--cloud-snapshots` or `--linux-snapshots`. `--save` records chat history instead.
 
 ## Get the examples
 
-Extract the [v2.2.0 source ZIP](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.2.0.zip) and open the directory containing `examples/`, or use Git:
+Extract the [v2.3.0 source ZIP](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.3.0.zip) and open the directory containing `examples/`, or use Git:
 
 ```sh
-git clone --branch v2.2.0 --depth 1 https://github.com/sugarisbad/OpenDevOps.git
+git clone --branch v2.3.0 --depth 1 https://github.com/sugarisbad/OpenDevOps.git
 cd OpenDevOps
 opendevops diagnose --file examples/rollout.log
 opendevops plan --snapshots examples/rollout --namespace staging "Check the rollout"
@@ -177,7 +198,9 @@ opendevops diagnose --file examples/rollout.log --ask "Which symptom should I ve
 
 Use the exact ID returned by `models`. For LM Studio use `http://127.0.0.1:1234/v1`, for llama.cpp `http://127.0.0.1:8080/v1`, or for vLLM `http://127.0.0.1:8000/v1` in **both** commands. Load the model and start the OpenAI-compatible server first. Use a loopback HTTP address, explicit port and `/v1`. Local failures do not switch to OpenAI.
 
-**With OpenAI**, run `opendevops setup` and enter the key at the hidden prompt. It goes to Windows Credential Manager, macOS Keychain or Linux Secret Service. For a headless process inject `OPENAI_API_KEY` from a secret manager. It takes precedence even after `opendevops setup --remove-key`.
+**With OpenAI**, run `opendevops setup --connections`, select `openai`, optionally specify a model ID and decide whether to use OpenAI by default for chat and advice. Then enter the key at the hidden prompt. It goes to Windows Credential Manager, macOS Keychain or Linux Secret Service. For a headless process inject `OPENAI_API_KEY` from a secret manager. It takes precedence even after `opendevops setup --remove-key`.
+
+The following example makes OpenAI the default. Skip the first command if you already chose `y` in the wizard.
 
 ```sh
 opendevops setup --provider openai
@@ -217,7 +240,7 @@ Chat keeps 20 completed investigations in memory. `/save` writes a snapshot; `/c
 ```sh
 opendevops review --file examples/deployment.diff
 opendevops review --file examples/deployment.diff --github
-opendevops checklist --version v2.2.0 --file examples/deployment.diff
+opendevops checklist --version v2.3.0 --file examples/deployment.diff
 ```
 
 Expect `K8S001` for zero replicas and `IMG001` for `:latest`. The second command prints GitHub Actions warnings. The third generates a Markdown checklist with rule-specific tasks, tests, release steps and rollback preparation.
@@ -229,7 +252,7 @@ opendevops review
 opendevops review --staged
 opendevops review --base origin/main
 git diff HEAD -- deploy/ | opendevops review --file - --json
-opendevops checklist --version v2.2.0 --base v2.1.0 > release.md
+opendevops checklist --version v2.3.0 --base v2.2.0 > release.md
 ```
 
 The default checks tracked changes against `HEAD`; `--staged` checks the index; `--base` checks committed changes from the merge base. Review scans added lines in Dockerfiles, Containerfiles and YAML. Supply your actual release tags for the checklist. It creates tasks; you run the tests and publish separately.
@@ -253,7 +276,7 @@ jobs:
         with:
           go-version: '1.26.x'
           cache: false
-      - run: go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.2.0
+      - run: go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.3.0
       - env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: opendevops review --base "$BASE_SHA" --github --fail-on-finding
@@ -286,6 +309,8 @@ opendevops plan --run "Check Git and Docker"
 
 Expect `CTR001` for a restart or nonzero exit, `CTR002` for an unhealthy container. Inspect its startup logs and health probe. The combined plan uses the current repository and Docker daemon. Snapshot plans exclude live Git and Docker; replay saved diffs and status text with `--file` instead.
 
+To pin the engine, pick a name from `docker context ls`, then preview `opendevops plan --docker-context lab "Check Docker"`. `chat` and `team` accept the same flag. Alternatively, save `docker` in the wizard and use `--saved`. The wizard offers a separate `docker info` check.
+
 **Pin a Dockerfile image and open a draft PR.** In your own repository select a committed, literal `FROM …:latest` on local branch `main`. Set `DIGEST` to a registry-verified `sha256:` plus 64 lowercase hex digits. Adjust the path and one-based line number.
 
 ```sh
@@ -295,11 +320,11 @@ opendevops fix --repo . --base main --file Dockerfile --line 1 --digest "$DIGEST
 
 Run the first command locally. `tested` means the patch applied to a private copy and resolved `IMG001` there. Build and test the image separately. Use `--patch` for just the local diff. See the [disposable Git example](fixes.md#try-it-locally) to practice.
 
-Only run the second command to publish. Match the GitHub.com and local base commits and inject `GH_TOKEN` with contents and pull requests write access. Verify the destination, SHA, branch and diff. Type `approve ` followed by the exact fresh ID within five minutes. Expect `draft_created`, a new branch, a commit and a draft PR. Merge remains a separate decision.
+Only run the second command to publish. Match the GitHub.com and local base commits. Save a token for `github` in `setup --connections` or inject `GH_TOKEN` (takes precedence). The optional GitHub check reads only the GraphQL viewer ID. Grant write access to contents and pull requests separately. Verify the destination, SHA, branch and diff. Type `approve ` followed by the exact fresh ID within five minutes. Expect `draft_created`, a new branch, a commit and a draft PR. Merge remains a separate decision.
 
 ## Kubernetes and Helm
 
-**Replay** the three-step [rollout example](#get-the-examples). **Live**, check your active context before using the direct reports:
+**Replay** the three-step [rollout example](#get-the-examples). **Live**, check your active context before using the direct reports. If you saved a kubeconfig in setup, point your shell's `KUBECONFIG` at the same file so the standalone `kubectl` command checks the same configuration:
 
 ```sh
 kubectl config current-context
@@ -333,7 +358,7 @@ opendevops plan --snapshots examples/quiet --namespace staging --until 2026-01-1
 
 The first report associates one failed scrape, two error-pattern log lines and one annotation with the symptomatic pod (`OBS003`). The second shows a recovered target and empty logs and annotations. Save native responses as `prometheus.json`, `loki.json`, `grafana.json`. Replay requires an RFC3339 `--until`.
 
-**Live**, choose origins for one cluster. For authenticated services inject `OPENDEVOPS_PROMETHEUS_TOKEN`, `OPENDEVOPS_LOKI_TOKEN` and `OPENDEVOPS_GRAFANA_TOKEN` separately as read-only bearer tokens. Check the destinations before confirming. Use HTTPS origins without paths or credentials; HTTP works only on literal loopback IPs.
+**Live**, choose origins for one cluster. Save read-only tokens under `prometheus`, `loki` and `grafana` in `setup --connections`. Stored tokens match the service and exact origin even when supplied via a URL flag without `--saved`. `OPENDEVOPS_PROMETHEUS_TOKEN`, `OPENDEVOPS_LOKI_TOKEN` and `OPENDEVOPS_GRAFANA_TOKEN` take precedence and follow the selected destination. Check it before confirming. Use HTTPS origins without paths or credentials; HTTP works only on literal loopback IPs.
 
 ```sh
 opendevops plan --context lab --namespace staging --window 10m --limit 25 --prometheus https://metrics.example.org --loki https://logs.example.org --grafana https://grafana.example.org --run "Check rollout, Prometheus, Loki and Grafana"
@@ -399,7 +424,7 @@ opendevops chat --provider offline --cloud-snapshots examples/cloud "Check Yande
 
 After `yes`, look in `inventory` for totals by lifecycle state. AWS, Azure, Yandex Cloud and Selectel have failed or impaired VMs (`CLOUD001`). VK Cloud has an unknown state (`CLOUD002`). Stopped or provisioning VMs alone do not trigger findings in GCP. Compare VM counts as well as rule counts: each rule fires at most once per provider.
 
-**Live**, sign in as the same user who runs OpenDevOps. Choose one row and its corresponding command below. Replace both scope values. The last column also names the file for your own [inventory replay](../examples/cloud).
+**Live**, sign in as the same user who runs OpenDevOps. In `setup --connections`, choose `aws`, `gcp`, `azure`, `yandex`, `selectel` or `vk`. Confirm the offered CLI sign-in or named OpenStack check separately. For AWS choose `configure` for SSO setup or `login` to sign in. A profile or project without the AWS region or GCP zone supplies only a cluster authentication default. Save both values for inventory and try `opendevops plan --saved "Check VMs"`, or supply both flags as below. The last column names the file for your own [inventory replay](../examples/cloud).
 
 | Provider | Prepare read access | Snapshot |
 |---|---|---|
@@ -463,7 +488,7 @@ Every selected check must be in `--allow` and fit the shared `--budget` (default
 }
 ```
 
-Starting the process authorizes the listed snapshot reads. Call `inspect_linux` with `{"checks":["disk"]}`. Expect `{"role":"linux","checks":["disk"],"rules":{"LNX002":1}}`. One check remains in the budget. The server offers snapshot checks only. See [client configuration](team.md#connect-an-mcp-client).
+Starting the process authorizes the listed snapshot reads. Call `inspect_linux` with `{"checks":["disk"]}`. Expect `{"role":"linux","checks":["disk"],"rules":{"LNX002":1}}`. One check remains in the budget. The server reads local files only and does not accept `--saved`. See the [MCP guide](mcp.md) for client configuration and a two-role example.
 
 ## Incidents and scaling
 

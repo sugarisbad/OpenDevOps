@@ -1,15 +1,20 @@
 # First-run setup
 
-Run `opendevops` in a terminal to start the wizard. It also opens on your first interactive `review`, `diagnose`, `ci`, `terraform`, `opentofu`, `ansible`, `gitops` or `check-api` command. Plans, checklists, help, version, CI jobs, `--github`, `--json`, `--fail-on-finding` and pipes skip automatic setup.
+[Knowledge base](README.md) · [Мастер настройки на русском](manual.ru.md#setup) · [Подключения](connections.ru.md)
 
-Local checks need no API key. Press **Enter** to skip an optional prompt or keep its current value. Enter `-` at a cloud prompt to clear that saved default.
+Run `opendevops` or `opendevops chat` in a terminal. The first interactive `review`, `diagnose`, `ci`, `terraform`, `opentofu`, `ansible`, `gitops` or `check-api` also offers setup. Plans, checklists, help, version, CI jobs, `--github`, `--json`, `--fail-on-finding`, chat with arguments and redirected streams skip automatic setup.
 
-The first step checks [local CLI tools](tools.md) without running them. Enter a tool name and absolute executable path, or press Enter to continue. Only explicit overrides are saved in `tools.json` next to `config.json`. Existing installations get this step once without repeating completed provider setup.
+1. [Review detected tools](tools.md). Choose a name and absolute executable path if needed. Press Enter to save explicit overrides in `tools.json`.
+2. [Select missing clients](install-tools.md) by name or number. Review the commands. Only `yes` runs the package manager. Press Enter to skip.
+3. [Choose connections](connections.md), for example `kubernetes,prometheus,loki,grafana`. Enter keeps a field or skips an optional check. Press Enter at the menu to finish. First launch after upgrading from v2.2 offers these steps once.
 
 | Command | Effect |
 |---|---|
 | `opendevops setup` | Run the wizard again. |
 | `opendevops setup --tools` | Show paths and missing clients without changing settings. |
+| `opendevops setup --install` | Repeat only the package selection step. |
+| `opendevops setup --connections` | Configure models, GitHub, Docker, Kubernetes, telemetry, SSH or cloud access. |
+| `opendevops setup --forget NAME` | Remove a connection and its token without logging out of vendor CLIs. |
 | `opendevops setup --tool NAME --path ABSOLUTE_PATH` | Use a specific executable for this tool. |
 | `opendevops setup --tool NAME --reset` | Restore automatic discovery for this tool. |
 | `opendevops setup --status` | Show saved settings and the OpenAI key source without displaying the key. |
@@ -18,26 +23,21 @@ The first step checks [local CLI tools](tools.md) without running them. Enter a 
 | `opendevops setup --provider openai` | Enable OpenAI for chat as well as reports. |
 | `opendevops setup --provider offline` | Use local keywords and disable model requests. |
 
-After setup, a bare terminal launch opens [chat](chat.md). `opendevops chat` without arguments offers only the first tool check. Chat with flags or a request skips the wizard. An existing OpenAI key alone does not enable cloud chat.
+Bare terminal launches open [chat](chat.md) with saved live targets. With arguments use `chat --saved`, `plan --saved`, `team --saved` or `incident --saved`. Skip this flag for snapshots. An existing OpenAI key alone does not enable cloud chat.
 
 ## OpenAI
 
 The wizard hides key input and uses `go-keyring` to save the key in Windows Credential Manager, macOS Keychain or Linux Secret Service. `OPENAI_API_KEY` takes priority over the saved key and still applies after `--remove-key`.
 
-To replace a saved key, unset `OPENAI_API_KEY` in the current shell, run `opendevops setup` and enter the new key at the hidden prompt. If the credential store is unavailable, skip this prompt and use the environment variable. There is no plaintext fallback.
+To replace a saved key, unset `OPENAI_API_KEY` in the current shell, run `opendevops setup --connections`, select `openai` and enter the new key at the hidden prompt. If the credential store is unavailable, skip this prompt and use the environment variable. There is no plaintext fallback.
 
 Run `opendevops check-api` to verify access to model metadata. It sends no prompt, generates no tokens and **does not test credits** or permission to generate responses.
 
 ## Cloud authentication
 
-Optionally enter an AWS profile name or Google Cloud project ID. Never enter cloud keys. Setup uses your existing provider credentials unless you request a login. If requested, it runs the corresponding provider CLI, which handles authentication:
+Choose `aws`, `gcp`, `azure` or `yandex` for vendor-managed login. Select `selectel` or `vk` to use a named OpenStack profile. See [connection fields and checks](connections.md#connection-menu) and [VM inventory permissions](cloud.md#live-access-and-permissions). Never enter cloud keys in profile fields.
 
-- AWS: `aws configure sso --profile NAME`
-- Google Cloud: `gcloud auth login --project=ID`
-
-AWS SSO setup can create or update an AWS CLI profile. If your profile already exists, decline configuration. To renew an expired SSO session, run `aws sso login --profile NAME`. For other AWS credential types, configure the profile in the AWS CLI first and select its name here. Google Cloud sign-in opens the provider's normal login flow and may change your active gcloud account.
-
-Saved defaults apply only to authentication plugins used by `kubectl` and Helm. `AWS_PROFILE` or `AWS_DEFAULT_PROFILE` overrides the saved AWS profile; `CLOUDSDK_CORE_PROJECT` overrides the saved Google Cloud project. [VM inventory](cloud.md) requires its own explicit scope flags, including for AWS and Google Cloud.
+For `kubectl` and Helm, `KUBECONFIG`, `AWS_PROFILE` or `AWS_DEFAULT_PROFILE` and `CLOUDSDK_CORE_PROJECT` override the saved client defaults. For VM inventory, use complete scope pairs via flags or `--saved`.
 
 OpenDevOps saves non-secret settings in `opendevops/config.json` under Go's `os.UserConfigDir()`:
 

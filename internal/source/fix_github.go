@@ -10,13 +10,14 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"os"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
 )
 
-// FixGitHub uses only GitHub.com and the explicit GH_TOKEN environment variable.
+// FixGitHub uses only GitHub.com and its dedicated credential.
 type FixGitHub struct {
 	transport http.RoundTripper
 }
@@ -58,9 +59,12 @@ var gitHubTransport = &http.Transport{
 }
 
 func (g FixGitHub) graphql(ctx context.Context, query string, variables map[string]string, result any) error {
-	token := os.Getenv("GH_TOKEN")
+	token, err := config.ServiceToken("github", "https://api.github.com")
+	if err != nil {
+		return err
+	}
 	if token == "" || strings.IndexFunc(token, func(r rune) bool { return r < '!' || r > '~' }) >= 0 {
-		return errors.New("set GH_TOKEN to a GitHub.com access token")
+		return errors.New("set GH_TOKEN or configure GitHub with opendevops setup --connections")
 	}
 	body, err := json.Marshal(struct {
 		Query     string            `json:"query"`
@@ -110,6 +114,18 @@ func (g FixGitHub) graphql(ctx context.Context, query string, variables map[stri
 	}{Data: result}
 	if json.Unmarshal(raw, &reply) != nil || reply.Data == nil || len(reply.Errors) != 0 {
 		return errors.New("GitHub did not confirm the requested operation")
+	}
+	return nil
+}
+
+// CheckAccess verifies authentication without reading repository contents.
+func (g FixGitHub) CheckAccess(ctx context.Context) error {
+	var data struct{ Viewer struct{ ID string } }
+	if err := g.graphql(ctx, `query CheckAccess { viewer { id } }`, nil, &data); err != nil {
+		return err
+	}
+	if data.Viewer.ID == "" {
+		return errors.New("GitHub did not confirm the signed-in user")
 	}
 	return nil
 }

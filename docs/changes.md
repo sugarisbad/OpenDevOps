@@ -1,5 +1,7 @@
 # Controlled Deployment scaling
 
+[Knowledge base](README.md) · [Масштабирование на русском](workflows.ru.md#изменить-число-реплик)
+
 `change scale` changes **one Deployment's desired replica count**. It accepts a kubeconfig context, namespace, Deployment name, expected count and new count. Both counts must be between 1 and 100 and must differ. A [chat request](workflows.md#change-the-desired-replica-count) can open the same review. Only explicit flags or local field responses set the parameters; no model response authorizes a change.
 
 ## 1. Preview offline
