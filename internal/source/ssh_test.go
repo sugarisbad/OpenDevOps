@@ -23,6 +23,11 @@ func testSSHScope() SSHScope {
 
 func TestSSHScopeValidation(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
+	short := testSSHScope()
+	short.KnownHosts = "Users/RUNNER~1/known hosts"
+	if err := short.Validate("disk"); err != nil {
+		t.Fatal("literal short name rejected:", err)
+	}
 	for _, host := range []string{"web", "Web-2.example.test", "192.0.2.1", "2001:db8::1", "::1"} {
 		s := testSSHScope()
 		s.Host = host
@@ -65,7 +70,7 @@ func TestSSHScopeValidation(t *testing.T) {
 	}
 	for _, path := range []string{
 		"", " ", "-", "-oProxyCommand=private", "None", "//server/private", `\\server\private`, "https://private",
-		"~/private", "%h", "%:/private", `":/private`, "${HOME}/private", "id\nprivate", "id\x00", `a" "private`, "a' 'private", "id#private", "id*",
+		"~/private", "~user/private", "%h", "%:/private", `":/private`, "${HOME}/private", "id\nprivate", "id\x00", `a" "private`, "a' 'private", "id#private", "id*",
 	} {
 		s := testSSHScope()
 		s.KnownHosts = path

@@ -26,7 +26,7 @@ var (
 	sshDNSLabel  = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
 	sshNumeric   = regexp.MustCompile(`(?i)^(?:[0-9]+|0x[0-9a-f]+)$`)
 	sshDrive     = regexp.MustCompile(`^[A-Za-z]:$`)
-	sshLocalPath = regexp.MustCompile(`^[\p{L}\p{N}._ /@,+()=-]+$`)
+	sshLocalPath = regexp.MustCompile(`^[\p{L}\p{N}._ /@,+()=~-]+$`)
 	sshService   = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*\.service$`)
 )
 
@@ -50,10 +50,10 @@ func validSSHHost(host string) bool {
 }
 
 func validSSHPath(path string) bool {
-	// Only literal paths: OpenSSH expands ~, % tokens and ${variables}
-	// even without a shell. Allow local Windows drives, but not UNC paths.
+	// OpenSSH expands leading ~, % tokens and ${variables} without a shell.
+	// Interior tildes are literal, including Windows short names like RUNNER~1.
 	path = filepath.ToSlash(path)
-	if strings.HasPrefix(path, "//") || strings.HasPrefix(path, "-") ||
+	if strings.HasPrefix(path, "//") || strings.HasPrefix(path, "-") || strings.HasPrefix(path, "~") ||
 		strings.TrimSpace(path) != path || strings.EqualFold(path, "none") {
 		return false
 	}
