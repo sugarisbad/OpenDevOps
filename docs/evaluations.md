@@ -59,3 +59,9 @@ This tests the transport, scope limits, consent, evidence boundary and control f
 ### Local smoke test
 
 On Windows x64, a manual test used llama.cpp `b13171`, Qwen2.5 0.5B Instruct `Q4_K_M`, a 4,096-token context and temperature zero. The server exposed the model as `qwen2.5:0.5b`. With the rollout snapshots and `--namespace staging`, the request `Inspect pods and events to find a possible resource issue.` proposed pods and events, followed by releases, then returned text. `Investigate the failed rollout` grouped all three checks into one batch. Even a request to check Helm first sometimes produced a single combined batch. These observations verify local function calling, not adherence to a preferred order or the correctness of advice.
+
+## Session continuity
+
+The [native installation test](../scripts/test-install.py) checks that a default chat creates no session directory, then saves a rollout, inspects the file, resumes in another process, withholds confirmation from `/rerun` and deletes the snapshot. [CLI tests](../cmd/opendevops/sessions_test.go) cover changed counts, immutable saves and historical context sent to a simulated provider. [Storage tests](../internal/session/store_test.go) check expiration boundaries, invalid data and isolation.
+
+A Windows smoke test used v1.2.0 to configure the local server above in a temporary profile. The v1.3.0 candidate saved an offline investigation of `Почему упал деплой?` and resumed it in a separate process. Qwen answered `Which historical findings should I recheck?` with only `Prioritize read-only verification.` (136 input and 7 output tokens). This verified the connection but gave no finding-specific advice. A confirmed offline `/rerun` showed `HELM001`, `POD001` and `POD003` each at `1 -> 1`. The saved provider configuration remained byte-identical.

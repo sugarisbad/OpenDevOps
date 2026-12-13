@@ -22,6 +22,19 @@ func Summary(findings []analysis.Finding) string {
 	return string(data)
 }
 
+// HistoricalSummary rebuilds the same catalog labels from validated counts.
+// Timestamps, session IDs, paths and original prompts never enter this input.
+func HistoricalSummary(counts map[string]int) string {
+	labeled := make(map[string]int)
+	for id, count := range counts {
+		if title := analysis.RuleTitle(id); title != "" {
+			labeled[id+" "+title] = count
+		}
+	}
+	data, _ := json.Marshal(labeled)
+	return "Historical findings from a prior investigation, not current state. Verify again: " + string(data)
+}
+
 const guidance = `You advise a DevOps maintainer. Answer concisely in the user's language.
 You have only aggregate counts of heuristic findings, if provided. Distinguish evidence from hypotheses.
 Prioritize read-only verification. Never claim to have inspected raw data, executed commands, changed infrastructure or confirmed a root cause.`

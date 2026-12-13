@@ -12,12 +12,14 @@ import (
 
 	"github.com/sugarisbad/OpenDevOps/internal/advisor"
 	"github.com/sugarisbad/OpenDevOps/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/internal/session"
 )
 
 const chatHelp = `Describe a read-only investigation, e.g. "Review my Git changes" or "Check Docker".
 For Kubernetes, Helm or GitOps, supply a context or start chat with --snapshots DIR.
 Use /ask QUESTION for model advice about the last report, /clear to forget it, /exit to quit.
 Use /agent QUESTION for a bounded investigation with a tool-capable model.
+Use /history, /save, /sessions, /resume ID or /rerun. Saving is opt-in.
 Model setup: opendevops models, then opendevops setup --provider local --model ID.
 For OpenAI, configure a key and select --provider openai. Changes require opendevops change.`
 
@@ -29,6 +31,7 @@ type chat struct {
 	decide       advisor.Decide
 	agent        bool
 	summary      string
+	memory
 }
 
 func runChat(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
@@ -41,6 +44,13 @@ func runChat(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 		fs.PrintDefaults()
 	}
 	provider := fs.String("provider", "", "offline, local or openai (overrides the saved provider)")
+	save := fs.Bool("save", false, "save new investigation history on successful exit")
+	var resume *string
+	fs.Func("resume", "load a saved session ID without restoring scope or approvals", func(id string) error {
+		resume = &id
+		return nil
+	})
+	fs.DurationVar(&c.ttl, "ttl", session.DefaultTTL, "lifetime of new snapshots (1h to 720h)")
 	fs.BoolVar(&c.agent, "agent", false, "let the selected model propose up to three batches of checks per request")
 	targetFlags(fs, &c.opts)
 	if err := fs.Parse(args); err != nil {
@@ -58,6 +68,14 @@ func runChat(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 	}
 	if c.opts.Snapshots != "" && c.opts.Context != "" {
 		return fail(errors.New("choose --snapshots or --context"))
+	}
+	if err := session.ValidateTTL(c.ttl); err != nil {
+		return fail(err)
+	}
+	if resume != nil {
+		if err := c.resume(*resume); err != nil {
+			return fail(err)
+		}
 	}
 	cfg, err := settings()
 	if err != nil {
@@ -78,18 +96,26 @@ func runChat(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 	} else {
 		fmt.Fprintln(stderr, "Chat | offline keyword checks. Use /help for model setup.")
 	}
+	finish := func(status int) int {
+		if *save && status == 0 && c.dirty && ctx.Err() == nil {
+			if err := c.save(); err != nil {
+				return fail(err)
+			}
+		}
+		return status
+	}
 	if fs.NArg() == 1 {
 		if err := c.turn(ctx, strings.TrimSpace(fs.Arg(0))); err != nil {
 			return fail(err)
 		}
-		return 0
+		return finish(0)
 	}
 	fmt.Fprintln(out, `OpenDevOps | Try "Check my containers", /help or /exit.`)
 	status := 0
 	for {
 		line, err := c.read(ctx, "> ")
 		if err == io.EOF || line == "/exit" || line == "/quit" {
-			return status
+			return finish(status)
 		}
 		if err != nil {
 			return fail(err)
@@ -139,8 +165,23 @@ func (c *chat) turn(ctx context.Context, line string) error {
 		return nil
 	case "/clear":
 		c.summary = ""
-		fmt.Fprintln(c.out, "Previous findings cleared.")
+		c.memory = memory{ttl: c.ttl}
+		fmt.Fprintln(c.out, "In-memory history cleared. Saved snapshots are unchanged.")
 		return nil
+	case "/history":
+		printHistory(c.out, c.history)
+		return nil
+	case "/save":
+		return c.save()
+	case "/sessions":
+		return sessions([]string{"list"}, c.out)
+	case "/resume":
+		if c.dirty {
+			return errors.New("use /save or /clear before replacing your current history")
+		}
+		return c.resume(strings.TrimSpace(rest))
+	case "/rerun":
+		return c.rerun(ctx)
 	case "/agent":
 		return c.investigate(ctx, rest)
 	case "/ask":
@@ -174,7 +215,7 @@ func (c *chat) turn(ctx context.Context, line string) error {
 	if err != nil {
 		return err
 	}
-	c.summary = advisor.Summary(result.Findings)
+	c.remember(result.Steps, result.Findings)
 	if c.complete != nil {
 		return c.explain(ctx, line)
 	}
@@ -195,6 +236,7 @@ func (c *chat) collect(ctx context.Context, kinds []planner.Kind) (planner.Resul
 		return planner.Result{}, errors.New("cancelled before collection")
 	}
 	c.summary = ""
+	c.historical = false
 	result, err := p.Run(ctx)
 	printSteps(c.out, result.Steps)
 	taskReport{Command: "plan", Result: result}.printResults(c.out)

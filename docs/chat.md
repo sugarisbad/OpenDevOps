@@ -22,6 +22,10 @@ Run these checks? Type yes to continue: yes
 
 Look for `OOMKilled`, `BackOff` and a failed Helm revision. Type `/help` for commands and `/exit` to leave. Any response other than `yes` cancels collection. Offline mode recognizes English and Russian keywords; it cannot interpret negation or answer general questions. [Supported checks and scopes](planning.md) also apply to chat.
 
+## Investigation history
+
+Type `/history` to see the last 20 completed investigations. Chat keeps them in memory by default. Use `/save` to write a local snapshot, `/sessions` to list snapshots and `/resume ID` to load one. `/rerun` proposes the latest checks with current targets and compares rule counts after confirmation. See [sessions, expiry and deletion](sessions.md).
+
 ## Use your own model
 
 Start a local **OpenAI-compatible** server and load a chat/instruction model. OpenDevOps uses `GET /v1/models` for discovery and non-streaming `POST /v1/chat/completions` for messages. It does not install model weights. Use an alias if your server returns a file path instead of a model ID.
@@ -61,7 +65,7 @@ Local URLs accept HTTP on `127.0.0.1`, `localhost` or `[::1]` with an explicit p
 1. Simple requests such as `Check Docker` use local matching. In model mode, other messages go to the provider **before** the plan appears. The model returns an array of built-in check names. Unknown names, arguments and malformed responses cannot run. An empty selection asks for advice only.
 2. Provide scope with `--context`, `--namespace` (default `default`), `--snapshots`, `--name`, `--terraform`, `--opentofu` and `--ansible`. Missing required targets are requested separately. Paths, names and flags never come from the model or the prose. Check the preview and type `yes` to proceed.
 3. After successful collection, the CLI prints local evidence and asks the model to explain the question using counts by rule ID and issue title. A normal turn can make two generation calls. Usage printed with an answer is for that answer only. Failed checks still print the local report.
-4. `/ask QUESTION` skips selection and uses the latest successful counts. `/clear` forgets them. The CLI keeps no transcript, and a new collection clears old counts even if it fails.
+4. `/ask QUESTION` skips selection and uses the latest successful counts. After resume, advice and `/agent` can use the latest saved counts labeled as historical. A new collection clears the previous advice context even if it fails. `/clear` forgets all in-memory history. No transcript is saved.
 
 Keep secrets and identifiers out of messages; typed questions are sent verbatim. Tool output, paths, scope inputs and raw evidence stay outside the generated summary. Advice is displayed as text, never executed. For infrastructure writes use the separate [change command](changes.md). For deterministic automation and JSON use [plan](planning.md).
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- Save up to 20 completed investigations with `chat --save` or `/save`. [Session snapshots](docs/sessions.md) contain timestamps, check types and rule counts. History stays in memory by default.
+- Resume with `chat --resume ID` or `/resume ID`. Review `/history`, ask about the latest historical findings, or `/rerun` the checks with new confirmation to compare counts.
+- List, inspect, delete and prune local snapshots with `opendevops sessions`. Set a lifetime from one hour to 30 days. [Upgrade from v1.2](docs/migration.md) without migrating settings or credentials.
+
 ## 1.2.0
 
 - Opt in to [multi-step investigations](docs/chat.md#multi-step-investigations) with `chat --agent` or `/agent QUESTION`. OpenAI Responses and compatible local Chat Completions models can call a single typed `inspect` function.

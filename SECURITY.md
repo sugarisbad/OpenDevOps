@@ -14,4 +14,6 @@ The planner maps keywords to built-in checks. Its preview does not contact the s
 
 `chat --agent` and `/agent` expose only the read-only `inspect` function. The model sees the question, available check types and aggregate results. The CLI rejects additional arguments, requires separate confirmation for each batch and never executes model-generated text. Check the printed steps before relying on any model claim.
 
+[Session snapshots](docs/sessions.md) are opt-in local JSON files. Timestamps, check types and counts can reveal operational patterns. Treat them as private, editable historical records. Resuming restores neither targets nor approvals. Expiry blocks loading; use `sessions prune` to remove expired files.
+
 Only [change scale --run](docs/changes.md) can write to a cluster. Restrict its Kubernetes identity to `get` and `patch` on the intended `deployments/scale` resource. Protect the CLI's stdin, kubectl executable, kubeconfig and local configuration directory. The one-time approval binds a change to an observed resource; it is not an identity check. The local audit trail is redacted and writable by the local user.
