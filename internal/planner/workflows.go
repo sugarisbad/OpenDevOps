@@ -24,6 +24,10 @@ var workflows = []struct {
 		clusterModifiers + `(` + clusterObject + `|` + clusterPlatform + `($| (in|on|в|на))|infrastructure from scratch|инфраструктуру с нуля)`)},
 	{"destroy", words(clusterPrefix + `(destroy|delete|remove|tear down|удали|удалите|уничтожь|снеси) ` +
 		clusterModifiers + clusterObject)},
+	// Match setup before the broader read-only CI workflow.
+	{"delivery", words(clusterPrefix + `(set up|configure|настрой|настройте) (мне )?ci/cd`)},
+	{"rollout", words(clusterPrefix + `((update|change|replace) (the )?(deployment|application|app) image|` +
+		`(обнови|обновите|измени|замени) образ (приложения|деплоймента|deployment))`)},
 	{"incident", words(`incidents?|инцидент(а|ом|ы)?`)},
 	{"team", words(`team|specialists?|командой|команду (специалистов|агентов)|специалист(ы|ов|ам|ами)`)},
 	{"scale", words(`scale|rescale|replicas?|масштабируй|измени масштаб|реплик(а|и|у|ами)?`)},
@@ -73,8 +77,13 @@ func MatchWorkflow(request string) string {
 	}
 	generic := workflowVerb.MatchString(text)
 	for _, w := range workflows {
-		if !generic && w.name != "provision" && w.name != "destroy" && w.name != "platform" {
-			continue
+		switch w.name {
+		case "provision", "destroy", "platform", "delivery", "rollout":
+			// These workflows match their own leading verb and direct object.
+		default:
+			if !generic {
+				continue
+			}
 		}
 		if (w.name == "destroy" || w.name == "provision") && clusterPart.MatchString(text) {
 			continue

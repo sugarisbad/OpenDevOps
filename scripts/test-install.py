@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test a native standalone release and an in-place upgrade from v2.4.0."""
+"""Test a native standalone release and an in-place upgrade from v2.5.0."""
 
 import argparse
 import hashlib
@@ -17,15 +17,15 @@ import urllib.request
 from fix_fixture import fix_fixture
 
 
-BASE_VERSION = "2.4.0"
+BASE_VERSION = "2.5.0"
 BASE_URL = f"https://github.com/sugarisbad/OpenDevOps/releases/download/v{BASE_VERSION}"
-# Pinned from v2.4.0/SHA256SUMS, independent of the candidate.
+# Pinned from v2.5.0/SHA256SUMS, independent of the candidate.
 BASE_HASHES = {
-    "linux-amd64": "e9fe1a73cf94c2d3fb665a0635ecd7e59ab6d6e921dbff92789fe59d4f5b6401",
-    "linux-arm64": "40dfba414a437d00c5eeefce85a8d9bb3cab1fda7c3e4797b1334f555a0079d6",
-    "darwin-amd64": "dd64d083a35e1fc3a6c168b70b65799fff9c2912f3585481d4ac8457bbeb559b",
-    "darwin-arm64": "8215e385b5fdc7b42fffe6968ed86bca8d6eea4fe2e4542b013ec7a22aba32e5",
-    "windows-amd64": "79ec995d0b715f71a5a3ecd83f70e5e6671df92f3d91ed9043178e9236d3119e",
+    "linux-amd64": "27c21a25d6a7775fe8167f2dd33b74345013f6617aac3f497a60c2b7953e4a3f",
+    "linux-arm64": "1827e69fd3413ae07fb42a581d366c8a12ae3a5bd00139f0960826f97569c69a",
+    "darwin-amd64": "3eba506b0786470469aadd350aba7cad65dc2152c3620dc8621eb66e458efb16",
+    "darwin-arm64": "0198477b1895d67cd1366634847ac35738409a445bc69f62094ab5427f7a2219",
+    "windows-amd64": "7d4a3e6695362ec0a8d095b91c8be85b9725bf8d381f3d36b4660a8a196adf62",
 }
 FIXTURE = Path(__file__).resolve().parents[1] / "examples" / "rollout.log"
 
@@ -199,6 +199,20 @@ def check_provision_previews(cli):
                 "PersistentVolumeClaim", "Service", "StatefulSet", "Service", "Deployment", "VolumeSnapshot"]
             or cli.settings.with_name("platforms").exists()):
         raise AssertionError("Unexpected offline application or backup preview")
+    destination = cli.settings.with_name("bundle")
+    image = "example.org/demo@sha256:"
+    delivery = json.loads(cli.run(
+        "delivery", "--repo", ".", "--output", str(destination), "--base", "main",
+        "--remote", "https://github.com/example/shop.git", "--name", "shop", "--namespace", "lab",
+        "--ci", "github", "--format", "helm", "--gitops", "flux", "--port", "8080",
+        "--replicas", "1", "--image", image + "a" * 64, "--json",
+    ))
+    rollout = json.loads(cli.run(
+        "rollout", "--kubeconfig", cli.env["KUBECONFIG"], "--context", "lab", "--namespace", "lab",
+        "--name", "shop", "--container", "shop", "--from", image + "a" * 64, "--to", image + "b" * 64, "--json",
+    ))
+    if destination.exists() or any(r["status"] != "preview" or "plan_id" in r for r in (delivery, rollout)):
+        raise AssertionError("Expected offline delivery and rollout previews")
 
 
 def check_commands(cli):
@@ -373,7 +387,7 @@ def main():
         "six cloud inventories replayed with redaction and finding gate; "
         "Linux service, root disk and pressure replay verified; "
         "rollout POD002 + HELM001 (exit 0, gated 1); direct, Terraform and Ansible scale previews; "
-        "offline managed cluster, teardown, application and Redis snapshot previews on clean and upgraded installs; "
+        "offline cluster, teardown, application, Redis snapshot, delivery and rollout previews on both installs; "
         "verified tool discovery, explicit Git path and reset; tested a Dockerfile pin without editing the index or working tree; "
         "verified team refusal, three specialist assignments, cross-role correlation, "
         "bilingual incident and team dialogs, a chat Dockerfile fix and snapshot remediation denial."

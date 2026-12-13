@@ -1,6 +1,6 @@
 # OpenDevOps
 
-[English](README.md) · **Русский** · [База знаний](docs/README.ru.md) · [Справочник CLI](docs/manual.ru.md) · [Скачать v2.4.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.4.0)
+[English](README.md) · **Русский** · [База знаний](docs/README.ru.md) · [Справочник CLI](docs/manual.ru.md) · [Скачать v2.5.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.5.0)
 
 [![CI](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml/badge.svg)](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml)
 [![Лицензия: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
@@ -11,19 +11,19 @@
 
 ## Установка
 
-Скачайте [файл для своей системы и контрольные суммы v2.4.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.4.0). В [инструкции по установке](docs/how-to.ru.md#установка) есть команды для проверки SHA-256. Для готовых программ Go не нужен.
+Скачайте [файл для своей системы и контрольные суммы v2.5.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.5.0). В [инструкции по установке](docs/how-to.ru.md#установка) есть команды для проверки SHA-256. Для готовых программ Go не нужен.
 
 | Платформа | Скачать |
 |---|---|
-| Windows | [x64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.4.0/opendevops-windows-amd64.exe) |
-| macOS | [Apple silicon](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.4.0/opendevops-darwin-arm64) · [Intel](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.4.0/opendevops-darwin-amd64) |
-| Debian / Ubuntu | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.4.0/opendevops_2.4.0_amd64.deb) · [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.4.0/opendevops_2.4.0_arm64.deb) |
-| Linux без установки пакета | [x86-64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.4.0/opendevops-linux-amd64) · [ARM64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.4.0/opendevops-linux-arm64) |
+| Windows | [x64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0/opendevops-windows-amd64.exe) |
+| macOS | [Apple silicon](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0/opendevops-darwin-arm64) · [Intel](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0/opendevops-darwin-amd64) |
+| Debian / Ubuntu | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0/opendevops_2.5.0_amd64.deb) · [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0/opendevops_2.5.0_arm64.deb) |
+| Linux без установки пакета | [x86-64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0/opendevops-linux-amd64) · [ARM64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0/opendevops-linux-arm64) |
 
 Если у вас есть **Go 1.26 или новее** и каталог исполняемых файлов Go добавлен в `PATH`, вместо скачивания выполните:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.4.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.5.0
 ```
 
 Проверьте версию командой `opendevops version`. См. также: [сборка из исходников и запуск в Docker](docs/how-to.ru.md#как-получить-примеры) · [обновление и откат (EN)](docs/migration.md).
@@ -38,11 +38,13 @@ go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.4.0
 opendevops provision --mode managed --profile lab --folder b1g0123456789abcdef0 --name demo --zone ru-central1-a --workers 2 --admin-cidr 203.0.113.8/32 --version 1.34
 ```
 
-Кластер уже есть? В сборке из исходников напишите `Разверни приложение`. В [руководстве](docs/platform.ru.md) разобраны выбор образа по хешу, база данных, Ingress и восстановление из снимка. Чтобы проверить манифесты, укажите параметры приложения и добавьте `--json` к команде `opendevops platform`.
+Кластер уже есть? Напишите `Разверни приложение`. В [руководстве](docs/platform.ru.md) разобраны выбор образа по хешу, база данных, Ingress и восстановление из снимка. Чтобы проверить манифесты, укажите параметры приложения и добавьте `--json` к команде `opendevops platform`.
+
+Чтобы подготовить репозиторий к выпуску, напишите `Настрой CI/CD`. Проверьте Dockerfile, пайплайн и файлы GitOps перед сохранением в новый каталог. Если управляете Deployment напрямую, напишите `Обнови образ приложения`. [Как выпустить новую версию и вернуть предыдущую при сбое](docs/delivery.ru.md).
 
 ## Попробовать без подключения к кластеру
 
-Распакуйте [архив с исходниками v2.4.0](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.4.0.zip) или откройте свою копию репозитория. В каталоге, где лежит папка [examples/](examples/), выполните:
+Распакуйте [архив с исходниками v2.5.0](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.5.0.zip) или откройте свою копию репозитория. В каталоге, где лежит папка [examples/](examples/), выполните:
 
 ```sh
 opendevops plan --snapshots examples/rollout --namespace staging --run "Почему упал деплой?"

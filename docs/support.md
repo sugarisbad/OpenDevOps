@@ -1,4 +1,4 @@
-# OpenDevOps v2.4.0 support matrix
+# OpenDevOps v2.5.0 support matrix
 
 [Knowledge base](README.md) · [Установка на русском](how-to.ru.md#установка)
 
@@ -29,7 +29,7 @@ Run in a native Terminal session (not under Rosetta) so `uname -m` selects the r
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   cd "$tmp"
-  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v2.4.0
+  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0
   file="opendevops-darwin-$arch"
   curl -fsSLo "$file" "$url/$file"
   curl -fsSLo SHA256SUMS "$url/SHA256SUMS"
@@ -52,7 +52,7 @@ Close running OpenDevOps processes before upgrading. Run in PowerShell as your u
 ```powershell
 & {
     $ErrorActionPreference = 'Stop'
-    $url = 'https://github.com/sugarisbad/OpenDevOps/releases/download/v2.4.0'
+    $url = 'https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0'
     $file = 'opendevops-windows-amd64.exe'
     $bin = "$env:LOCALAPPDATA\OpenDevOps\bin"
     $tmp = New-Item -ItemType Directory -Path "$env:TEMP\$([guid]::NewGuid())"
@@ -77,12 +77,12 @@ For future sessions, add `%LOCALAPPDATA%\OpenDevOps\bin` to your **user** `Path`
 
 ## Verify or upgrade
 
-Run `opendevops version` and expect `opendevops 2.4.0`. To upgrade a standalone install, rerun the matching block with the new release tag. Keep the same install directory so an older copy cannot take precedence. See [migration and rollback](migration.md) for an offline check.
+Run `opendevops version` and expect `opendevops 2.5.0`. To upgrade a standalone install, rerun the matching block with the new release tag. Keep the same install directory so an older copy cannot take precedence. See [migration and rollback](migration.md) for an offline check.
 
 For a source install, use **Go 1.26.0 or newer** and put `GOBIN` (by default `GOPATH/bin`) on `PATH`:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.4.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.5.0
 ```
 
 ## Provider requirements

@@ -1,6 +1,6 @@
-# OpenDevOps knowledge base · v2.4.0
+# OpenDevOps knowledge base · v2.5.0
 
-**English** · [Русский](README.ru.md) · [Project home](../README.md) · [Downloads](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.4.0)
+**English** · [Русский](README.ru.md) · [Project home](../README.md) · [Downloads](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.5.0)
 
 [Start by task](#start-by-task) · [Setup](#setup) · [Investigations](#investigations) · [Systems](#systems) · [Changes and CI](#changes-and-ci) · [Reference](#reference) · [Project](#project)
 
@@ -13,6 +13,7 @@
 | Setting up a workstation | [Install](how-to.md#install) → [Find the clients you need](tools.md#which-client-does-each-task-use) → [Set up connections](connections.md) |
 | Starting with an empty Yandex Cloud folder | [Managed Kubernetes or K3s on VMs](provision.md) · [Создание кластера с нуля](provision.ru.md) |
 | Deploying an application to Kubernetes | [Deployment, Ingress, data services and recovery](platform.md) · [Инструкция на русском](platform.ru.md) |
+| Shipping an application from Git | [CI/CD, GitOps and guarded rollouts](delivery.md) · [Инструкция на русском](delivery.ru.md) |
 | On call for a failed rollout | [Inspect pods, events and Helm](planning.md#replay-a-rollout-offline) → [Match metrics and logs](observability.md) → [Check desired capacity](incidents.md) |
 | Reviewing a pull request | [Review the diff](manual.md#review) → [Annotate changed lines](automation.md#annotate-a-pull-request) → [Check failed jobs](automation.md#find-failed-jobs) |
 | Maintaining infrastructure | [Compare plans](infrastructure.md#compare-terraform-and-opentofu) → [Check GitOps status](infrastructure.md#inspect-a-gitops-resource) → [Run parallel checks](team.md) |

@@ -11,6 +11,8 @@ on:
       - internal/change/provision*.go
       - internal/change/stack*.go
       - cmd/opendevops/*provision*.go
+      # Version bumps must also exercise the readiness release gate.
+      - cmd/opendevops/main.go
       - go.mod
       - go.sum
   pull_request:

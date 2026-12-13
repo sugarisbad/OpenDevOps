@@ -63,6 +63,10 @@ func (s PlatformSpec) Validate() error {
 		!validScaleText(s.Context) || strings.HasPrefix(s.Context, "-") || len(s.Context) > 253 || inventoryCredential.MatchString(s.Context) {
 		return errors.New("provide an absolute local kubeconfig path and an explicit context")
 	}
+	return s.validateResources()
+}
+
+func (s PlatformSpec) validateResources() error {
 	if !ValidNamespace(s.Namespace) || strings.HasPrefix(s.Namespace, "kube-") || inventoryCredential.MatchString(s.Namespace) ||
 		!clusterName.MatchString(s.Name) || inventoryCredential.MatchString(s.Name) || s.Name == "kubernetes" {
 		return errors.New("provide an application namespace and a 1-24 character lowercase DNS name starting with a letter")

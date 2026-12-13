@@ -96,6 +96,17 @@ def check(executable, sandbox):
 
     args, verify_fix = fix_fixture(sandbox)
     verify_fix(report(args))
+    image = "example.org/demo@sha256:"
+    delivery = report(["delivery", "--repo", ".", "--base", "main", "--output", str(Path(sandbox) / "bundle"),
+                       "--remote", "https://github.com/example/shop.git", "--name", "shop", "--namespace", "staging",
+                       "--image", image + "a" * 64, "--port", "8080", "--replicas", "2",
+                       "--ci", "github", "--format", "helm", "--gitops", "flux"])
+    rollout = report(["rollout", "--kubeconfig", str(Path(sandbox) / "missing-config"),
+                      "--context", "lab", "--namespace", "staging", "--name", "shop", "--container", "shop",
+                      "--from", image + "a" * 64, "--to", image + "b" * 64])
+    for data in (delivery, rollout):
+        if data["status"] != "preview" or "plan_id" in data or {"kubeconfig", "repo", "output"} & data["spec"].keys():
+            raise ValueError("Unexpected delivery approval or private path")
     platform = report(["platform", "--kubeconfig", str(Path(sandbox) / "private-config"),
                        "--context", "lab", "--namespace", "staging", "--name", "demo",
                        "--image", "example.org/demo@sha256:" + "a" * 64, "--port", "8080", "--replicas", "1",

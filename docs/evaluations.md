@@ -2,6 +2,10 @@
 
 [Knowledge base](README.md) · [Каталог правил на русском](features.ru.md#каталог-правил-27-id)
 
+## Delivery and rollout
+
+`go test -run 'Delivery|Rollout' ./...` covers Git tree selection, deterministic rendering, output collisions, changed versions, lost responses and rollback guarded by the original Deployment UID and admitted spec. The [operator guide](delivery.md) distinguishes local export, manual image publication and deployment. Generated configuration alone cannot establish that an external registry, hosted CI runner or GitOps controller works.
+
 ## Application provisioning
 
 Run `go test -run Platform ./...` offline for input bounds, controller readiness, the approval boundary, UID drift and recovery after a lost create response. The [isolated platform workflow](../.github/workflows/platform-integration.yml) runs a separate [kind exercise](../scripts/test-platform.py) with a pinned application, checks its HTTP response and compares object UIDs on retry. ExternalDNS, TLS issuance, registry and S3 access, CSI snapshot creation and restoring real data require separate environments. Snapshot readiness is controller evidence, not proof of application-level consistency.

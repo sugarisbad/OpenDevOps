@@ -1,0 +1,92 @@
+name: Delivery integration
+
+on:
+  push:
+    branches: [main]
+    paths: &delivery-paths
+      - .github/workflows/delivery-integration.yml
+      - scripts/test-delivery.py
+      - cmd/opendevops/**
+      - internal/change/**
+      - internal/config/**
+      - internal/source/**
+      - go.mod
+      - go.sum
+  pull_request:
+    paths: *delivery-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  delivery:
+    name: Delivery (${{ matrix.ci }}, ${{ matrix.format }}, ${{ matrix.gitops }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ci: github
+            format: manifests
+            gitops: argocd
+          - ci: gitlab
+            format: helm
+            gitops: flux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Allocate isolated test directory
+        run: |
+          dir=$(mktemp -d "$RUNNER_TEMP/opendevops-delivery.XXXXXXXX")
+          {
+            echo "DELIVERY_TEST_DIR=$dir"
+            echo "KUBECONFIG=$dir/kubeconfig"
+            echo "HOME=$dir"
+            echo "XDG_CONFIG_HOME=$dir/config"
+            echo "TMPDIR=$dir"
+            echo "GOPATH=$dir/go"
+            echo "GOBIN=$dir"
+          } >> "$GITHUB_ENV"
+      - name: Build CLI and install kind
+        timeout-minutes: 6
+        run: |
+          kubectl version --client
+          go build -mod=readonly -modcacherw -trimpath -o "$DELIVERY_TEST_DIR/opendevops" ./cmd/opendevops
+          go install -modcacherw sigs.k8s.io/kind@v0.30.0
+      - name: Install Helm in the private test directory
+        if: matrix.format == 'helm'
+        timeout-minutes: 2
+        run: |
+          cd "$DELIVERY_TEST_DIR"
+          archive=helm-v3.21.1-linux-amd64.tar.gz
+          curl --fail --silent --show-error --location --retry 2 --max-time 30 \
+            -o "$archive" "https://get.helm.sh/$archive"
+          printf '%s  %s\n' a349c62d6ab2d5d11f044fc0d3afa6deed7d27cc7d5c351f536b169d9fc2cc1a "$archive" | sha256sum --check --strict
+          tar -xzf "$archive" --strip-components=1 linux-amd64/helm
+      - name: Create disposable single-node cluster
+        timeout-minutes: 5
+        run: |
+          "$DELIVERY_TEST_DIR/kind" create cluster --name opendevops-delivery \
+            --kubeconfig "$KUBECONFIG" --wait 120s
+      - name: Exercise delivery export, build, rendering, rollout and conditional recovery
+        timeout-minutes: 12
+        env:
+          DELIVERY_CI: ${{ matrix.ci }}
+          DELIVERY_FORMAT: ${{ matrix.format }}
+          DELIVERY_GITOPS: ${{ matrix.gitops }}
+        run: python3.12 -u scripts/test-delivery.py
+      - name: Delete cluster and test directory
+        if: always() && env.DELIVERY_TEST_DIR != ''
+        timeout-minutes: 2
+        run: |
+          trap 'rm -rf -- "$DELIVERY_TEST_DIR"' EXIT
+          if [[ -x "$DELIVERY_TEST_DIR/kind" ]]; then
+            timeout 90s "$DELIVERY_TEST_DIR/kind" delete cluster --name opendevops-delivery --kubeconfig "$KUBECONFIG"
+          fi

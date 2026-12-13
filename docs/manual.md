@@ -1,4 +1,4 @@
-# OpenDevOps CLI reference · v2.4.0
+# OpenDevOps CLI reference · v2.5.0
 
 **English** · [Русский](manual.ru.md) · [Knowledge base](README.md) · [Feature inventory](features.md) · [How-to guides](how-to.md) · [Chat walkthroughs](workflows.md) · [External tools](tools.md)
 
@@ -29,7 +29,7 @@ In syntax blocks, `UPPERCASE` denotes a value to replace, `[ ]` optional input, 
 
 With no arguments and all three streams connected to a terminal, OpenDevOps starts chat after any first-run setup. With redirection or nonempty `CI`, it prints help instead. The shortcut takes one multiword argument that does not start with `-`. Use `chat "REQUEST"` for a single word, flags or an explicit chat invocation.
 
-See [installation and checksums](how-to.md#install). For Go 1.26+, install with `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.4.0`. Run commands using `examples/` from the [v2.4.0 checkout](how-to.md#get-the-examples). Use the installed executable for exit codes. The minimal Docker image supports file/stdin analysis; external CLIs are separate installations.
+See [installation and checksums](how-to.md#install). For Go 1.26+, install with `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.5.0`. Run commands using `examples/` from the [v2.5.0 checkout](how-to.md#get-the-examples). Use the installed executable for exit codes. The minimal Docker image supports file/stdin analysis; external CLIs are separate installations.
 
 ## Confirmation and access
 
@@ -397,6 +397,18 @@ Start as a client-managed stdio process. `--serve` authorizes local reads only. 
 Each call accepts only a nonempty array of distinct allowed names, e.g. `{"checks":["pods","events"]}`. The single text item contains JSON with `role`, `checks` and `rules`. Calls share no observations and return no partial results. Invalid or over-budget calls reserve nothing; admitted calls consume one budget unit per check even on cancellation or failure.
 
 Newline-delimited JSON-RPC 2.0 supports `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `notifications/cancelled`. Protocols: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. Use distinct string or integer IDs, one active call. Limits: 16 KiB per message, 256 incoming messages, 16 admitted calls, 30 seconds per call, five minutes per process. See [MCP client configuration](mcp.md).
+
+## delivery and rollout
+
+```text
+opendevops delivery --repo DIR --output ABS --base BRANCH --remote HTTPS_GIT_URL
+  --name NAME --namespace NS --image REGISTRY/PATH@sha256:HEX --port N --replicas N
+  --ci github|gitlab --format manifests|helm --gitops argocd|flux [--run] [--json]
+opendevops rollout --kubeconfig ABS --context NAME --namespace NS --name NAME
+  --container NAME --from OLD_PINNED_IMAGE --to NEW_PINNED_IMAGE [--run] [--json]
+```
+
+See [delivery and recovery](delivery.md). Both commands preview offline. `--run` requests read consent and exact plan approval. Delivery exports to a new directory outside the checkout. Rollout verifies the selected Deployment and allows a conditional restore after failed readiness. Use Git promotion instead for reconciled workloads.
 
 ## platform
 
