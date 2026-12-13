@@ -75,6 +75,12 @@ func TestInfraBoundaries(t *testing.T) {
 	if !strings.Contains(s.Estimate(), "USD 219.00/month") {
 		t.Fatal(s.Estimate())
 	}
+	for _, region := range []string{"cn-north-1", "us-gov-west-1", "us-iso-east-1", "eusc-de-east-1"} {
+		s.Region = region
+		if files, err := s.Files(); err == nil || files != nil {
+			t.Errorf("rendered a commercial Ubuntu image lookup for %s", region)
+		}
+	}
 }
 
 func TestInfraDeterministicProjects(t *testing.T) {

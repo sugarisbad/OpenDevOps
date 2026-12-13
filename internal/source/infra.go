@@ -32,7 +32,9 @@ type InfraSpec struct {
 }
 
 var (
-	infraAWSAccount       = regexp.MustCompile(`^[0-9]{12}$`)
+	infraAWSAccount = regexp.MustCompile(`^[0-9]{12}$`)
+	// The Ubuntu owner in the K3s template is specific to the commercial partition.
+	infraAWSCommercial    = regexp.MustCompile(`^(af|ap|ca|eu|il|me|mx|sa|us)-[a-z]+-[1-9][0-9]?$`)
 	infraProject          = regexp.MustCompile(`^[a-z][a-z0-9-]{4,28}[a-z0-9]$`)
 	infraOpenStackProject = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	infraAzureLocation    = regexp.MustCompile(`^[a-z][a-z0-9]{2,29}$`)
@@ -110,6 +112,9 @@ func (s InfraSpec) Validate() error {
 	switch s.Cloud {
 	case "aws":
 		valid = infraAWSAccount.MatchString(s.Account) && awsRegion.MatchString(s.Region)
+		if valid && s.Mode == "k3s" && !infraAWSCommercial.MatchString(s.Region) {
+			return errors.New("AWS K3s requires a commercial AWS region for the Canonical Ubuntu image")
+		}
 	case "gcp":
 		valid = infraProject.MatchString(s.Account) && gcpZone.MatchString(s.Region)
 	case "azure":
