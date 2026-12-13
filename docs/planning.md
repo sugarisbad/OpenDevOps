@@ -1,0 +1,43 @@
+# Read-only planning
+
+Pass flags first, then one quoted English request. The preview does not open files, call local tools or contact OpenAI. Add `--run` to see the same preview and confirm by typing `yes` followed by Enter. Any other answer cancels.
+
+```sh
+opendevops plan --context dev --namespace staging "Review Git and investigate the rollout"
+opendevops plan --context dev --namespace staging --run "Review Git and investigate the rollout"
+```
+
+## What a plan can select
+
+| Words in the request | Check | Scope |
+|---|---|---|
+| Git, diff, patch, pull request | Git diff review | Tracked files against HEAD in the current repository |
+| Docker, containers | Container states | All containers in the current Docker context |
+| Kubernetes, K8s, pods, events | Pod states and warning events | `--context` and `--namespace` |
+| Helm, releases, charts | Deployed, failed and pending releases | First page of `helm list` in the same scope |
+| Rollout, deployment, upgrade | Both Kubernetes and Helm checks | Same cluster and namespace |
+| Terraform, tfplan | Count resource actions | `--terraform FILE` |
+
+This is a local keyword selector, not a general language interpreter. It combines matching checks once in table order. It does not interpret negation or extract names, paths, flags or commands from prose. Supply targets as flags. The default namespace is `default`; choose the intended namespace explicitly when investigating another environment.
+
+## Replay a rollout offline
+
+```sh
+opendevops plan --namespace staging --snapshots examples/rollout --run --json "Why did the rollout fail?"
+```
+
+The [synthetic snapshots](../examples/rollout) illustrate the expected `pods.json`, `events.json` and `releases.json` formats. Snapshot mode excludes live Git and Docker checks. It reads only the files selected by the request.
+
+Pod warnings are matched by namespace and UID, so an old pod with a reused name cannot supply the warnings. Container states include current and previous exit reasons. The pod label `app.kubernetes.io/instance` links to the listed Helm release in the same namespace. The reported revision is the listed one, not proof that the revision caused the failure. A missing label or unmatched release leaves the link blank.
+
+The CLI prints the confirmation prompt to stderr. JSON on stdout includes `steps`, `findings`, and optional `evidence`, `terraform` and `advice`. A failed check is marked `failed`; independent checks continue. Interrupting collection skips subsequent steps. Both cases return exit code `2` with available results. `--ask "QUESTION"` requests OpenAI guidance only after successful collection; it sends the explicit question and rule counts, never the plan text, Terraform data or evidence rows.
+
+## Terraform
+
+```sh
+opendevops terraform --file examples/terraform.json --json
+terraform show -json saved.tfplan | opendevops terraform --file -
+opendevops plan --terraform examples/terraform.json --run "Review Git and Terraform changes"
+```
+
+Use `terraform show -json` output with `format_version` 1.x and a `resource_changes` array. The summary counts create, update, delete, replace, read, no-op and forget actions. Both orders of create/delete count as one replacement. Unknown action sequences return an error. The report excludes resource addresses and values. This command never runs `terraform apply`.

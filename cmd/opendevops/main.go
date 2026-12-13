@@ -17,23 +17,26 @@ import (
 	"github.com/sugarisbad/OpenDevOps/internal/source"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 
 const usage = `OpenDevOps — review changes and diagnose deployment failures
 
 Usage:
+  opendevops plan [--run] [--context NAME | --snapshots DIR] [--namespace NS] "REQUEST"
+  opendevops terraform --file PLAN.json [--json]
+  opendevops check-api   Check OpenAI model metadata without generating tokens
   opendevops review [--staged | --base REF | --file PATCH]
   opendevops diagnose (--file LOG | --source docker|kubernetes|helm) [--namespace NS]
   opendevops version
 
-Common options:
+Review and diagnose options:
   --file -          Read from standard input
   --ask "QUESTION"  Send the question and finding counts to OpenAI
   --json            Write a machine-readable report
   --fail-on-finding Exit 1 if any rule matches (errors exit 2)
 
-Review defaults to tracked changes against HEAD. Live diagnostics use your
-current tool context. Run either command with --help for details.`
+Plans preview by default. Review defaults to tracked changes against HEAD.
+Run a command with --help for details.`
 
 type report struct {
 	Command  string             `json:"command"`
@@ -60,6 +63,20 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		return 0
 	case "help", "-h", "--help":
 		fmt.Fprintln(out, usage)
+		return 0
+	case "plan", "terraform":
+		return runTask(ctx, cmd, args[1:], in, out, stderr)
+	case "check-api":
+		if len(args) != 1 {
+			fmt.Fprintln(stderr, "Usage: opendevops check-api (reads OPENAI_API_KEY from the environment)")
+			return 2
+		}
+		model, err := advisor.CheckModel(ctx, os.Getenv("OPENAI_API_KEY"), os.Getenv("OPENDEVOPS_MODEL"))
+		if err != nil {
+			fmt.Fprintln(stderr, "opendevops:", printable(err.Error()))
+			return 2
+		}
+		fmt.Fprintf(out, "OpenAI model metadata accessible: %s. No generation requested; quota and billing not verified.\n", printable(model))
 		return 0
 	case "review", "diagnose":
 	default:

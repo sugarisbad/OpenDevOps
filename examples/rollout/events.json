@@ -1,0 +1,7 @@
+{
+  "items": [{
+    "type": "Warning",
+    "reason": "BackOff",
+    "involvedObject": {"kind": "Pod", "namespace": "staging", "name": "checkout-76bc6", "uid": "pod-123"}
+  }]
+}

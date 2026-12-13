@@ -87,6 +87,25 @@ func Diff(ctx context.Context, staged bool, base string) (string, error) {
 
 var namespacePattern = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
 
+func ValidNamespace(name string) bool { return namespacePattern.MatchString(name) }
+
+// Cluster pins kubectl and Helm to the same explicit context and namespace.
+func Cluster(ctx context.Context, kind, kubeContext, namespace string) (string, error) {
+	if !ValidNamespace(namespace) || kubeContext == "" {
+		return "", errors.New("cluster checks require a context and namespace")
+	}
+	switch kind {
+	case "pods":
+		return run(ctx, "kubectl", "get", "pods", "--context="+kubeContext, "--namespace="+namespace, "-o", "json")
+	case "events":
+		return run(ctx, "kubectl", "get", "events", "--field-selector=involvedObject.kind=Pod,type=Warning", "--context="+kubeContext, "--namespace="+namespace, "-o", "json")
+	case "releases":
+		return run(ctx, "helm", "list", "--deployed", "--failed", "--pending", "--kube-context="+kubeContext, "--namespace="+namespace, "-o", "json")
+	default:
+		return "", errors.New("unsupported cluster check")
+	}
+}
+
 func Snapshot(ctx context.Context, tool, namespace string) (string, error) {
 	if namespace != "" && !namespacePattern.MatchString(namespace) {
 		return "", errors.New("invalid Kubernetes namespace")

@@ -1,6 +1,10 @@
 /bin/
 /dist/
 /.local/
+*.tfplan
+*.tfstate
+*.tfstate.*
+.terraform/
 /opendevops
 *.exe
 *.test

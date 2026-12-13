@@ -13,6 +13,27 @@ type transport func(*http.Request) (*http.Response, error)
 
 func (fn transport) RoundTrip(req *http.Request) (*http.Response, error) { return fn(req) }
 
+func TestCheckModelDoesNotGenerateOrRevealCredentials(t *testing.T) {
+	original := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = original })
+	status := 200
+	http.DefaultTransport = transport(func(req *http.Request) (*http.Response, error) {
+		if req.Method != "GET" || req.URL.String() != "https://api.openai.com/v1/models/gpt-5.4-mini" || req.Body != nil || req.Header.Get("Authorization") != "Bearer test-key" {
+			t.Fatal("expected only an authenticated metadata request")
+		}
+		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(`{"id":"model-id","error":"test-key"}`))}, nil
+	})
+	id, err := CheckModel(t.Context(), "test-key", "")
+	if err != nil || id != "model-id" {
+		t.Fatalf("%s %v", id, err)
+	}
+	status = 401
+	_, err = CheckModel(t.Context(), "test-key", "")
+	if err == nil || !strings.Contains(err.Error(), "401") || strings.Contains(err.Error(), "test-key") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
 func TestAskSendsOnlySummaryAndReadsUsage(t *testing.T) {
 	original := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = original })

@@ -32,6 +32,12 @@ jobs:
       - run: go vet ./...
       - run: go test -cover ./...
       - run: go build -trimpath ./cmd/opendevops
+      - name: Replay an offline investigation
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'yes\n' | ./opendevops plan --snapshots examples/rollout --namespace staging --run "Why did the rollout fail?" | grep -F 'revision 12 (failed)'
+          ./opendevops terraform --file examples/terraform.json | grep -F '1 replace'
       - name: Verify Debian packaging
         if: runner.os == 'Linux'
         run: |

@@ -1,0 +1,15 @@
+{
+  "items": [{
+    "metadata": {
+      "name": "checkout-76bc6", "namespace": "staging", "uid": "pod-123",
+      "labels": {"app.kubernetes.io/instance": "checkout"}
+    },
+    "status": {
+      "containerStatuses": [{
+        "name": "api",
+        "state": {"waiting": {"reason": "CrashLoopBackOff"}},
+        "lastState": {"terminated": {"reason": "OOMKilled", "exitCode": 137}}
+      }]
+    }
+  }]
+}

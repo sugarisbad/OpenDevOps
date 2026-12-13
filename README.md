@@ -7,6 +7,26 @@
 
 [Install on Linux](#linux) · [Roadmap checklist](ROADMAP.md) · [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 
+## Investigate a deployment
+
+From a checkout, try a multi-step investigation without a cluster or an API key:
+
+```sh
+go run ./cmd/opendevops plan --snapshots examples/rollout --namespace staging --run "Why did my deployment fail?"
+```
+
+Inspect the three proposed checks, then type `yes`. The report connects the pod's last exit to its warning events and the matching Helm release:
+
+```text
+Pod checkout-76bc6
+  api waiting: CrashLoopBackOff
+  api previous exit: OOMKilled (137)
+  Warnings: BackOff
+  Helm: checkout revision 12 (failed)
+```
+
+Omit `--run` for a preview. The planner uses local keyword matching. To check a live cluster, replace `--snapshots examples/rollout` with `--context NAME`. See [planning and Terraform](docs/planning.md) for all targets and limitations.
+
 ## Try a failed rollout
 
 With Go 1.26 or newer:
@@ -62,6 +82,8 @@ Make sure your Go binary directory is on `PATH`. To build the checked-out source
 
 | Task | Command |
 |---|---|
+| Preview a multi-tool investigation | `opendevops plan --context dev --namespace staging "Check Git and the rollout"` |
+| Count Terraform changes locally | `opendevops terraform --file examples/terraform.json --json` |
 | Review tracked changes against HEAD | `opendevops review` |
 | Check the Git index before committing | `opendevops review --staged` |
 | Review a branch from its merge base | `opendevops review --base origin/main` |
@@ -71,11 +93,11 @@ Make sure your Go binary directory is on `PATH`. To build the checked-out source
 | Read a saved log as JSON | `opendevops diagnose --file rollout.log --json` |
 | Gate a CI job on added configuration lines | `git diff HEAD~1 HEAD \| opendevops review --file - --fail-on-finding` |
 
-Live checks call the corresponding tool on your `PATH` using its current context. File input works without those tools. Both commands accept `--file -` for standard input. The limit per input is 2 MiB.
+Live checks call the corresponding tool on your `PATH`. `diagnose` uses the current context; cluster checks in `plan --run` require an explicit context. Review, diagnose and Terraform accept `--file -` for standard input. The limit per input is 2 MiB.
 
 ### Optional AI guidance
 
-Set `OPENAI_API_KEY` in your environment, then ask a question:
+Set `OPENAI_API_KEY` in your environment. `opendevops check-api` reads model metadata without sending a prompt or generating tokens. A successful response does not establish available credits or permission to generate. To ask a question:
 
 ```sh
 opendevops diagnose --file examples/rollout.log \
@@ -97,7 +119,7 @@ The minimal image contains the CLI and CA certificates. Use the native binary fo
 
 - **Read-only:** the CLI collects snapshots and suggests checks. It never runs model-generated commands.
 - **Heuristic:** review scans added lines in Dockerfiles, Containerfiles and YAML. Diagnostics recognize known status strings. A clean report does not prove a deployment is healthy.
-- **Exit codes:** `0` for success, `1` when `--fail-on-finding` matches, `2` for input, tool or API errors. If the optional API request fails, the CLI still prints the local report.
+- **Exit codes:** `0` for success, `1` when `--fail-on-finding` matches in `review` or `diagnose`, `2` for cancellation, partial collection, input, tool or API errors. If the optional API request fails, the CLI still prints the local report.
 - **Automation:** `--json` returns `command`, `findings` and optional `advice`. Our [CI workflow](.github/workflows/ci.yml) runs a local review on pull requests.
 
 ## Project

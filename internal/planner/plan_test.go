@@ -1,0 +1,72 @@
+package planner
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestIntentSelection(t *testing.T) {
+	p, err := Build("Review Git and Docker before the Kubernetes rollout; check Helm too", Options{Context: "dev", Namespace: "staging"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []Kind
+	for _, s := range p.Steps {
+		got = append(got, s.Kind)
+	}
+	if !slices.Equal(got, []Kind{Git, Docker, Pods, Events, Releases}) || !strings.Contains(p.Steps[2].Target, "staging") {
+		t.Fatalf("%+v", p.Steps)
+	}
+	for _, tc := range []struct {
+		request string
+		opts    Options
+	}{
+		{"run something", Options{}},
+		{"Terraform changes", Options{}},
+		{"Why did this rollout fail?", Options{Namespace: "-A"}},
+		{"Docker and Kubernetes", Options{Snapshots: "fixtures"}},
+		{"Kubernetes", Options{Snapshots: "fixtures", Context: "prod"}},
+	} {
+		if _, err := Build(tc.request, tc.opts); err == nil {
+			t.Errorf("accepted %q: %+v", tc.request, tc.opts)
+		}
+	}
+}
+
+func TestCancellationStopsCollection(t *testing.T) {
+	p, err := Build("Git and Docker", Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	r, err := p.execute(ctx, func(ctx context.Context, k Kind) (string, error) {
+		if k != Git {
+			t.Fatalf("started %s after cancellation", k)
+		}
+		cancel()
+		return "", ctx.Err()
+	})
+	if !errors.Is(err, context.Canceled) || r.Steps[1].Status != "skipped" {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+func TestPartialFailurePreservesOtherSources(t *testing.T) {
+	p, err := Build("Investigate rollout", Options{Namespace: "staging", Snapshots: "../../examples/rollout"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := p.execute(t.Context(), func(ctx context.Context, k Kind) (string, error) {
+		if k == Events {
+			return "", errors.New("events unavailable")
+		}
+		return p.collect(ctx, k)
+	})
+	if err == nil || r.Steps[1].Status != "failed" || r.Steps[2].Status != "ok" || len(r.Evidence) != 1 || r.Evidence[0].Revision != "12" || len(r.Findings) != 3 {
+		t.Fatalf("%+v %v", r, err)
+	}
+}

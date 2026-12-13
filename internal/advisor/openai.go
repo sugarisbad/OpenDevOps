@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -22,14 +23,56 @@ type Advice struct {
 	OutputTokens int    `json:"output_tokens"`
 }
 
+const defaultModel = "gpt-5.4-mini"
+
+func request(ctx context.Context, key, method, path string, body io.Reader) (*http.Response, error) {
+	if key == "" {
+		return nil, errors.New("set OPENAI_API_KEY in your environment")
+	}
+	req, err := http.NewRequestWithContext(ctx, method, "https://api.openai.com/v1/"+path, body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("OpenAI request: %w", err)
+	}
+	if res.StatusCode != http.StatusOK {
+		res.Body.Close()
+		return nil, fmt.Errorf("OpenAI returned HTTP %d (%s)", res.StatusCode, http.StatusText(res.StatusCode))
+	}
+	return res, nil
+}
+
+// CheckModel only reads model metadata. This cannot verify generation credits.
+func CheckModel(ctx context.Context, key, model string) (string, error) {
+	if model == "" {
+		model = defaultModel
+	}
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	res, err := request(ctx, key, http.MethodGet, "models/"+url.PathEscape(model), nil)
+	if err != nil {
+		return "", err
+	}
+	defer res.Body.Close()
+	var metadata struct{ ID string }
+	if json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&metadata) != nil || metadata.ID == "" {
+		return "", errors.New("invalid model metadata")
+	}
+	return metadata.ID, nil
+}
+
 // Only fields from the built-in rule catalog cross the network boundary.
 // The user-supplied question is sent verbatim.
 func Ask(ctx context.Context, key, model, question string, findings []analysis.Finding) (*Advice, error) {
-	if key == "" {
-		return nil, errors.New("set OPENAI_API_KEY to use --ask")
-	}
 	if model == "" {
-		model = "gpt-5.4-mini"
+		model = defaultModel
 	}
 	counts := make(map[string]int)
 	for _, f := range findings {
@@ -51,21 +94,11 @@ func Ask(ctx context.Context, key, model, question string, findings []analysis.F
 	}
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.openai.com/v1/responses", bytes.NewReader(body))
+	res, err := request(ctx, key, http.MethodPost, "responses", bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+key)
-	req.Header.Set("Content-Type", "application/json")
-	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	res, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("OpenAI request: %w", err)
-	}
 	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("OpenAI returned %s", res.Status)
-	}
 	var response struct {
 		Status string
 		Model  string
