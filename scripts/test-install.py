@@ -199,10 +199,11 @@ def check_commands(cli):
     if json.loads(cli.run(*args, "--fail-on-finding", exit_code=1)) != report:
         raise AssertionError("Gating changed the diagnostic report")
 
-    preview = json.loads(cli.run(
+    scale = (
         "change", "scale", "--context", "lab", "--namespace", "staging", "--name", "checkout",
         "--from", "2", "--to", "3", "--dry-run", "--json",
-    ))
+    )
+    preview = json.loads(cli.run(*scale))
     expected = {
         "command": "change", "operation": "scale-deployment", "status": "preview",
         "from": 2, "to": 3,
@@ -210,6 +211,9 @@ def check_commands(cli):
     target = {"context": "lab", "namespace": "staging", "name": "checkout"}
     if not expected.items() <= preview.items() or not target.items() <= preview["target"].items():
         raise AssertionError(f"Unexpected scale dry run: {preview}")
+    for engine in ("terraform", "ansible"):
+        if json.loads(cli.run(*scale, "--engine", engine)) != {**preview, "engine": engine}:
+            raise AssertionError(f"Unexpected {engine} scale preview")
 
 
 def check_upgrade(cli, previous, candidate, version):
@@ -268,7 +272,7 @@ def main():
         "Prometheus, Loki and Grafana replay correlated with pod evidence; "
         "six cloud inventories replayed with redaction and finding gate; "
         "Linux service, root disk and pressure replay verified; "
-        "rollout POD002 + HELM001 (exit 0, gated 1); scale dry run 2 -> 3 (preview)."
+        "rollout POD002 + HELM001 (exit 0, gated 1); direct, Terraform and Ansible scale previews."
     )
     print(evidence)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):

@@ -81,19 +81,21 @@ func TestAuditRejectsInvalidEventsWithoutDisclosure(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, change := range map[string]func(*Event){
-		"missing time": func(e *Event) { e.Time = time.Time{} },
-		"non UTC":      func(e *Event) { e.Time = e.Time.In(time.FixedZone("private", 3600)) },
-		"invalid year": func(e *Event) { e.Time = e.Time.AddDate(10000, 0, 0) },
-		"short ID":     func(e *Event) { e.PlanID = e.PlanID[:63] },
-		"long ID":      func(e *Event) { e.PlanID += "0" },
-		"uppercase ID": func(e *Event) { e.PlanID = strings.ToUpper(e.PlanID) },
-		"non hex ID":   func(e *Event) { e.PlanID = "private" + e.PlanID[7:] },
-		"unknown":      func(e *Event) { e.Stage = "failed" },
-		"extra line":   func(e *Event) { e.Stage = "approved\nprivate" },
-		"from low":     func(e *Event) { e.From = 0 },
-		"from high":    func(e *Event) { e.From = 101 },
-		"to low":       func(e *Event) { e.To = -1 },
-		"to high":      func(e *Event) { e.To = 101 },
+		"missing time":   func(e *Event) { e.Time = time.Time{} },
+		"non UTC":        func(e *Event) { e.Time = e.Time.In(time.FixedZone("private", 3600)) },
+		"invalid year":   func(e *Event) { e.Time = e.Time.AddDate(10000, 0, 0) },
+		"short ID":       func(e *Event) { e.PlanID = e.PlanID[:63] },
+		"long ID":        func(e *Event) { e.PlanID += "0" },
+		"uppercase ID":   func(e *Event) { e.PlanID = strings.ToUpper(e.PlanID) },
+		"non hex ID":     func(e *Event) { e.PlanID = "private" + e.PlanID[7:] },
+		"unknown":        func(e *Event) { e.Stage = "failed" },
+		"unknown engine": func(e *Event) { e.Engine = "private" },
+		"missing engine": func(e *Event) { e.Stage = "engine_started" },
+		"extra line":     func(e *Event) { e.Stage = "approved\nprivate" },
+		"from low":       func(e *Event) { e.From = 0 },
+		"from high":      func(e *Event) { e.From = 101 },
+		"to low":         func(e *Event) { e.To = -1 },
+		"to high":        func(e *Event) { e.To = 101 },
 	} {
 		e := sampleAuditEvent()
 		change(&e)

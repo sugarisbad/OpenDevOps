@@ -90,9 +90,11 @@ Confirm with `yes`. The failing pod matches one failed scrape target, two error-
 
 ```sh
 opendevops change scale --context lab --namespace staging --name checkout --from 2 --to 3
+opendevops change scale --engine terraform --context lab --namespace staging --name checkout --from 2 --to 3
+opendevops change scale --engine ansible --context lab --namespace staging --name checkout --from 2 --to 3
 ```
 
-The default preview is offline. `--run` reads live state and asks for approval of the exact change before writing. OpenDevOps checks the resource version, verifies the desired count and records a redacted audit trail. See [permissions, approval and conditional recovery](docs/changes.md).
+All three previews work offline. Choose one and add `--run` to review live state and approve a single change. The optional [Terraform and Ansible engines](docs/changes.md#terraform-and-ansible-execution) run built-in local templates to generate the patch. OpenDevOps checks the patch, submits it through `kubectl` with server-side preconditions, verifies the desired count and records a redacted audit trail. See [permissions, approval and conditional recovery](docs/changes.md).
 
 ## Find the failing CI step
 
@@ -158,7 +160,7 @@ The Helm timeout is the last error in the log. The earlier image pull failure gi
 
 ## Install
 
-Download [v1.6.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.6.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
+Download [v1.7.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.7.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
 
 ### Linux
 
@@ -166,13 +168,13 @@ No Go toolchain is required. Choose your architecture with `uname -m`.
 
 | Architecture | Debian / Ubuntu | Standalone Linux |
 |---|---|---|
-| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.6.0/opendevops_1.6.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.6.0/opendevops-linux-amd64) |
-| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.6.0/opendevops_1.6.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.6.0/opendevops-linux-arm64) |
+| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.7.0/opendevops_1.7.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.7.0/opendevops-linux-amd64) |
+| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.7.0/opendevops_1.7.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.7.0/opendevops-linux-arm64) |
 
 On Debian or Ubuntu, run these commands from the directory containing the downloaded package:
 
 ```sh
-sudo apt install "./opendevops_1.6.0_$(dpkg --print-architecture).deb"
+sudo apt install "./opendevops_1.7.0_$(dpkg --print-architecture).deb"
 opendevops version
 ```
 
@@ -181,7 +183,7 @@ See the [Linux installation guide](docs/linux.md) for checksum verification, a s
 ### Go
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.6.0
+go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.7.0
 opendevops version
 ```
 

@@ -7,10 +7,13 @@ on:
       - .github/workflows/scale-integration.yml
       - scripts/test-scale.py
       - cmd/opendevops/change*.go
+      - cmd/opendevops/scale*.go
       - cmd/opendevops/main.go
       - internal/change/**
       - internal/config/**
       - internal/source/scale*.go
+      - internal/source/scale*.tf
+      - internal/source/scale*.yml
       - internal/source/source.go
       - go.mod
       - go.sum
@@ -23,8 +26,11 @@ permissions:
 
 jobs:
   scale:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      TERRAFORM_VERSION: 1.17.3
+      ANSIBLE_CORE_VERSION: 2.20.12
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -45,13 +51,31 @@ jobs:
             echo "GOBIN=$dir"
           } >> "$GITHUB_ENV"
       - name: Build CLI and install kind
-        timeout-minutes: 7
+        timeout-minutes: 6
         run: |
           kubectl version --client
           go build -mod=readonly -modcacherw -trimpath -o "$SCALE_TEST_DIR/opendevops" ./cmd/opendevops
           go install -modcacherw sigs.k8s.io/kind@v0.30.0
+      - name: Install Terraform and Ansible in the private test directory
+        timeout-minutes: 2
+        run: |
+          cd "$SCALE_TEST_DIR"
+          archive="terraform_${TERRAFORM_VERSION}_linux_amd64.zip"
+          curl --fail --silent --show-error --location --retry 2 --max-time 30 \
+            -o "$archive" "https://releases.hashicorp.com/terraform/$TERRAFORM_VERSION/$archive"
+          # HashiCorp's terraform_1.17.3_SHA256SUMS, pinned independently of the download.
+          printf '%s  %s\n' c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510 "$archive" | sha256sum --check --strict
+          unzip -q "$archive" terraform -d bin
+          python3.12 -m venv ansible
+          ansible/bin/python -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: "ansible-core==$ANSIBLE_CORE_VERSION"
+      - name: Validate embedded templates with the installed engines
+        timeout-minutes: 2
+        run: |
+          export OPENDEVOPS_TEST_TERRAFORM="$SCALE_TEST_DIR/bin/terraform"
+          export OPENDEVOPS_TEST_ANSIBLE="$SCALE_TEST_DIR/ansible/bin/ansible-playbook"
+          go test -mod=readonly -run 'Test(AnsibleScalePlaybook|TerraformSavedScalePlan|LiveTerraformReview)$' -v ./internal/source
       - name: Create single-node test cluster
-        timeout-minutes: 6
+        timeout-minutes: 5
         run: |
           # Keep Deployment status writes from racing the scale version guards.
           "$SCALE_TEST_DIR/kind" create cluster --name opendevops-test \
@@ -70,9 +94,11 @@ jobs:
                       controllers: "*,-deployment-controller"
           EOF
           docker exec opendevops-test-control-plane grep -F -- '-deployment-controller' /etc/kubernetes/manifests/kube-controller-manager.yaml
-      - name: Exercise scale preview, stale approval, rollback and success
+      - name: Exercise native, Terraform and Ansible scale changes and recovery
         timeout-minutes: 4
-        run: python3 scripts/test-scale.py
+        run: |
+          export PATH="$SCALE_TEST_DIR/bin:$SCALE_TEST_DIR/ansible/bin:$PATH"
+          python3.12 -u scripts/test-scale.py
       - name: Delete cluster and test directory
         if: always() && env.SCALE_TEST_DIR != ''
         timeout-minutes: 2

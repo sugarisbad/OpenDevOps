@@ -23,6 +23,10 @@ func TestMain(m *testing.M) {
 	if err != nil || json.NewEncoder(f).Encode(os.Args[1:]) != nil || f.Close() != nil {
 		os.Exit(2)
 	}
+	if slices.Equal(os.Args[1:], []string{"version", "--client", "-o", "json"}) {
+		fmt.Printf(`{"clientVersion":{"gitVersion":%q}}`, os.Getenv("MOCK_CLIENT_VERSION"))
+		os.Exit(0)
+	}
 	fmt.Println(os.Getenv("MOCK_SCALE_RESPONSE"))
 	if os.Getenv("MOCK_SCALE_FAIL") == "1" {
 		fmt.Fprintln(os.Stderr, "secret-api-error")

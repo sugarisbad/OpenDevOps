@@ -35,6 +35,8 @@ Start with `opendevops version`, then run the [offline diagnostic](migration.md#
 
 ## Deployment scaling
 
+For `engine_failed`, check `kubectl version --client -o json` and either `terraform version -json` or `ansible-playbook --version`. Use trusted installations on absolute `PATH` entries. Install Ansible in a dedicated virtual environment on Linux or macOS; user-site Python packages and inherited Ansible configuration are disabled. Verify that private temporary storage is writable. A failed engine run never falls back to direct scaling.
+
 For `stale` or `expired`, read the current desired count, check for autoscalers or reconcilers and review a fresh plan. Approval IDs expire after five minutes and cannot be reused.
 
 For `write_uncertain`, `rollback_skipped`, `rollback_uncertain` or an interrupted write, **inspect before retrying**. Substitute your exact target:

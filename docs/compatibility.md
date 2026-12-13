@@ -13,7 +13,7 @@ Use the installed executable, not `go run`, when testing process exit codes. Pas
 | `plan` | `steps`, `findings`, optional `evidence`, `telemetry`, `inventory`, `linux`, infrastructure summaries and `advice` |
 | `terraform`, `opentofu`, `ansible`, `gitops` | `steps`, `findings` and the selected summary; `--compare` adds `comparison` and `opentofu` to `terraform` |
 | `checklist` | `version`, `rule_counts`, `tasks` |
-| `change scale` | `operation`, `target`, `from`, `to`, `status`; live attempts can include `plan_id` |
+| `change scale` | `operation`, `target`, `from`, `to`, `status`, optional `engine`; live attempts can include `plan_id`, `tool_version`, `kubectl_version`, `input_sha256`, `workspace_sha256` |
 
 `setup`, `version`, `check-api`, `chat`, `sessions`, `models` and help produce text. `review --github` produces workflow commands instead of JSON. Text formatting, descriptions, prompts, error wording and model-generated advice may change. The schema covers stdout reports, not local preferences, sessions or audit files.
 
