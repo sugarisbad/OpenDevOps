@@ -119,8 +119,11 @@ def kubectl_wrapper():
         sys.exit("Injected verification read failure")
 
     # Test the documented minimal Role for both forward and reverse patches.
-    result = subprocess.run([os.environ["REAL_KUBECTL"], *args, "--as=scale-tester"], stdout=subprocess.PIPE, timeout=20)
+    result = subprocess.run([os.environ["REAL_KUBECTL"], *args, "--as=scale-tester"], capture_output=True, timeout=20)
     if result.returncode:
+        # Keep test-cluster diagnostics available outside the CLI's intentionally
+        # redacted errors. Only this disposable cluster uses the wrapper.
+        trace.with_suffix(".error").write_bytes(result.stderr[:1500])
         sys.exit(result.returncode)
     scale = json.loads(result.stdout)
     calls.append({
@@ -137,10 +140,17 @@ def rollback(env):
     wrapper.parent.mkdir()
     shutil.copyfile(__file__, wrapper)
     wrapper.chmod(0o700)
-    change({
-        **env, "REAL_KUBECTL": shutil.which("kubectl"),
-        "PATH": f"{wrapper.parent}:{env['PATH']}",
-    }, "rolled_back", 2)
+    try:
+        change({
+            **env, "REAL_KUBECTL": shutil.which("kubectl"),
+            "PATH": f"{wrapper.parent}:{env['PATH']}",
+        }, "rolled_back", 2)
+    except Exception:
+        for suffix in (".error", ".json"):
+            path = wrapper.with_suffix(suffix)
+            if path.exists():
+                print("Test cluster diagnostics:", path.read_text())
+        raise
     calls = json.loads(wrapper.with_suffix(".json").read_text())
     if [c["verb"] for c in calls[-4:]] != ["patch", "failed-get", "patch", "get"]:
         raise AssertionError(f"Unexpected rollback sequence: {calls}")
