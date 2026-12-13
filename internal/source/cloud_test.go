@@ -58,7 +58,7 @@ func TestCloudEnvPrecedence(t *testing.T) {
 }
 
 func TestCloudEnvOmitsAPICredentials(t *testing.T) {
-	keys := []string{"OPENAI_API_KEY", "OPENDEVOPS_PROMETHEUS_TOKEN", "OPENDEVOPS_LOKI_TOKEN", "OPENDEVOPS_GRAFANA_TOKEN"}
+	keys := []string{"GH_TOKEN", "OPENAI_API_KEY", "OPENDEVOPS_PROMETHEUS_TOKEN", "OPENDEVOPS_LOKI_TOKEN", "OPENDEVOPS_GRAFANA_TOKEN"}
 	if runtime.GOOS == "windows" {
 		keys = append(keys, "OpenAI_Api_Key")
 	}

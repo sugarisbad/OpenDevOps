@@ -2,6 +2,8 @@
 
 ## Annotate a pull request
 
+To turn a Dockerfile `IMG001` finding into a tested local diff or an approved draft PR, see [proposed fixes](fixes.md).
+
 `review --github` emits GitHub Actions warnings for added lines in supported configuration files. Each warning includes the new-file line, a rule ID and a suggested check. Unsafe paths produce a warning without a location. A clean patch produces no output.
 
 The [project workflow](../.github/workflows/ci.yml) runs a review on Linux. For another repository, use the following job in a `pull_request` workflow. Fetch the base and head history so Git can find their merge base.

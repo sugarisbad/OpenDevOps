@@ -9,6 +9,7 @@ Use the installed executable, not `go run`, when testing process exit codes. Pas
 | Commands | Stable report fields beyond `command` |
 |---|---|
 | `review`, `diagnose` | `findings`, optional `advice` |
+| `fix` | `repo`, `base`, `base_sha`, `file`, `line`, `digest`, `diff`, `tests`, `status`; publication can include `destination`, `branch`, `plan_id`, `commit`, `pull_request` |
 | `ci` | `ci`, `findings`, optional `advice` |
 | `plan` | `steps`, `findings`, optional `evidence`, `telemetry`, `inventory`, `linux`, infrastructure summaries and `advice` |
 | `terraform`, `opentofu`, `ansible`, `gitops` | `steps`, `findings` and the selected summary; `--compare` adds `comparison` and `opentofu` to `terraform` |
@@ -39,7 +40,7 @@ exit "$code"
 
 The [19 initial rule IDs](evaluations.md) retain their meaning. Consumers should route by `id`, not by the human-readable issue or action. Detection can improve, so a new release can report a different number or order of findings. Locations refer to the new file or input log; aggregate findings can have `line: 0`. Handle new IDs explicitly in gates.
 
-`plan` is read-only. `change scale` is a distinct command with an offline preview; a live operation always requires fresh approval. A `rolled_back` result still exits `2`. An uncertain outcome requires a state check before any new attempt. See [controlled changes](changes.md) for all terminal states.
+`plan` is read-only. `change scale` is a distinct command with an offline preview; a live operation always requires fresh approval. A `rolled_back` result still exits `2`. An uncertain outcome requires a state check before any new attempt. See [controlled changes](changes.md) and [fix publication](fixes.md) for terminal states. `fix` tests a patch locally; only `fix --publish OWNER/REPO` asks for approval to write to GitHub.
 
 ## Release checks
 

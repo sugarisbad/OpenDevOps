@@ -17,7 +17,7 @@ import (
 	"github.com/sugarisbad/OpenDevOps/internal/source"
 )
 
-const version = "1.7.0"
+const version = "1.8.0"
 
 const usage = `OpenDevOps — review changes and diagnose deployment failures
 
@@ -34,6 +34,7 @@ Usage:
   opendevops plan --linux-snapshots DIR "Check Linux service, disk and pressure"
   opendevops plan --ssh-host HOST --ssh-user USER --identity FILE --known-hosts FILE --service NAME.service "Check Linux"
   opendevops change scale --context NAME --namespace NS --name DEPLOYMENT --from N --to N [--engine terraform|ansible] [--run]
+  opendevops fix --repo DIR --base BRANCH --file Dockerfile --line N --digest sha256:HEX [--publish OWNER/REPO]
   opendevops terraform --file PLAN.json [--compare TOFU.json]
   opendevops opentofu --file PLAN.json
   opendevops ansible --file CHECK.json
@@ -111,6 +112,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		return runPlan(ctx, args[1:], in, out, stderr)
 	case "change":
 		return runChange(ctx, args[1:], in, out, stderr)
+	case "fix":
+		return runFix(ctx, args[1:], in, out, stderr)
 	case "checklist":
 		return runChecklist(ctx, args[1:], in, out, stderr)
 	case "ci":

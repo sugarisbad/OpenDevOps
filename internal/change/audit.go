@@ -101,10 +101,37 @@ func (a *Audit) Record(e Event) error {
 	if !e.valid() {
 		return errors.New("invalid change audit event")
 	}
-	data, err := json.Marshal(struct {
+	return a.appendEvent(struct {
 		Event
 		Operation string `json:"operation"`
 	}{Event: e, Operation: Operation})
+}
+
+type FixEvent struct {
+	Time   time.Time `json:"time"`
+	PlanID string    `json:"plan_id"`
+	Stage  string    `json:"stage"`
+}
+
+func (a *Audit) RecordFix(e FixEvent) error {
+	if e.Time.IsZero() || e.Time.Location() != time.UTC || !auditPlanID.MatchString(e.PlanID) {
+		return errors.New("invalid fix audit event")
+	}
+	switch e.Stage {
+	case "prepared", "declined", "approved", "expired", "cancelled", "stale", "read_failed",
+		"branch_started", "branch_created", "branch_uncertain", "commit_started", "committed",
+		"commit_uncertain", "draft_started", "draft_created", "draft_uncertain":
+	default:
+		return errors.New("invalid fix audit stage")
+	}
+	return a.appendEvent(struct {
+		FixEvent
+		Operation string `json:"operation"`
+	}{e, "pin-image"})
+}
+
+func (a *Audit) appendEvent(event any) error {
+	data, err := json.Marshal(event)
 	if err != nil || len(data)+1 > 256 {
 		return errAuditWrite
 	}

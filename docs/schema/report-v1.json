@@ -6,6 +6,32 @@
   "type": "object",
   "oneOf": [
     {
+      "required": ["command", "repo", "base", "base_sha", "file", "line", "digest", "diff", "tests", "status"],
+      "properties": {
+        "command": { "const": "fix" },
+        "repo": { "type": "string", "minLength": 1 },
+        "base": { "type": "string", "minLength": 1 },
+        "base_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "file": { "type": "string", "minLength": 1 },
+        "line": { "type": "integer", "minimum": 1 },
+        "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+        "diff": { "type": "string", "minLength": 1 },
+        "tests": { "enum": ["passed", "failed"] },
+        "destination": { "type": "string" },
+        "branch": { "type": "string", "pattern": "^opendevops/pin-[0-9a-f]{32}$" },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "plan_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "pull_request": { "type": "integer", "minimum": 1 },
+        "status": {
+          "enum": [
+            "tested", "test_failed", "prepared", "declined", "approved", "expired", "cancelled",
+            "stale", "read_failed", "branch_started", "branch_created", "branch_uncertain",
+            "commit_started", "committed", "commit_uncertain", "draft_started", "draft_created", "draft_uncertain"
+          ]
+        }
+      }
+    },
+    {
       "required": ["command", "findings"],
       "properties": {
         "command": { "enum": ["review", "diagnose"] },

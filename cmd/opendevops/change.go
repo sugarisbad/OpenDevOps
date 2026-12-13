@@ -143,6 +143,10 @@ Type approve %s to continue: `, description, p.Before.UID, p.Before.ResourceVers
 	if err != nil {
 		return ""
 	}
+	return readApproval(ctx, in, stderr)
+}
+
+func readApproval(ctx context.Context, in io.Reader, stderr io.Writer) string {
 	answer := make(chan string, 1)
 	go func() {
 		line, err := bufio.NewReader(io.LimitReader(in, 80)).ReadString('\n')
