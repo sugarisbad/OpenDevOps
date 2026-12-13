@@ -1,6 +1,6 @@
 # OpenDevOps roadmap
 
-**Next: [v0.3.0 — Infrastructure as code and GitOps](https://github.com/sugarisbad/OpenDevOps/issues/2).** Compare planned changes and explain drift across infrastructure and application deployments.
+**Next: [v0.4.0 — Maintainer automation](https://github.com/sugarisbad/OpenDevOps/issues/3).** Bring review findings into pull requests, summarize CI failures and evaluate model-assisted triage.
 
 Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones) to find a release. Each tracking issue has an editable task list. Check off work there as it merges and update this list at release time. Versions indicate intended order, not deadlines.
 
@@ -25,14 +25,14 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 - [x] Support hidden key entry, OS credential storage and environment overrides.
 - [x] Keep automated workflows noninteractive and test the wizard in a Linux terminal.
 
-## Next · [v0.3.0 — Infrastructure as code and GitOps](https://github.com/sugarisbad/OpenDevOps/milestone/3) · [Track #2](https://github.com/sugarisbad/OpenDevOps/issues/2)
+## Shipped · [v0.3.0 — Infrastructure as code and GitOps](https://github.com/sugarisbad/OpenDevOps/releases/tag/v0.3.0) · [#2](https://github.com/sugarisbad/OpenDevOps/issues/2)
 
-- [ ] Compare Terraform and OpenTofu actions without exposing sensitive values.
-- [ ] Identify changed and failed tasks in Ansible check-mode reports.
-- [ ] Report Argo CD and Flux sync status for a selected workload.
-- [ ] Add healthy and failing fixtures and document each adapter's permissions.
+- [x] Compare Terraform and OpenTofu actions without exposing sensitive values.
+- [x] Identify changed and failed tasks in Ansible check-mode reports.
+- [x] Report Argo CD and Flux sync status for a selected workload.
+- [x] Add healthy and failing fixtures and [document each adapter's permissions](docs/infrastructure.md#live-access-and-permissions).
 
-## [v0.4.0 — Maintainer automation](https://github.com/sugarisbad/OpenDevOps/milestone/4) · [Track #3](https://github.com/sugarisbad/OpenDevOps/issues/3)
+## Next · [v0.4.0 — Maintainer automation](https://github.com/sugarisbad/OpenDevOps/milestone/4) · [Track #3](https://github.com/sugarisbad/OpenDevOps/issues/3)
 
 - [ ] Turn findings into line-level GitHub Actions annotations.
 - [ ] Summarize failed CI jobs and generate release checklists.
