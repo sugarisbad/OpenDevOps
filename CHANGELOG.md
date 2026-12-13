@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0
+
+- Discover 12 optional local clients at first interactive setup. List them with `setup --tools`, select an absolute executable with `setup --tool NAME --path FILE` and restore discovery with `setup --tool NAME --reset`.
+- Use the same path selection for diagnostics, login, fixes, scaling and engine identity checks. Stale overrides stop that tool instead of switching executables.
+- Publish a [feature inventory](docs/features.md), [CLI reference](docs/manual.md), [task recipes](docs/how-to.md) and [tool guide](docs/tools.md) in English and Russian. [Документация на русском](docs/features.ru.md).
+
 ## 2.1.0
 
 - Start 24 guided dialogs from English or Russian chat, including team investigations, incidents, CI reports, release checklists, Deployment scaling, Dockerfile fixes and session management. See [English](docs/workflows.md) or [Русский](docs/workflows.ru.md).

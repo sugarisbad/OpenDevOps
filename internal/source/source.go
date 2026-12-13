@@ -83,7 +83,11 @@ func (b *buffer) Write(p []byte) (int, error) {
 func run(ctx context.Context, tool string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, tool, args...)
+	path, err := executable(tool)
+	if err != nil {
+		return "", err
+	}
+	cmd := exec.CommandContext(ctx, path, args...)
 	var defaults config.Settings
 	if tool == "kubectl" || tool == "helm" {
 		if path, err := config.Path(); err == nil {
@@ -97,7 +101,7 @@ func run(ctx context.Context, tool string, args ...string) (string, error) {
 	cmd.WaitDelay = 2 * time.Second
 	var stdout, stderr buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	err := cmd.Run()
+	err = cmd.Run()
 	if ctx.Err() != nil {
 		return "", fmt.Errorf("%s: %w", tool, ctx.Err())
 	}
@@ -137,21 +141,26 @@ func Login(ctx context.Context, provider string, s config.Settings) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	var cmd *exec.Cmd
+	var args []string
 	switch provider {
 	case "aws":
 		if s.AWSProfile == "" {
 			return errors.New("missing AWS profile")
 		}
-		cmd = exec.CommandContext(ctx, "aws", "configure", "sso", "--profile", s.AWSProfile)
+		args = []string{"configure", "sso", "--profile", s.AWSProfile}
 	case "gcloud":
 		if s.GCPProject == "" {
 			return errors.New("missing Google Cloud project")
 		}
-		cmd = exec.CommandContext(ctx, "gcloud", "auth", "login", "--project="+s.GCPProject)
+		args = []string{"auth", "login", "--project=" + s.GCPProject}
 	default:
 		return errors.New("unknown provider")
 	}
+	path, err := executable(provider)
+	if err != nil {
+		return err
+	}
+	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stderr, os.Stderr
 	cmd.Env = cloudEnv(config.Settings{})
 	return cmd.Run()

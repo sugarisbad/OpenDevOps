@@ -13,6 +13,8 @@ on:
       - cmd/opendevops/scale*.go
       - cmd/opendevops/team*.go
       - cmd/opendevops/main.go
+      - cmd/opendevops/setup.go
+      - cmd/opendevops/tools*.go
       - internal/analysis/**
       - internal/change/**
       - internal/config/**
@@ -23,6 +25,7 @@ on:
       - internal/source/scale*.tf
       - internal/source/scale*.yml
       - internal/source/source.go
+      - internal/source/tools*.go
       - go.mod
       - go.sum
   pull_request:

@@ -1,6 +1,6 @@
-# Upgrade to v2.1.0
+# Upgrade to v2.2.0
 
-From v2.0.0, replace the binary as below. [Guided chat](workflows.md) adds `/do` and natural-language dialogs. If your model server only supports one tool, use regular chat or `/do NAME`. To revert to [v2.0.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.0.0), use that tag, filenames and checksums with the same installation method. The Go path stays on `/v2`.
+From v2.1.0, replace the binary as below and run `opendevops setup --tools`. The new [tool check](tools.md) appears once on a bare interactive launch. Press Enter to accept discovery. Older versions ignore `tools.json` and rely on `PATH`. To revert to [v2.1.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.1.0), use that tag, filenames and checksums with the same installation method. The Go path stays on `/v2`.
 
 **No configuration migration is required.** v2 preserves existing CLI flags, exit codes and JSON report fields. Use the same OS account and leave your preferences (`config.json`), audit log (`changes.jsonl`) and [session snapshots](sessions.md) (`sessions/`) in their [existing directory](setup.md#cloud-authentication). Saved keys stay in the OS credential store. You can skip the setup wizard.
 
@@ -18,10 +18,10 @@ Starting with v1.1, a bare terminal launch opens [chat](chat.md); run `opendevop
 
 | Current installation | Action |
 |---|---|
-| Debian / Ubuntu package | Follow the [Linux package instructions](linux.md#debian-and-ubuntu) for `opendevops_2.1.0_ARCH.deb`. Verify against `SHA256SUMS-deb` and install over the existing package with APT. |
-| Standalone Linux | Repeat the [standalone install](linux.md#standalone-binary-no-root-required) for v2.1.0 in the original directory. |
+| Debian / Ubuntu package | Follow the [Linux package instructions](linux.md#debian-and-ubuntu) for `opendevops_2.2.0_ARCH.deb`. Verify against `SHA256SUMS-deb` and install over the existing package with APT. |
+| Standalone Linux | Repeat the [standalone install](linux.md#standalone-binary-no-root-required) for v2.2.0 in the original directory. |
 | Standalone macOS or Windows | Run the [macOS](support.md#macos) or [Windows](support.md#windows-amd64) block. Adjust the destination if your old copy is elsewhere. Both blocks verify `SHA256SUMS` before replacement. |
-| Go | With Go 1.26.0+, run `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.1.0` using the same `GOBIN`. |
+| Go | With Go 1.26.0+, run `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.2.0` using the same `GOBIN`. |
 
 ## Verify offline
 
@@ -33,7 +33,7 @@ opendevops setup --status
 echo 'Warning: ImagePullBackOff' | opendevops diagnose --file - --json --fail-on-finding
 ```
 
-Expect `opendevops 2.1.0` and the same configuration path, saved defaults and key source as before. Status does not check the key. The last command deliberately returns **1** with `POD002` in `findings`. Check `$?` in Bash/zsh or `$LASTEXITCODE` in PowerShell immediately afterward. Omit `--fail-on-finding` for exit `0` with the same finding.
+Expect `opendevops 2.2.0` and the same configuration path, saved defaults and key source as before. Status does not check the key. The last command deliberately returns **1** with `POD002` in `findings`. Check `$?` in Bash/zsh or `$LASTEXITCODE` in PowerShell immediately afterward. Omit `--fail-on-finding` for exit `0` with the same finding.
 
 To check the new command without credentials, try the [offline incident preview](automation.md#preview-an-incident). Expect `command: incident`, `status: preview` and exit `0`.
 

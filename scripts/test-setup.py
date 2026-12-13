@@ -11,6 +11,10 @@ import time
 
 
 PROMPTS = (
+    (b"Tool name to configure", b"helm\n"),
+    (b"Absolute path to helm", b"relative/helm\n"),
+    (b"enter an absolute local path", b"/bin/false\n"),
+    (b"Updated helm.", b"\n"),
     (b"OpenAI API key", b"\n"),
     (b"AWS profile name", b"team\n"),
     (b"Configure this profile", b"\n"),
@@ -69,6 +73,8 @@ def launch(home, first_run):
 with tempfile.TemporaryDirectory() as home:
     launch(home, first_run=True)
     config = Path(home, "opendevops", "config.json")
+    if json.loads(config.with_name("tools.json").read_text()) != {"helm": "/bin/false"}:
+        raise AssertionError("Expected the explicit Helm override only")
     if json.loads(config.read_text(encoding="utf-8")) != {"aws_profile": "team"}:
         raise AssertionError("Expected only the AWS profile in config.json")
     launch(home, first_run=False)

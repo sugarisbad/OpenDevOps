@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test a native standalone release and an in-place upgrade from v2.0.0."""
+"""Test a native standalone release and an in-place upgrade from v2.1.0."""
 
 import argparse
 import hashlib
@@ -17,15 +17,15 @@ import urllib.request
 from fix_fixture import fix_fixture
 
 
-BASE_VERSION = "2.0.0"
+BASE_VERSION = "2.1.0"
 BASE_URL = f"https://github.com/sugarisbad/OpenDevOps/releases/download/v{BASE_VERSION}"
-# Pinned from the published v2.0.0/SHA256SUMS, independent of the candidate.
+# Pinned from v2.1.0/SHA256SUMS, independent of the candidate.
 BASE_HASHES = {
-    "linux-amd64": "d04e90c57e1ae83cfb3119b8761fa43def247f8d3e1c599e4d4ec5b830825729",
-    "linux-arm64": "8feafa9f48a53329d8f1c06663cd67b90369bdf4a0bb674308a18736da2ea859",
-    "darwin-amd64": "dda71e0090710b38dff8026fdf055893edb9d6d408659537f5e07cd671ff1061",
-    "darwin-arm64": "1998fe8082c611f7df62e93a921e96fbd10029b561a2a263d5fc19133d3b8e9d",
-    "windows-amd64": "3a2a8c2cd421cca0cc15497c07f34331895de17a8677b42fa4805012fb228d51",
+    "linux-amd64": "e3b039f3db4ed826d11002bb9eccf7cbce865a051369f82117f050149b522319",
+    "linux-arm64": "2b46e2646aa6ac06efbb94a84a5178e219dd95d8c5caba8a3a1c018c8b494b3d",
+    "darwin-amd64": "ecd0771585a21f57c66eacaaa08cb15be31416ca6ef11a84961b974c40ae9967",
+    "darwin-arm64": "b20d5164fb7e4e53cab12c17ed0906b839c131f85a948d2b9121c82b490fdaef",
+    "windows-amd64": "f08dba43b308f0b9b321c0eebe4d81220362f6294e7995808c60e5f365417315",
 }
 FIXTURE = Path(__file__).resolve().parents[1] / "examples" / "rollout.log"
 
@@ -307,7 +307,15 @@ def main():
         clean.install(candidate, args.version)
         clean.check_status()
         fix_args, verify_fix = fix_fixture(clean.home)
-        clean.env["PATH"] = str(Path(shutil.which("git")).parent)
+        tool_settings = clean.settings.with_name("tools.json")
+        status = clean.run("setup", "--tools")
+        if not all(name in status for name in ("kubectl", "helm", "git", "ssh")) or tool_settings.exists():
+            raise AssertionError("Expected read-only tool discovery")
+        clean.run("setup", "--tool", "git", "--path", "relative/git", exit_code=2)
+        git = str(Path(shutil.which("git")).absolute())
+        clean.run("setup", "--tool", "git", "--path", git)
+        if json.loads(tool_settings.read_text(encoding="utf-8")) != {"git": git}:
+            raise AssertionError("Expected only the explicit Git override")
         fix = json.loads(clean.run(*fix_args, "--json"))
         verify_fix(fix)
         if clean.run(*fix_args, "--patch") != fix["diff"].strip():
@@ -317,6 +325,9 @@ def main():
         if "OpenDevOps fix | tested" not in result or fix["diff"].strip() not in result:
             raise AssertionError("Chat did not test the same change against the committed Dockerfile")
         verify_fix(fix)
+        clean.run("setup", "--tool", "git", "--reset")
+        if json.loads(tool_settings.read_text(encoding="utf-8")) != {}:
+            raise AssertionError("Git override was not reset")
         if clean.settings.exists() or clean.audit.exists():
             raise AssertionError("Clean install unexpectedly created settings or audit data")
         previous = previous_binary(native, name)
@@ -330,7 +341,7 @@ def main():
         "six cloud inventories replayed with redaction and finding gate; "
         "Linux service, root disk and pressure replay verified; "
         "rollout POD002 + HELM001 (exit 0, gated 1); direct, Terraform and Ansible scale previews; "
-        "tested a Dockerfile pin without editing the index or working tree; "
+        "verified tool discovery, explicit Git path and reset; tested a Dockerfile pin without editing the index or working tree; "
         "verified team refusal, three specialist assignments, cross-role correlation, "
         "bilingual incident and team dialogs, a chat Dockerfile fix and snapshot remediation denial."
     )

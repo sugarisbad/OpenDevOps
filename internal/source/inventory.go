@@ -3,7 +3,6 @@ package source
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"regexp"
@@ -123,7 +122,11 @@ func Inventory(ctx context.Context, provider string, scope CloudScope) (string, 
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, tool, args...)
+	path, err := executable(tool)
+	if err != nil {
+		return "", err
+	}
+	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Env = inventoryEnv(provider)
 	if tool == "openstack" {
 		// OpenStack searches the working directory before user configuration.
@@ -142,9 +145,6 @@ func Inventory(ctx context.Context, provider string, scope CloudScope) (string, 
 	}
 	if stdout.overflow || stderr.overflow {
 		return "", errors.New("cloud inventory output exceeds 2 MiB; narrow the scope")
-	}
-	if errors.Is(err, exec.ErrNotFound) {
-		return "", fmt.Errorf("%s CLI not found on PATH", tool)
 	}
 	if err != nil {
 		return "", errors.New("cannot read cloud inventory; check the provider CLI, scope and read permissions")

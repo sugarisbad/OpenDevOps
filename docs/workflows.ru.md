@@ -1,27 +1,27 @@
 # Как пользоваться OpenDevOps в чате
 
-[English](workflows.md) · Русский · [На главную](../README.md)
+[English](workflows.md) · Русский · [Справочник](manual.ru.md) · [Поиск программ](tools.ru.md) · [На главную](../README.md)
 
 ## Установка и первый запуск
 
-Скачайте [версию 2.1.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.1.0) для своей системы. Для Windows нужен `opendevops-windows-amd64.exe`, для macOS — `darwin-arm64` на Apple Silicon или `darwin-amd64` на Intel. Для Linux есть исполняемые файлы и пакеты `.deb` под AMD64 и ARM64. Сверьте SHA-256 с `SHA256SUMS`, для пакетов — с `SHA256SUMS-deb`. Готовые команды: [Windows](support.md#windows-amd64) · [macOS](support.md#macos) · [Linux](linux.md).
+Скачайте [версию 2.2.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.2.0) для своей системы. Для Windows нужен `opendevops-windows-amd64.exe`, для macOS — `darwin-arm64` на Apple Silicon или `darwin-amd64` на Intel. Для Linux есть исполняемые файлы и пакеты `.deb` под AMD64 и ARM64. Сверьте SHA-256 с `SHA256SUMS`, для пакетов — с `SHA256SUMS-deb`. [Готовые команды установки](how-to.ru.md).
 
 Если установлен Go 1.26 или новее и каталог с программами Go добавлен в `PATH`, можно установить так:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.1.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.2.0
 opendevops version
 opendevops chat --provider offline
 ```
 
-Ожидаемая версия — `opendevops 2.1.0`. Если запускаете скачанный файл прямо из PowerShell, вместо `opendevops` пишите `.\opendevops-windows-amd64.exe`. Приглашения CLI на английском, запросы можно писать на русском. После `>` введите `Покажи версию программы`, затем `/do` для списка сценариев. Выход — `/exit`.
+Ожидаемая версия — `opendevops 2.2.0`. Если запускаете скачанный файл прямо из PowerShell, вместо `opendevops` пишите `.\opendevops-windows-amd64.exe`. Приглашения CLI на английском, запросы можно писать на русском. После `>` введите `Покажи версию программы`, затем `/do` для списка сценариев. Выход — `/exit`.
 
 ## Попробовать без кластера, модели и ключей
 
-`offline` отключает модель. При работе с реальной инфраструктурой программа всё равно может обратиться к ней после подтверждения. Для тренировки используйте примеры: [скачайте архив](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.1.0.zip), распакуйте и откройте терминал в папке, где лежит каталог `examples`. Если есть Git, вместо скачивания архива выполните первые две команды:
+`offline` отключает модель. При работе с реальной инфраструктурой программа всё равно может обратиться к ней после подтверждения. Для тренировки используйте примеры: [скачайте архив](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.2.0.zip), распакуйте и откройте терминал в папке, где лежит каталог `examples`. Если есть Git, вместо скачивания архива выполните первые две команды:
 
 ```sh
-git clone --branch v2.1.0 --depth 1 https://github.com/sugarisbad/OpenDevOps.git
+git clone --branch v2.2.0 --depth 1 https://github.com/sugarisbad/OpenDevOps.git
 cd OpenDevOps
 opendevops chat --provider offline --snapshots examples/rollout --namespace staging
 ```
@@ -34,7 +34,7 @@ opendevops chat --provider offline --snapshots examples/rollout --namespace stag
 | `Проверь CI` | `examples/ci/failed.json` → `yes` | Две задачи завершились ошибкой или по тайм-ауту, одна отменена |
 | `Проверь файл с логами` | `examples/rollout.log` → `yes` | `POD002`: не удалось получить образ |
 | `Проверь сохранённый патч` | `file` → `examples/deployment.diff` → `yes` | Замечания к изменениям |
-| `Составь чек-лист релиза` | `v2.1.0` → `file` → `examples/deployment.diff` → `yes` | Чек-лист в Markdown без публикации релиза |
+| `Составь чек-лист релиза` | `v2.2.0` → `file` → `examples/deployment.diff` → `yes` | Чек-лист в Markdown без публикации релиза |
 | `Запусти команду специалистов` | `pods,events,releases` → `yes` | Сводный отчёт по развёртыванию |
 | `Разбери инцидент` | `checkout` → `2` → `3` → `pods,events,releases` → `yes` | `diagnosed`: задано две реплики, до цели не хватает одной |
 

@@ -64,11 +64,15 @@ func (s Settings) Save(path string) error {
 	if err := s.Validate(); err != nil {
 		return err
 	}
+	return saveJSON(path, s)
+}
+
+func saveJSON(path string, value any) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(s, "", "  ")
+	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
 		return err
 	}

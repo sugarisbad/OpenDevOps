@@ -314,8 +314,15 @@ def traced_kubectl(env, name, *, fail_verification=False):
     wrapper.chmod(0o700)
     trace = wrapper.with_suffix(".jsonl")
     trace.touch()
-    wrapped = {**env, "REAL_KUBECTL": shutil.which("kubectl", path=env["PATH"]),
-               "PATH": f"{wrapper.parent}:{env['PATH']}"}
+    wrapped = {**env, "REAL_KUBECTL": shutil.which("kubectl", path=env["PATH"])}
+    override = name.startswith("chat-")
+    if override:
+        # Leave the real kubectl first on PATH. Only the saved override can
+        # produce the expected trace of reviewed reads and conditional writes.
+        subprocess.run(["./opendevops", "setup", "--tool", "kubectl", "--path", wrapper],
+                       env=env, check=True, timeout=10)
+    else:
+        wrapped["PATH"] = f"{wrapper.parent}:{env['PATH']}"
     if fail_verification:
         wrapped["FAIL_VERIFICATION"] = "1"
     try:
@@ -325,6 +332,10 @@ def traced_kubectl(env, name, *, fail_verification=False):
             if path.exists():
                 print("Test cluster diagnostics:", path.read_text())
         raise
+    finally:
+        if override:
+            subprocess.run(["./opendevops", "setup", "--tool", "kubectl", "--reset"],
+                           env=env, check=True, timeout=10)
 
 
 def check_rollback(calls):

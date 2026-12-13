@@ -84,11 +84,21 @@ The [native installation test](../scripts/test-install.py) checks that a default
 
 A Windows smoke test used v1.2.0 to configure the local server above in a temporary profile. The v1.3.0 candidate saved an offline investigation of `Почему упал деплой?` and resumed it in a separate process. Qwen answered `Which historical findings should I recheck?` with only `Prioritize read-only verification.` (136 input and 7 output tokens). This verified the connection but gave no finding-specific advice. A confirmed offline `/rerun` showed `HELM001`, `POD001` and `POD003` each at `1 -> 1`. The saved provider configuration remained byte-identical.
 
+## Local tool discovery
+
+Run `go test -count=1 -run 'Tool|Override' ./internal/source ./cmd/opendevops`. These tests use temporary directories, invalid and stale paths, and a stand-in executable. They check the selection order, configuration boundaries and the client identity used in scale reviews. An unavailable override must stop the operation even when another copy is discoverable.
+
+On Linux, build `go build -o opendevops ./cmd/opendevops` and run `python3 scripts/test-setup.py`. The pseudo-terminal test supplies a relative path, corrects it, saves one override and launches the CLI again to ensure the tool prompt does not repeat. The [native install suite](../scripts/test-install.py) uses a Git override for the Dockerfile tests and checks reset. In the [kind suite](../scripts/test-scale.py) a tracing `kubectl` override takes precedence over the real `kubectl` on `PATH` for the three chat scenarios.
+
+Discovery only checks files. This is not a compatibility test for every client version or an authentication check for a user's cluster or cloud account.
+
 ## Conversational workflows
 
 Run `go test -count=1 -run 'Workflow|ChatScale|ChatReport|ChatFix|ChatSettings' ./internal/planner ./internal/advisor ./cmd/opendevops`. [Bilingual cases](../internal/planner/workflows_test.go) exercise 24 dialog names and unrelated or negated phrases. The [CLI tests](../cmd/opendevops/chat_workflows_test.go) check that explicit fields override prose, snapshot chats block scaling, and an inspection cannot escalate to a dialog on a later turn. The provider tests reject mixed, duplicate and parameter-bearing proposals.
 
-The [native acceptance suite](../scripts/test-install.py) runs Russian and English dialogs in one process, verifies a Dockerfile proposal against committed content and checks upgrades from v2.0.0. The [kind driver](../scripts/test-scale.py) traces three chat paths: decline before any live read, decline the exact review after one read, and approve a verified conditional scale from two to three desired replicas. These test operator controls, not pod readiness.
+The [native acceptance suite](../scripts/test-install.py) runs Russian and English dialogs in one process, verifies a Dockerfile proposal against committed content and checks upgrades from v2.1.0. The [kind driver](../scripts/test-scale.py) traces three chat paths: decline before any live read, decline the exact review after one read, and approve a verified conditional scale from two to three desired replicas. These test operator controls, not pod readiness.
+
+**v2.1.0 results:** [All three kind chat scenarios](https://github.com/sugarisbad/OpenDevOps/actions/runs/49126066594) and [five native upgrades from v2.0.0](https://github.com/sugarisbad/OpenDevOps/actions/runs/49126144837) passed.
 
 On Windows, a local llama.cpp server with Qwen2.5 0.5B Instruct Q4_K_M (4,096 context, temperature zero) proposed the scale dialog from an English `/agent` request and the CI dialog from a Russian one. The operator declined the live read and supplied `examples/ci/failed.json` for the CI report. Normal model routing also proposed scaling. Both walkthrough tables were replayed offline. These are smoke tests, not estimates of accuracy on arbitrary requests. No live OpenAI generation was tested.
 

@@ -39,7 +39,7 @@ opendevops change scale --engine terraform --context lab --namespace staging --n
 opendevops change scale --engine ansible --context lab --namespace staging --name checkout --from 2 --to 3 --json
 ```
 
-For a live review, install `kubectl` and the selected tool on a trusted `PATH`. Use a stable Terraform 1.x release or `ansible-playbook` from ansible-core 2.20+ on a supported Unix controller. On Windows, use Terraform natively or run the Linux CLI and Ansible together in WSL. Replace the sample target with your own, then add `--run` to **one** command.
+For a live review, install `kubectl` and the selected tool and check [their paths](tools.md). Use a stable Terraform 1.x release or `ansible-playbook` from ansible-core 2.20+ on a supported Unix controller. On Windows, use Terraform natively or run the Linux CLI and Ansible together in WSL. Replace the sample target with your own, then add `--run` to **one** command.
 
 | Engine | Before approval | After approval |
 |---|---|---|
