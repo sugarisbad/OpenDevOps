@@ -3,7 +3,7 @@
 [![CI](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml/badge.svg)](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-**Describe a deployment problem in your terminal and review the checks before they run.** OpenDevOps connects Kubernetes and Helm evidence with Prometheus, Loki and Grafana. It also checks Git, Docker, Terraform, OpenTofu, Ansible, Argo CD and Flux. Use offline checks, your own local model or OpenAI.
+**Describe a deployment problem in your terminal and review the checks before they run.** OpenDevOps checks [cloud VMs](docs/cloud.md), connects Kubernetes and Helm evidence with Prometheus, Loki and Grafana, and inspects Git, Docker, Terraform, OpenTofu, Ansible, Argo CD and Flux. Use offline checks, your own local model or OpenAI.
 
 [Install](#install) · [First-run setup](docs/setup.md) · [Controlled changes](docs/changes.md) · [Maintainer automation](docs/automation.md) · [Infrastructure and GitOps](docs/infrastructure.md) · [Roadmap](ROADMAP.md)
 
@@ -54,6 +54,17 @@ opendevops chat --provider offline --resume ID --snapshots examples/rollout --na
 ```
 
 Type `/history` to see the recorded findings or `/rerun` to compare them with a freshly confirmed report. With a model selected, `/ask` can explain the last report. [Local snapshots](docs/sessions.md) are opt-in, expire after seven days by default and contain no transcript, targets or approvals.
+
+## Check virtual machines across clouds
+
+Use AWS, Google Cloud, Azure, Yandex Cloud, Selectel and VK Cloud in one investigation or select just the providers you need. Try the [sample inventories](examples/cloud) from a checkout:
+
+```sh
+opendevops chat --provider offline --cloud-snapshots examples/cloud "Check Yandex Cloud, Selectel and VK Cloud"
+opendevops plan --cloud-snapshots examples/cloud --run --json "Check VMs"
+```
+
+Confirm each plan with `yes`. The first reports two providers with failed VMs and one with an unknown state. The second covers all six providers. For live checks, [sign in with the provider CLI and supply explicit scope flags](docs/cloud.md).
 
 ## Match metrics and logs to a rollout
 
@@ -137,7 +148,7 @@ The Helm timeout is the last error in the log. The earlier image pull failure gi
 
 ## Install
 
-Download [v1.4.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.4.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
+Download [v1.5.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.5.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
 
 ### Linux
 
@@ -145,13 +156,13 @@ No Go toolchain is required. Choose your architecture with `uname -m`.
 
 | Architecture | Debian / Ubuntu | Standalone Linux |
 |---|---|---|
-| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.4.0/opendevops_1.4.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.4.0/opendevops-linux-amd64) |
-| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.4.0/opendevops_1.4.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.4.0/opendevops-linux-arm64) |
+| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.5.0/opendevops_1.5.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.5.0/opendevops-linux-amd64) |
+| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.5.0/opendevops_1.5.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.5.0/opendevops-linux-arm64) |
 
 On Debian or Ubuntu, run these commands from the directory containing the downloaded package:
 
 ```sh
-sudo apt install "./opendevops_1.4.0_$(dpkg --print-architecture).deb"
+sudo apt install "./opendevops_1.5.0_$(dpkg --print-architecture).deb"
 opendevops version
 ```
 
@@ -160,7 +171,7 @@ See the [Linux installation guide](docs/linux.md) for checksum verification, a s
 ### Go
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.4.0
+go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.5.0
 opendevops version
 ```
 

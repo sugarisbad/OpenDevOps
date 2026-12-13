@@ -1,0 +1,11 @@
+{
+  "InstanceStatuses": [
+    {
+      "InstanceId": "synthetic-private",
+      "InstanceState": {"Name": "running"},
+      "InstanceStatus": {"Status": "ok"},
+      "SystemStatus": {"Status": "impaired"}
+    },
+    {"InstanceState": {"Name": "stopped"}}
+  ]
+}

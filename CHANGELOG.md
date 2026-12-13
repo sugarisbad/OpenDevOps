@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- Inspect [VM inventories](docs/cloud.md) for AWS, Google Cloud, Azure, Yandex Cloud, Selectel and VK Cloud using explicit scopes and provider-managed authentication. Replay saved responses with `--cloud-snapshots DIR`.
+- Select providers in English or Russian in `plan` and chat, including scoped agent investigations. Preview the targets and confirm before collection.
+- Report VM state counts in `inventory`, with `CLOUD001` for failures and `CLOUD002` for unknown states. Keep raw resources out of model requests and saved sessions. See [upgrade and rollback](docs/migration.md).
+
 ## 1.4.0
 
 - Add read-only [Prometheus, Loki and Grafana checks](docs/observability.md) to `plan`, chat and agent investigations. Preview the scope and confirm each batch. Replay saved responses with `--snapshots` and `--until`.

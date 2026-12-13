@@ -59,6 +59,7 @@
         "findings": { "$ref": "#/$defs/findings" },
         "evidence": { "$ref": "#/$defs/evidence" },
         "telemetry": { "$ref": "#/$defs/telemetry" },
+        "inventory": { "$ref": "#/$defs/inventory" },
         "terraform": { "$ref": "#/$defs/actions" },
         "opentofu": { "$ref": "#/$defs/actions" },
         "comparison": { "$ref": "#/$defs/comparison" },
@@ -204,12 +205,32 @@
             "enum": [
               "git", "docker", "pods", "events", "releases", "terraform",
               "opentofu", "ansible", "argocd", "flux", "helmrelease",
-              "prometheus", "loki", "grafana"
+              "prometheus", "loki", "grafana",
+              "aws", "gcp", "azure", "yandex", "selectel", "vk"
             ]
           },
           "target": { "type": "string" },
           "status": { "enum": ["planned", "ok", "failed", "skipped"] },
           "error": { "type": "string" }
+        }
+      }
+    },
+    "vmCount": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "inventory": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "required": ["provider", "total", "running", "stopped", "transitional", "failed", "unknown"],
+        "properties": {
+          "provider": { "enum": ["aws", "gcp", "azure", "yandex", "selectel", "vk"] },
+          "total": { "$ref": "#/$defs/vmCount" },
+          "running": { "$ref": "#/$defs/vmCount" },
+          "stopped": { "$ref": "#/$defs/vmCount" },
+          "transitional": { "$ref": "#/$defs/vmCount" },
+          "failed": { "$ref": "#/$defs/vmCount" },
+          "unknown": { "$ref": "#/$defs/vmCount" }
         }
       }
     },

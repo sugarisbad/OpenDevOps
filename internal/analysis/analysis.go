@@ -46,6 +46,8 @@ var summaryTitles = map[string]string{
 	"OBS001":    "Prometheus reported a failed target scrape",
 	"OBS002":    "Loki returned error-pattern log lines",
 	"OBS003":    "Pod symptoms, scrape failures and error-pattern logs match by pod name",
+	"CLOUD001":  "Cloud VM inventory contains failed or impaired instances",
+	"CLOUD002":  "Cloud VM inventory contains instances with unknown status",
 }
 
 var reviewRules = []rule{

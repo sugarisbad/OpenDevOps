@@ -18,6 +18,7 @@ func TestEvaluation(t *testing.T) {
 		Patch                               bool
 		Rollout                             bool
 		Namespace                           string
+		Provider                            string
 		Want                                []string
 	}
 	if err := json.Unmarshal(raw, &cases); err != nil {
@@ -55,6 +56,10 @@ func TestEvaluation(t *testing.T) {
 				var infra Infrastructure
 				var err error
 				switch c.Adapter {
+				case "cloud":
+					var inventory Inventory
+					inventory, err = ParseInventory(c.Provider, load(c.File+"/"+c.Provider+".json"))
+					findings = inventory.Findings()
 				case "telemetry":
 					var cluster Cluster
 					if c.Rollout {

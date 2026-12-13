@@ -17,7 +17,7 @@ import (
 	"github.com/sugarisbad/OpenDevOps/internal/source"
 )
 
-const version = "1.4.0"
+const version = "1.5.0"
 
 const usage = `OpenDevOps — review changes and diagnose deployment failures
 
@@ -30,6 +30,7 @@ Usage:
   opendevops setup [--status | --remove-key | --provider local --model ID [--url URL]]
   opendevops plan [--run] [--context NAME | --snapshots DIR] [--namespace NS] "REQUEST"
   opendevops plan --prometheus URL --loki URL --grafana URL --namespace NS "Check Prometheus, Loki and Grafana"
+  opendevops plan --cloud-snapshots DIR "Check AWS, Google Cloud, Azure, Yandex Cloud, Selectel and VK Cloud"
   opendevops change scale --context NAME --namespace NS --name DEPLOYMENT --from N --to N [--run]
   opendevops terraform --file PLAN.json [--compare TOFU.json]
   opendevops opentofu --file PLAN.json

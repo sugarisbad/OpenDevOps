@@ -160,6 +160,17 @@ def check_history(cli):
 
 
 def check_commands(cli):
+    cloud = json.loads(cli.run(
+        "plan", "--cloud-snapshots", str(FIXTURE.parent / "cloud"), "--run", "--json",
+        "--fail-on-finding", "Check AWS, Google Cloud, Azure, Yandex Cloud, Selectel and VK Cloud",
+        input_text="yes\n", expected_prompt="Type yes", exit_code=1,
+    ))
+    counts = [(r["provider"], r["total"], r["failed"], r["unknown"]) for r in cloud["inventory"]]
+    if counts != [("aws", 2, 1, 0), ("gcp", 3, 0, 0), ("azure", 2, 1, 0),
+                  ("yandex", 3, 1, 0), ("selectel", 3, 1, 0), ("vk", 3, 0, 1)]:
+        raise AssertionError("Unexpected six-provider VM inventory")
+    if "synthetic-private" in json.dumps(cloud) or [f["id"] for f in cloud["findings"]] != ["CLOUD001"] * 4 + ["CLOUD002"]:
+        raise AssertionError("Raw inventory in report or unexpected cloud findings")
     observed = json.loads(cli.run(
         "plan", "--snapshots", str(FIXTURE.parent / "rollout"), "--namespace", "staging",
         "--until", "2026-01-15T12:15:00Z", "--run", "--json", "Check rollout, Prometheus, Loki and Grafana",
@@ -246,6 +257,7 @@ def main():
         "upgrade (both SHA-256 verified); preferences and audit preserved; "
         "opt-in chat history saved, resumed with fresh approval required, and deleted; "
         "Prometheus, Loki and Grafana replay correlated with pod evidence; "
+        "six cloud inventories replayed with redaction and finding gate; "
         "rollout POD002 + HELM001 (exit 0, gated 1); scale dry run 2 -> 3 (preview)."
     )
     print(evidence)
