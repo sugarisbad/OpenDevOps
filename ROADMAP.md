@@ -1,6 +1,6 @@
 # OpenDevOps roadmap
 
-**Next: [v0.2.0 — Read-only task planning](https://github.com/sugarisbad/OpenDevOps/issues/1).** A maintainer should be able to ask why a deployment failed, inspect the proposed checks and get one report across tools.
+**Next: [v0.3.0 — Infrastructure as code and GitOps](https://github.com/sugarisbad/OpenDevOps/issues/2).** Compare planned changes and explain drift across infrastructure and application deployments.
 
 Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones) to find a release. Each tracking issue has an editable task list. Check off work there as it merges and update this list at release time. Versions indicate intended order, not deadlines.
 
@@ -11,15 +11,15 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 - [x] Export JSON, set CI exit codes and offer optional OpenAI guidance.
 - [x] Publish [offline evaluations](docs/evaluations.md) and builds for Linux, macOS and Windows.
 
-## Next · [v0.2.0 — Read-only task planning](https://github.com/sugarisbad/OpenDevOps/milestone/2) · [Track #1](https://github.com/sugarisbad/OpenDevOps/issues/1)
+## Shipped · [v0.2.0 — Read-only task planning](https://github.com/sugarisbad/OpenDevOps/releases/tag/v0.2.0) · [#1](https://github.com/sugarisbad/OpenDevOps/issues/1)
 
-- [ ] Translate a natural-language request into typed checks with explicit targets.
-- [ ] Preview the plan and ask for confirmation before collecting from multiple tools.
-- [ ] Correlate pod events, container exit reasons and Helm revisions.
-- [ ] Summarize a Terraform plan from JSON.
-- [ ] Test cancellation and partial failures offline.
+- [x] Translate a natural-language request into typed checks with explicit targets.
+- [x] Preview the plan and ask for confirmation before collecting from multiple tools.
+- [x] Correlate pod events, container exit reasons and Helm revisions.
+- [x] Summarize a Terraform plan from JSON.
+- [x] Test cancellation and partial failures offline.
 
-## [v0.3.0 — Infrastructure as code and GitOps](https://github.com/sugarisbad/OpenDevOps/milestone/3) · [Track #2](https://github.com/sugarisbad/OpenDevOps/issues/2)
+## Next · [v0.3.0 — Infrastructure as code and GitOps](https://github.com/sugarisbad/OpenDevOps/milestone/3) · [Track #2](https://github.com/sugarisbad/OpenDevOps/issues/2)
 
 - [ ] Compare Terraform and OpenTofu actions without exposing sensitive values.
 - [ ] Identify changed and failed tasks in Ansible check-mode reports.

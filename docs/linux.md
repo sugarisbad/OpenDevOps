@@ -1,6 +1,6 @@
 # Install OpenDevOps on Linux
 
-The [v0.1.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v0.1.0) supports 64-bit x86 and ARM Linux. Both installation methods use the same static executable. Run the snippet for your distribution in Bash. It downloads into a temporary directory, verifies the SHA-256 checksum and removes the temporary files on exit.
+The [v0.2.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v0.2.0) supports 64-bit x86 and ARM Linux. Both installation methods use the same static executable. Run the snippet for your distribution in Bash. It downloads into a temporary directory, verifies the SHA-256 checksum and removes the temporary files on exit.
 
 ## Debian and Ubuntu
 
@@ -10,8 +10,8 @@ The [v0.1.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v0.1.
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   cd "$tmp"
-  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v0.1.0
-  file="opendevops_0.1.0_$(dpkg --print-architecture).deb"
+  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v0.2.0
+  file="opendevops_0.2.0_$(dpkg --print-architecture).deb"
   curl -fsSLo "$file" "$url/$file"
   curl -fsSLo SHA256SUMS-deb "$url/SHA256SUMS-deb"
   awk -v file="$file" '$2 == file' SHA256SUMS-deb | sha256sum --check
@@ -34,7 +34,7 @@ This installs `/usr/bin/opendevops`. To remove the package, run `sudo apt remove
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   cd "$tmp"
-  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v0.1.0
+  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v0.2.0
   file="opendevops-linux-$arch"
   curl -fsSLo "$file" "$url/$file"
   curl -fsSLo SHA256SUMS "$url/SHA256SUMS"
@@ -53,4 +53,4 @@ opendevops version
 printf '%s\n' 'Warning: ImagePullBackOff' | opendevops diagnose --file -
 ```
 
-Expect `opendevops 0.1.0` and a `POD002` finding. These checks do not require a cluster or an API key. For live checks, install the relevant tool (`git`, `docker`, `kubectl` or `helm`) and configure its context.
+Expect `opendevops 0.2.0` and a `POD002` finding. These checks do not require a cluster or an API key. For live checks, install the relevant tool (`git`, `docker`, `kubectl` or `helm`) and configure its context.
