@@ -398,6 +398,16 @@ Each call accepts only a nonempty array of distinct allowed names, e.g. `{"check
 
 Newline-delimited JSON-RPC 2.0 supports `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `notifications/cancelled`. Protocols: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. Use distinct string or integer IDs, one active call. Limits: 16 KiB per message, 256 incoming messages, 16 admitted calls, 30 seconds per call, five minutes per process. See [MCP client configuration](mcp.md).
 
+## provision
+
+```text
+opendevops provision (--saved | --profile NAME --folder ID) --name NAME
+  --mode managed|k3s --zone ZONE --version VERSION --workers N --admin-cidr IPv4/32
+  [--ha] [--public-key FILE --identity FILE --known-hosts FILE] [--destroy] [--run] [--json]
+```
+
+Preview [a Yandex Cloud stack](provision.md). K3s needs all three absolute SSH paths. `--saved` imports the Yandex profile and folder. `--run` asks to check live state before a separate `approve ID`. Repeat the original arguments to resume. `--destroy` reviews teardown of resources from that stack's local journal. A cloud operation may keep running if the terminal closes.
+
 ## change scale
 
 ```text

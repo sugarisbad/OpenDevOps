@@ -18,6 +18,8 @@ import (
 const chatHelp = `Describe a read-only investigation, e.g. "Review my Git changes" or "Check Docker".
 Try "Check CI", "Create a release checklist", "Run a team investigation",
 "Investigate an incident", "Scale the deployment" or "Fix the Dockerfile".
+For Yandex Cloud, try "Provision a Kubernetes cluster" or "Destroy the cluster".
+Можно также сказать «Создай кластер Kubernetes» или «Удали кластер».
 Type /do to list dialogs. Supply targets separately; never put secrets in messages.
 Use setup --connections in a terminal, then chat --saved to attach those live targets.
 For Kubernetes, Helm or GitOps, supply a context or start chat with --snapshots DIR.

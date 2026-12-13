@@ -6,6 +6,65 @@
   "type": "object",
   "oneOf": [
     {
+      "required": ["command", "cloud", "destroy", "spec", "steps", "estimate", "status", "completed"],
+      "properties": {
+        "command": { "const": "provision" },
+        "cloud": { "const": "Yandex Cloud" },
+        "destroy": { "type": "boolean" },
+        "spec": {
+          "type": "object",
+          "required": ["profile", "folder", "name", "mode", "zone", "workers", "ha", "admin_cidr", "version"],
+          "properties": {
+            "profile": { "type": "string" },
+            "folder": { "type": "string" },
+            "name": { "type": "string" },
+            "mode": { "enum": ["managed", "k3s"] },
+            "zone": { "type": "string" },
+            "workers": { "type": "integer", "minimum": 1, "maximum": 12 },
+            "ha": { "type": "boolean" },
+            "admin_cidr": { "type": "string" },
+            "version": { "type": "string" }
+          }
+        },
+        "steps": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "required": ["key", "kind"],
+            "properties": {
+              "key": { "type": "string" },
+              "kind": { "type": "string" },
+              "zone": { "type": "string" }
+            }
+          }
+        },
+        "worker_size": { "type": "string" },
+        "zones": { "type": "array", "items": { "type": "string" } },
+        "public_ips": { "type": "string" },
+        "iam": { "type": "string" },
+        "assumptions": { "type": "string" },
+        "finish": { "type": "string" },
+        "estimate": { "type": "string" },
+        "status": { "enum": [
+          "preview", "invalid", "read_failed", "prepared", "cancelled", "expired", "declined",
+          "approved", "write_started", "write_uncertain", "rejected", "state_failed", "applied",
+          "bootstrap_started", "bootstrap_failed", "verify_failed", "verified", "destroyed"
+        ] },
+        "completed": { "type": "integer", "minimum": 0 },
+        "plan_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "kubeconfig": { "type": "string", "minLength": 1 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "verified" } } },
+          "then": { "required": ["plan_id", "kubeconfig"], "properties": { "destroy": { "const": false } } }
+        },
+        {
+          "if": { "properties": { "status": { "const": "destroyed" } } },
+          "then": { "required": ["plan_id"], "properties": { "destroy": { "const": true } } }
+        }
+      ]
+    },
+    {
       "required": ["command", "status", "from", "to", "assignments", "remediate", "replay"],
       "properties": {
         "command": { "const": "incident" },

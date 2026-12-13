@@ -32,7 +32,7 @@ func TestChatScalePreview(t *testing.T) {
 		t.Fatal("preview opened audit")
 	}
 	for _, scope := range []string{"--snapshots", "--cloud-snapshots", "--linux-snapshots"} {
-		for _, q := range []string{"Scale the deployment", "Fix the Dockerfile"} {
+		for _, q := range []string{"Scale the deployment", "Fix the Dockerfile", "Provision a cluster", "Удали кластер", "/do destroy"} {
 			_, prompt := compatRun(t, []string{"chat", "--provider", "offline", scope, "missing", q}, "yes\n", 2)
 			if !strings.Contains(prompt, "changes are disabled") || strings.Contains(prompt, "Type yes") {
 				t.Fatal(prompt)

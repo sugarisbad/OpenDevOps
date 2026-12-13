@@ -4,6 +4,8 @@
 
 OpenDevOps summarizes VM lifecycle states for one scope per provider. Inventory is **read-only**. A running VM can still have an unhealthy application.
 
+For a new environment see [provisioning in Yandex Cloud](provision.md). It uses a separate command, write permissions and an explicit plan approval.
+
 ## Try it offline
 
 From a checkout, run this example without cloud CLIs, credentials or a model:

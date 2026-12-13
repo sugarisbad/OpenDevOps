@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test a native standalone release and an in-place upgrade from v2.2.0."""
+"""Test a native standalone release and an in-place upgrade from v2.3.0."""
 
 import argparse
 import hashlib
@@ -17,15 +17,15 @@ import urllib.request
 from fix_fixture import fix_fixture
 
 
-BASE_VERSION = "2.2.0"
+BASE_VERSION = "2.3.0"
 BASE_URL = f"https://github.com/sugarisbad/OpenDevOps/releases/download/v{BASE_VERSION}"
-# Pinned from v2.2.0/SHA256SUMS, independent of the candidate.
+# Pinned from v2.3.0/SHA256SUMS, independent of the candidate.
 BASE_HASHES = {
-    "linux-amd64": "d640e58796fa2589ac59923ab9e5e0179f5757205d02dcd56f87a14c491fef39",
-    "linux-arm64": "52218984c623bd38924d45f9f6ab6eb9ca456be0f6b19b9eab454e2c953a23b6",
-    "darwin-amd64": "1e3d16439e0d6a6ba72b2e92da3736e4b8b287cc902d720e471149b7c1b4a82a",
-    "darwin-arm64": "131a10accf17b0ef83f207816f0797b22a6d65fe43d7a15e00d49daca9265d07",
-    "windows-amd64": "5367b32eddb70f7715e661f62afec2f8b61f4b30a2f36af36b77ca9cd9f55923",
+    "linux-amd64": "c880494f5aa1a990ee4f586a4c8e367aa821bc634d3c9a0f12229c4b2cb3d6df",
+    "linux-arm64": "da7b2791798cb8eeeeaa044223ea5142c742656c012a08696fb05806b9867a4c",
+    "darwin-amd64": "2587f71a9e5c8e3e9bf0bf50227523e12b1c5904052cdbb95ee0526a442beb7b",
+    "darwin-arm64": "0d9182b48be5fdf3aae1920cd3f80769bbcc3629e14255cd1ff9d89d5ab28644",
+    "windows-amd64": "b2b87305adba56585aa1bf2120abb43b1cd523605137574bb51dc95a75f627d1",
 }
 FIXTURE = Path(__file__).resolve().parents[1] / "examples" / "rollout.log"
 
@@ -171,6 +171,25 @@ def check_history_upgrade(cli, candidate, version):
     cli.run("sessions", "show", session_id, exit_code=2)
 
 
+def check_provision_previews(cli):
+    args = (
+        "provision", "--mode", "managed", "--profile", "lab", "--folder", "b1g0123456789abcdef0",
+        "--name", "demo", "--zone", "ru-central1-a", "--workers", "2",
+        "--admin-cidr", "203.0.113.8/32", "--version", "1.34", "--json",
+    )
+    create = json.loads(cli.run(*args))
+    destroy = json.loads(cli.run(*args, "--destroy"))
+    for report, deleting in ((create, False), (destroy, True)):
+        if (report["command"] != "provision" or report["status"] != "preview"
+                or report["destroy"] is not deleting or report["completed"] != 0
+                or "plan_id" in report or "kubeconfig" in report):
+            raise AssertionError(f"Unexpected offline provision preview (destroy={deleting})")
+    if not create["steps"] or destroy["steps"] != create["steps"][::-1]:
+        raise AssertionError("Destroy preview did not reverse the provisioning steps")
+    if cli.settings.with_name("stacks").exists():
+        raise AssertionError("Offline provision preview created stack state")
+
+
 def check_commands(cli):
     chat = ("chat", "--provider", "offline", "--snapshots", str(FIXTURE.parent / "rollout"),
             "--namespace", "staging")
@@ -281,6 +300,7 @@ def check_upgrade(cli, previous, candidate, version):
     cli.check_status("test-team", "install-test")
     check_history_upgrade(cli, candidate, version)
     cli.check_status("test-team", "install-test")
+    check_provision_previews(cli)
     check_commands(cli)
     for path, data in saved.items():
         if path.read_bytes() != data:
@@ -306,6 +326,7 @@ def main():
         clean = Installation(root / "clean")
         clean.install(candidate, args.version)
         clean.check_status()
+        check_provision_previews(clean)
         fix_args, verify_fix = fix_fixture(clean.home)
         tool_settings = clean.settings.with_name("tools.json")
         status = clean.run("setup", "--tools")
@@ -341,6 +362,7 @@ def main():
         "six cloud inventories replayed with redaction and finding gate; "
         "Linux service, root disk and pressure replay verified; "
         "rollout POD002 + HELM001 (exit 0, gated 1); direct, Terraform and Ansible scale previews; "
+        "offline managed cluster creation and destroy previews on clean and upgraded installs; "
         "verified tool discovery, explicit Git path and reset; tested a Dockerfile pin without editing the index or working tree; "
         "verified team refusal, three specialist assignments, cross-role correlation, "
         "bilingual incident and team dialogs, a chat Dockerfile fix and snapshot remediation denial."

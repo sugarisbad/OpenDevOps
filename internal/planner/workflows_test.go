@@ -4,6 +4,21 @@ import "testing"
 
 func TestWorkflowRequests(t *testing.T) {
 	for _, tc := range []struct{ name, en, ru string }{
+		{"provision", "Provision a managed Kubernetes cluster in Yandex Cloud", "Разверни мне кластер Kubernetes в Яндекс Облаке"},
+		{"provision", "Create a k3s cluster", "Подними k3s в Yandex Cloud"},
+		{"provision", "Create infrastructure from scratch in Yandex Cloud", "Разверни мне инфраструктуру с нуля в Яндекс Облаке"},
+		{"provision", "Provision infrastructure from scratch", "Подними инфраструктуру с нуля"},
+		{"destroy", "Destroy the Yandex Cloud cluster", "Удали кластер Kubernetes"},
+		{"destroy", "Please tear down my cluster", "Уничтожь кластер k3s"},
+		{"", "Do not destroy my cluster", "Не удаляй кластер"},
+		{"", "Check Kubernetes", "Проверь кластер"},
+		{"", "Delete a pod in the cluster", "Удали под в кластере"},
+		{"", "delete Kubernetes pod", "Удали под Kubernetes"},
+		{"", "Delete a Kubernetes cluster role", "Удали кластерную роль"},
+		{"", "Remove cluster nodes", "Удали узлы кластера"},
+		{"", "Remove my Kubernetes deployment", "Удали инфраструктуру с нуля"},
+		{"", "Deploy a Kubernetes service", "Создай сервис Kubernetes"},
+		{"", "Create a cluster?", "Создай кластер?"},
 		{"scale", "Scale the deployment to three replicas", "Увеличь количество реплик до трёх"},
 		{"incident", "Investigate an incident", "Разбери инцидент"},
 		{"team", "Run a team investigation", "Запусти команду специалистов"},

@@ -5,12 +5,25 @@ import (
 	"strings"
 )
 
+// Destruction requires a cluster as the direct object. Neither "delete a
+// Kubernetes pod" nor "delete a pod in the cluster" selects that dialog.
+const (
+	clusterPrefix    = `^(please |пожалуйста,? )?`
+	clusterModifiers = `((a|the|my|our|new|managed|ha|yandex cloud|yandex|yc|мне|мой|наш|новый|управляемый|отказоустойчивый) )*`
+	clusterPlatform  = `(kubernetes|k8s|k3s|кубернет[еи]с)`
+	clusterObject    = `(` + clusterPlatform + `[ -])?(cluster|кластер)`
+)
+
 // Workflow names select local dialogs, never command lines or check kinds.
 // The same catalog drives offline matching, /do and both provider schemas.
 var workflows = []struct {
 	name   string
 	intent *regexp.Regexp
 }{
+	{"provision", words(clusterPrefix + `(provision|create|deploy|set up|spin up|launch|build|создай|создайте|разверни|разверните|подними|поднимите|установи) ` +
+		clusterModifiers + `(` + clusterObject + `|` + clusterPlatform + `($| (in|on|в|на))|infrastructure from scratch|инфраструктуру с нуля)`)},
+	{"destroy", words(clusterPrefix + `(destroy|delete|remove|tear down|удали|удалите|уничтожь|снеси) ` +
+		clusterModifiers + clusterObject)},
 	{"incident", words(`incidents?|инцидент(а|ом|ы)?`)},
 	{"team", words(`team|specialists?|командой|команду (специалистов|агентов)|специалист(ы|ов|ам|ами)`)},
 	{"scale", words(`scale|rescale|replicas?|масштабируй|измени масштаб|реплик(а|и|у|ами)?`)},
@@ -48,13 +61,21 @@ func Workflows() []string {
 var workflowVerb = regexp.MustCompile(`^(please |пожалуйста,? )?(scale|rescale|increase|decrease|set|restore|run|start|launch|ask|investigate|check|review|inspect|diagnose|analyze|analyse|prepare|generate|create|make|fix|pin|publish|open|list|show|display|switch|change|configure|test|delete|prune|save|resume|repeat|rerun|clear|увеличь|уменьши|измени|установи|восстанови|масштабируй|запусти|начни|попроси|проверь|проверьте|посмотри|исследуй|разбери|проанализируй|подготовь|составь|создай|исправь|закрепи|опубликуй|открой|покажи|выведи|смени|настрой|удали|сохрани|возобнови|загрузи|продолжи|повтори|очисти)\s`)
 var scaleVerb = words(`scale|rescale|increase|decrease|set|restore|change|масштабируй|увеличь|уменьши|измени|установи|восстанови`)
 var fixVerb = words(`fix|pin|publish|исправь|закрепи|опубликуй`)
+var clusterPart = words(`cluster[ -](roles?|role[ -]?bindings?|nodes?|pods?|services?|deployments?|namespaces?|credentials?|config)`)
 
 func MatchWorkflow(request string) string {
 	text := strings.ToLower(strings.Join(strings.Fields(request), " "))
-	if !workflowVerb.MatchString(text) || qualifier.MatchString(text) || strings.Contains(text, "?") {
+	if qualifier.MatchString(text) || strings.Contains(text, "?") {
 		return ""
 	}
+	generic := workflowVerb.MatchString(text)
 	for _, w := range workflows {
+		if !generic && w.name != "provision" && w.name != "destroy" {
+			continue
+		}
+		if (w.name == "destroy" || w.name == "provision") && clusterPart.MatchString(text) {
+			continue
+		}
 		if w.name == "scale" && !scaleVerb.MatchString(text) || w.name == "fix" && !fixVerb.MatchString(text) {
 			continue
 		}

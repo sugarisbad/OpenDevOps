@@ -61,6 +61,8 @@ Investigate the failed rollout => ["pods","events","releases"]
 Check Kubernetes => ["pods","events"]
 What should I check first? => []
 Increase the replica count => ["workflow:scale"]
+Create a Kubernetes cluster in Yandex Cloud => ["workflow:provision"]
+Remove my provisioned Yandex cluster => ["workflow:destroy"]
 Review failed GitHub Actions jobs => ["workflow:ci"]
 Workflow names (prefix with workflow:): `
 

@@ -44,6 +44,7 @@ func TestReportSchema(t *testing.T) {
 		{"ci", []string{"ci", "--json", "--file", root + "ci/failed.json"}},
 		{"checklist", []string{"checklist", "--json", "--version", "v1.2.3", "--file", root + "deployment.diff"}},
 		{"preview", []string{"plan", "--json", "Check the rollout"}},
+		{"provision", strings.Fields("provision --json --mode managed --profile lab --folder b1g0123456789abcdef0 --name demo --zone ru-central1-a --workers 2 --admin-cidr 203.0.113.8/32 --version 1.34")},
 		{"snapshots", []string{"plan", "--json", "--run", "--namespace", "staging", "--snapshots", root + "rollout",
 			"--terraform", tf, "--opentofu", tofu, "--ansible", root + "ansible/failed.json", "Check rollout, Terraform, OpenTofu and Ansible"}},
 		{"partial", []string{"plan", "--json", "--run", "--snapshots", t.TempDir(), "Check pods"}},

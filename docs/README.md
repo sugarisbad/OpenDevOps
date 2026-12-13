@@ -11,6 +11,7 @@
 | I’m… | Suggested path |
 |---|---|
 | Setting up a workstation | [Install](how-to.md#install) → [Find the clients you need](tools.md#which-client-does-each-task-use) → [Set up connections](connections.md) |
+| Starting with an empty Yandex Cloud folder | [Managed Kubernetes or K3s on VMs](provision.md) · [Создание кластера с нуля](provision.ru.md) |
 | On call for a failed rollout | [Inspect pods, events and Helm](planning.md#replay-a-rollout-offline) → [Match metrics and logs](observability.md) → [Check desired capacity](incidents.md) |
 | Reviewing a pull request | [Review the diff](manual.md#review) → [Annotate changed lines](automation.md#annotate-a-pull-request) → [Check failed jobs](automation.md#find-failed-jobs) |
 | Maintaining infrastructure | [Compare plans](infrastructure.md#compare-terraform-and-opentofu) → [Check GitOps status](infrastructure.md#inspect-a-gitops-resource) → [Run parallel checks](team.md) |

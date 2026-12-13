@@ -5,7 +5,7 @@
 [![CI](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml/badge.svg)](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-**OpenDevOps is a terminal tool for finding what to check first when a deployment fails.** A failed Helm release tells you the rollout went wrong. OpenDevOps matches it to Kubernetes warnings and the container's previous exit so you can see, for example, that the process ran out of memory.
+**OpenDevOps is a terminal assistant for setting up infrastructure and investigating deployment failures.** Start with an empty cloud folder or bring an existing cluster. For example, OpenDevOps can match a failed Helm release to Kubernetes warnings and a container that ran out of memory.
 
 Ask in English or Russian, review the proposed checks, then collect evidence from saved files or live systems. The same local rules work without a model or API key. You can also catch risky Git changes before release and use the findings in CI.
 
@@ -27,6 +27,16 @@ go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.3.0
 ```
 
 Check `opendevops version`. See [build from source or run in Docker](docs/how-to.md#get-the-examples) and [upgrade or roll back](docs/migration.md).
+
+## Start with an empty cloud folder
+
+In a **source build of this branch**, ask `Create a Kubernetes cluster` in chat. Choose Yandex Managed Service for Kubernetes or K3s on virtual machines. Review the proposed resources, access rules and monthly cost assumptions. [Walk through both options](docs/provision.md), including verification, resuming after interruption and removing the stack.
+
+Try a preview with example values. It needs no credentials:
+
+```sh
+opendevops provision --mode managed --profile lab --folder b1g0123456789abcdef0 --name demo --zone ru-central1-a --workers 2 --admin-cidr 203.0.113.8/32 --version 1.34
+```
 
 ## Try it offline
 

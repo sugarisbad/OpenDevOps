@@ -59,6 +59,7 @@ func (c *chat) investigate(ctx context.Context, question string) error {
 	if strings.TrimSpace(question) == "" {
 		return errors.New("usage: /agent QUESTION")
 	}
+	operatorCtx := ctx
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 	fmt.Fprintln(c.prompts, "Investigation | up to 3 confirmed batches and 4 model calls. Check names and finding counts go to the model.")
@@ -95,6 +96,12 @@ func (c *chat) investigate(ctx context.Context, question string) error {
 		if step.Workflow != "" {
 			if batch != 0 || len(step.Checks) != 0 || step.Text != "" {
 				return errors.New("unexpected workflow proposal")
+			}
+			if step.Workflow == "provision" || step.Workflow == "destroy" {
+				// End the model loop. The operator's separate approval and
+				// long-running cloud operation have their own deadlines.
+				cancel()
+				return c.workflow(operatorCtx, step.Workflow, true)
 			}
 			return c.workflow(ctx, step.Workflow, true)
 		}

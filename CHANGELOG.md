@@ -1,11 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Preview and provision [Managed Kubernetes or K3s on Yandex Cloud](docs/provision.md) in a guided terminal dialog. Review the network, access, capacity and cost assumptions first. Resume a partial creation or review a separate reverse-order teardown. [Инструкция на русском](docs/provision.ru.md).
+
 ## 2.3.0
 
 - Choose missing clients after discovery, review the package manager commands and confirm with `yes`. Repeat with [`setup --install`](docs/install-tools.md).
 - Configure models, GitHub, Docker, Kubernetes, SSH, Prometheus, Loki, Grafana and six cloud providers with [`setup --connections`](docs/connections.md). Store tokens in the OS credential store. Remove a connection with `setup --forget NAME`.
 - Reuse targets in bare interactive chat or with `--saved` in `chat`, `plan`, `team` and `incident`. Snapshot replay stays separate.
 - Browse the [English](docs/README.md) or [Russian](docs/README.ru.md) knowledge base and connect [MCP clients](docs/mcp.md) to local snapshots.
+
+[v2.3.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.3.0) passed [CI and selective package installation](https://github.com/sugarisbad/OpenDevOps/actions/runs/49133722338), [five native upgrades](https://github.com/sugarisbad/OpenDevOps/actions/runs/49133734319), [both Debian upgrades](https://github.com/sugarisbad/OpenDevOps/actions/runs/49134887598), [Kubernetes with saved settings](https://github.com/sugarisbad/OpenDevOps/actions/runs/49133722444), [MCP](https://github.com/sugarisbad/OpenDevOps/actions/runs/49133722406) and [SSH](https://github.com/sugarisbad/OpenDevOps/actions/runs/49133722368). [All nine downloads and the Go install were verified](https://github.com/sugarisbad/OpenDevOps/issues/32#issuecomment-7676101624).
 
 ## 2.2.0
 

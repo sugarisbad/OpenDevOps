@@ -96,6 +96,17 @@ def check(executable, sandbox):
 
     args, verify_fix = fix_fixture(sandbox)
     verify_fix(report(args))
+    cluster = ["provision", "--mode", "k3s", "--profile", "lab", "--folder", "b1g0123456789abcdef0",
+               "--name", "demo", "--zone", "ru-central1-a", "--workers", "3", "--ha",
+               "--admin-cidr", "203.0.113.8/32", "--version", "v1.34.3+k3s1",
+               "--public-key", str(Path(sandbox) / "id.pub"), "--identity", str(Path(sandbox) / "id"),
+               "--known-hosts", str(Path(sandbox) / "known_hosts")]
+    create = report(cluster)
+    destroy = report([*cluster, "--destroy"])
+    if (create["status"] != "preview" or destroy["status"] != "preview" or not destroy["destroy"]
+            or create["steps"][::-1] != destroy["steps"] or len(create["zones"]) != 3
+            or any(key in create["spec"] for key in ("public_key", "identity", "known_hosts"))):
+        raise ValueError("Invalid HA create or teardown preview")
     report(["terraform", "--file", "examples/terraform.json"])
     report(["opentofu", "--file", "examples/iac/opentofu.json"])
     scale = ["change", "scale", "--context", "lab", "--namespace", "staging",
@@ -131,6 +142,7 @@ def check(executable, sandbox):
     sample = report(["diagnose", "--file", "-"], stdin="OOMKilled\n")
     for invalid in (
         {}, {**sample, "command": "unknown"}, {**sample, "findings": {}},
+        {**create, "status": "verified"}, {**destroy, "status": "destroyed"},
         {**replay, "remediate": True}, {**replay, "status": "verified"}, {**replay, "before": {}},
         {**sample, "findings": [{**sample["findings"][0], "line": "1"}]},
     ):
