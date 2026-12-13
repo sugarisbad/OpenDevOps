@@ -11,8 +11,11 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/sugarisbad/OpenDevOps/internal/config"
 )
 
 const limit = 2 << 20
@@ -53,6 +56,16 @@ func run(ctx context.Context, tool string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, tool, args...)
+	var defaults config.Settings
+	if tool == "kubectl" || tool == "helm" {
+		if path, err := config.Path(); err == nil {
+			defaults, _, err = config.Load(path)
+			if err != nil {
+				return "", err
+			}
+		}
+	}
+	cmd.Env = cloudEnv(defaults)
 	cmd.WaitDelay = 2 * time.Second
 	var stdout, stderr buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -67,6 +80,49 @@ func run(ctx context.Context, tool string, args ...string) (string, error) {
 		return "", fmt.Errorf("%s: %w %s", tool, err, strings.TrimSpace(stderr.data.String()))
 	}
 	return stdout.data.String(), nil
+}
+
+// Only the Kubernetes CLIs and their credential plugins receive these defaults.
+func cloudEnv(s config.Settings) []string {
+	env := slices.DeleteFunc(os.Environ(), func(entry string) bool {
+		name, _, _ := strings.Cut(entry, "=")
+		return strings.EqualFold(name, "OPENAI_API_KEY")
+	})
+	if s.AWSProfile != "" && os.Getenv("AWS_PROFILE") == "" && os.Getenv("AWS_DEFAULT_PROFILE") == "" {
+		env = append(env, "AWS_PROFILE="+s.AWSProfile)
+	}
+	if s.GCPProject != "" && os.Getenv("CLOUDSDK_CORE_PROJECT") == "" {
+		env = append(env, "CLOUDSDK_CORE_PROJECT="+s.GCPProject)
+	}
+	return env
+}
+
+// Login hands interaction directly to the provider's CLI. OpenDevOps never
+// parses AWS credentials, OAuth codes or the provider's authentication output.
+func Login(ctx context.Context, provider string, s config.Settings) error {
+	if err := s.Validate(); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+	defer cancel()
+	var cmd *exec.Cmd
+	switch provider {
+	case "aws":
+		if s.AWSProfile == "" {
+			return errors.New("missing AWS profile")
+		}
+		cmd = exec.CommandContext(ctx, "aws", "configure", "sso", "--profile", s.AWSProfile)
+	case "gcloud":
+		if s.GCPProject == "" {
+			return errors.New("missing Google Cloud project")
+		}
+		cmd = exec.CommandContext(ctx, "gcloud", "auth", "login", "--project="+s.GCPProject)
+	default:
+		return errors.New("unknown provider")
+	}
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stderr, os.Stderr
+	cmd.Env = cloudEnv(config.Settings{})
+	return cmd.Run()
 }
 
 func Diff(ctx context.Context, staged bool, base string) (string, error) {

@@ -8,7 +8,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 
 	"github.com/sugarisbad/OpenDevOps/internal/advisor"
@@ -93,7 +92,7 @@ func runTask(ctx context.Context, cmd string, args []string, in io.Reader, out, 
 			}
 			r.Result, runErr = p.Run(ctx)
 			if runErr == nil && question != "" {
-				r.Advice, runErr = advisor.Ask(ctx, os.Getenv("OPENAI_API_KEY"), os.Getenv("OPENDEVOPS_MODEL"), question, r.Findings)
+				r.Advice, runErr = ask(ctx, question, r.Findings)
 			}
 		}
 	}

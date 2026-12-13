@@ -17,11 +17,12 @@ import (
 	"github.com/sugarisbad/OpenDevOps/internal/source"
 )
 
-const version = "0.2.0"
+const version = "0.2.1"
 
 const usage = `OpenDevOps — review changes and diagnose deployment failures
 
 Usage:
+  opendevops setup [--status | --remove-key]
   opendevops plan [--run] [--context NAME | --snapshots DIR] [--namespace NS] "REQUEST"
   opendevops terraform --file PLAN.json [--json]
   opendevops check-api   Check OpenAI model metadata without generating tokens
@@ -52,6 +53,20 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
+	explicit := len(args) > 0 && args[0] == "setup"
+	if explicit || (automaticSetup(args) && interactive(in, out, stderr)) {
+		var options []string
+		if explicit {
+			options = args[1:]
+		}
+		if err := setup(ctx, options, !explicit, in, out, stderr); err != nil {
+			fmt.Fprintln(stderr, "opendevops:", printable(err.Error()))
+			return 2
+		}
+		if explicit {
+			return 0
+		}
+	}
 	if len(args) == 0 {
 		fmt.Fprintln(out, usage)
 		return 0
@@ -68,10 +83,15 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		return runTask(ctx, cmd, args[1:], in, out, stderr)
 	case "check-api":
 		if len(args) != 1 {
-			fmt.Fprintln(stderr, "Usage: opendevops check-api (reads OPENAI_API_KEY from the environment)")
+			fmt.Fprintln(stderr, "Usage: opendevops check-api (uses OPENAI_API_KEY or the saved key)")
 			return 2
 		}
-		model, err := advisor.CheckModel(ctx, os.Getenv("OPENAI_API_KEY"), os.Getenv("OPENDEVOPS_MODEL"))
+		key, err := openAIKey()
+		if err != nil {
+			fmt.Fprintln(stderr, "opendevops:", printable(err.Error()))
+			return 2
+		}
+		model, err := advisor.CheckModel(ctx, key, os.Getenv("OPENDEVOPS_MODEL"))
 		if err != nil {
 			fmt.Fprintln(stderr, "opendevops:", printable(err.Error()))
 			return 2
@@ -143,7 +163,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 	}
 	var adviceErr error
 	if *question != "" {
-		r.Advice, adviceErr = advisor.Ask(ctx, os.Getenv("OPENAI_API_KEY"), os.Getenv("OPENDEVOPS_MODEL"), *question, r.Findings)
+		r.Advice, adviceErr = ask(ctx, *question, r.Findings)
 	}
 	if *asJSON {
 		if err := json.NewEncoder(out).Encode(r); err != nil {

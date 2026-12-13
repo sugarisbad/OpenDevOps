@@ -4,6 +4,10 @@ Report suspected vulnerabilities privately through [GitHub Security Advisories](
 
 OpenDevOps uses the configured local Git, Docker, kubectl and Helm installations. Use trusted tools and contexts. Reports and subprocess errors can include local paths or resource names. Review them before sharing.
 
-`check-api` reads model metadata from OpenAI. `--ask` sends your question and a summary of matched rules. Store API credentials in the environment, never in arguments or a tracked file. Treat generated recommendations as suggestions to verify independently.
+[Setup](docs/setup.md) hides OpenAI key input and saves the key in the OS credential store. `OPENAI_API_KEY` takes priority. `opendevops setup --remove-key` deletes only the stored copy. Never put keys in command arguments, `config.json` or tracked files.
+
+The optional AWS profile name and Google Cloud project ID are saved in `config.json` for kubectl and Helm authentication plugins. Do not enter cloud keys. If you request a login, the AWS or Google Cloud CLI manages the credentials.
+
+`check-api` reads model metadata from OpenAI without testing credits. `--ask` sends your question verbatim and a summary of matched rules. Keep sensitive data out of the question and verify recommendations independently.
 
 The planner maps keywords to built-in checks. Its preview does not contact the selected tools or OpenAI. Use explicit cluster targets and review the plan before confirming. Pod JSON, Terraform plans and event logs may contain credentials or private configuration. Keep real inputs out of the repository and share only synthetic fixtures.

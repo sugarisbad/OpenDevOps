@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Configure optional OpenAI, AWS and Google Cloud access on the first interactive launch or with `opendevops setup`.
+- Store OpenAI keys in the operating system's credential store and support environment overrides.
+- Use AWS CLI SSO and Google Cloud CLI sign-in for cloud authentication. Apply saved profile and project defaults to Kubernetes and Helm.
+
 ## 0.2.0
 
 - Preview and confirm multi-step read-only investigations selected by English keywords.

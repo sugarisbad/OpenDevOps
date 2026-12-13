@@ -5,7 +5,7 @@
 
 **Review infrastructure changes and investigate broken deployments from the terminal.** OpenDevOps is a Go CLI for maintainers who work with Git, Docker, Kubernetes and Helm. Local checks run without an API key. Ask OpenAI for a second opinion when you want help prioritizing the next check.
 
-[Install on Linux](#linux) · [Roadmap checklist](ROADMAP.md) · [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
+[Install on Linux](#linux) · [First-run setup](docs/setup.md) · [Roadmap checklist](ROADMAP.md) · [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 
 ## Investigate a deployment
 
@@ -36,6 +36,8 @@ git clone https://github.com/sugarisbad/OpenDevOps.git
 cd OpenDevOps
 go run ./cmd/opendevops diagnose --file examples/rollout.log
 ```
+
+On the first interactive run, press **Enter** through the optional setup prompts to try this example locally.
 
 ```text
 OpenDevOps diagnose | 2 findings
@@ -78,6 +80,12 @@ opendevops version
 
 Make sure your Go binary directory is on `PATH`. To build the checked-out source instead, run `go build -o bin/ ./cmd/opendevops`. On Windows, run `.\bin\opendevops.exe --help`.
 
+## First-run setup
+
+Run `opendevops` with no arguments to start the wizard. It also opens on your first interactive `review`, `diagnose`, `terraform` or `check-api` run. Plan previews, help, version, CI, `--json` and pipes skip automatic setup.
+
+Use `opendevops setup` to revisit the optional OpenAI key, AWS profile and Google Cloud project. Run `opendevops setup --status` to see saved settings and the key source. See [setup and headless use](docs/setup.md) for credential storage, provider login and environment overrides.
+
 ## Everyday commands
 
 | Task | Command |
@@ -97,7 +105,7 @@ Live checks call the corresponding tool on your `PATH`. `diagnose` uses the curr
 
 ### Optional AI guidance
 
-Set `OPENAI_API_KEY` in your environment. `opendevops check-api` reads model metadata without sending a prompt or generating tokens. A successful response does not establish available credits or permission to generate. To ask a question:
+Save your key with `opendevops setup` or set `OPENAI_API_KEY`, which takes priority. `opendevops check-api` reads model metadata without sending a prompt or generating tokens. A successful response does not establish available credits or permission to generate. To ask a question:
 
 ```sh
 opendevops diagnose --file examples/rollout.log \
@@ -117,7 +125,7 @@ The minimal image contains the CLI and CA certificates. Use the native binary fo
 
 ## Behavior and limits
 
-- **Read-only:** the CLI collects snapshots and suggests checks. It never runs model-generated commands.
+- **Read-only checks:** the CLI collects snapshots and suggests checks. It never runs model-generated commands.
 - **Heuristic:** review scans added lines in Dockerfiles, Containerfiles and YAML. Diagnostics recognize known status strings. A clean report does not prove a deployment is healthy.
 - **Exit codes:** `0` for success, `1` when `--fail-on-finding` matches in `review` or `diagnose`, `2` for cancellation, partial collection, input, tool or API errors. If the optional API request fails, the CLI still prints the local report.
 - **Automation:** `--json` returns `command`, `findings` and optional `advice`. Our [CI workflow](.github/workflows/ci.yml) runs a local review on pull requests.

@@ -63,7 +63,7 @@ func TestTerraformDoesNotPrintValues(t *testing.T) {
 }
 
 func TestCLI(t *testing.T) {
-	t.Setenv("OPENAI_API_KEY", "")
+	isolatedConfig(t)
 	for _, tc := range []struct {
 		name  string
 		args  []string

@@ -32,6 +32,9 @@ jobs:
       - run: go vet ./...
       - run: go test -cover ./...
       - run: go build -trimpath ./cmd/opendevops
+      - name: Verify first-run terminal interaction
+        if: runner.os == 'Linux'
+        run: python3 scripts/test-setup.py
       - name: Replay an offline investigation
         shell: bash
         run: |
