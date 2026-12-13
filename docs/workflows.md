@@ -22,6 +22,18 @@ On first use, including upgrades from older settings, `opendevops` and `opendevo
 
 At `>` type `Show CLI version`, then `/do` to list dialogs. Type `/exit` to leave. `opendevops chat --provider offline` skips the wizard and starts without a model or saved targets.
 
+## Start with an empty cloud project
+
+Start `opendevops chat --provider offline` without snapshots. Each request below starts a new dialog. Enter identifiers at the prompts and review each operation separately.
+
+| Request | What to expect |
+|---|---|
+| `Create a cluster in Yandex Cloud` | [Provision a managed cluster or K3s](provision.md), verify it or resume an interrupted operation. |
+| `Create cloud infrastructure` | [Prepare Terraform for five other clouds](infra.md). Choose `managed` or `k3s`; export approval only creates files. Apply separately. |
+| `Deploy an application` | [Create a workload](platform.md) in an existing namespace with an optional database. |
+| `Set up CI/CD` | [Export build, pipeline and GitOps files](delivery.md). Use `Update deployment image` for a direct, reviewed rollout. |
+| `Set up monitoring` | [Install a monitoring stack](observe.md) in an isolated namespace. `Plan cluster maintenance` reads version and node capacity. |
+
 ## Try it without a cluster, model or credentials
 
 **Offline** means no model. Live checks can still contact services after confirmation. To try the examples below without a cluster or credentials, download the [sample repository](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.6.0.zip), extract it and open a terminal in the folder containing `examples`. Or use Git:
