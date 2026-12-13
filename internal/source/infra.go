@@ -72,6 +72,9 @@ func (s InfraSpec) regionalInputs() (map[string]string, error) {
 		if !openStackRegion.MatchString(value) || inventoryCredential.MatchString(value) {
 			return nil, fmt.Errorf("provide a valid regional %s or omit all regional inputs", key)
 		}
+		if s.Cloud == "vk" && key != "availability_zone" && !azureSub.MatchString(value) {
+			return nil, fmt.Errorf("VK Cloud requires a UUID for %s", key)
+		}
 	}
 	if count != len(values) {
 		return nil, errors.New("unexpected catalog input for the selected cloud and mode")

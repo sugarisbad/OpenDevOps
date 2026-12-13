@@ -1,5 +1,6 @@
-"""Verify exported cloud projects against provider schemas, without plan or apply."""
+"""Exercise local exports, provider validation and mocked plans; no real cloud operations."""
 
+import base64
 import json
 import os
 from pathlib import Path
@@ -18,6 +19,57 @@ TARGETS = {
     "selectel": ("a" * 32, "ru-3"),
     "vk": ("b" * 32, "RegionOne"),
 }
+
+PROVIDERS = {"aws": "aws", "gcp": "google", "azure": "azurerm", "selectel": "selectel", "vk": "vkcs"}
+MANAGED = {
+    "aws": 'aws_eks_node_group.workers.scaling_config[0].desired_size == 2 && aws_eks_cluster.cluster.version == "1.34"',
+    "gcp": 'google_container_node_pool.workers.node_count == 2 && google_container_cluster.gke.min_master_version == "1.34.10-gke.100"',
+    "azure": 'azurerm_kubernetes_cluster.cluster.default_node_pool[0].node_count == 2 && azurerm_kubernetes_cluster.cluster.kubernetes_version == "1.34"',
+    "selectel": 'selectel_mks_nodegroup_v1.workers.nodes_count == 2 && selectel_mks_cluster_v1.cluster.kube_version == "1.34.10" && selectel_mks_cluster_v1.cluster.private_kube_api',
+    "vk": 'vkcs_kubernetes_node_group_v2.workers.fixed_scale_node_count == 2 && vkcs_kubernetes_cluster_v2.cluster.version == "v1.34.10"',
+}
+VMS = {
+    "aws": "aws_instance.nodes", "gcp": "google_compute_instance.nodes",
+    "azure": "azurerm_linux_virtual_machine.node", "selectel": "openstack_compute_instance_v2.node",
+    "vk": "vkcs_compute_instance.node",
+}
+
+
+def mock_plan(path, env, cloud, mode):
+    # All providers are mocked, including both sides of Selectel's network boundary.
+    # Make the newer minor and the lexicographically larger patch incorrect choices.
+    data = {
+        "aws_availability_zones": {"names": ["us-east-1a", "us-east-1b"]},
+        "aws_partition": {"partition": "aws"},
+        "google_container_engine_versions": {"release_channel_latest_version": {"REGULAR": "1.34.10-gke.100"}},
+        "selectel_mks_kube_versions_v1": {"versions": ["1.34.9", "1.34.10", "1.35.1"]},
+        "vkcs_kubernetes_versions_v2": {"k8s_versions": ["v1.34.9", "v1.34.10", "v1.35.1"]},
+        "vkcs_networking_network": {"id": "00000000-0000-4000-8000-000000000003"},
+    }
+    provider = PROVIDERS[cloud]
+    blocks = [f'mock_provider "{provider}" {{']
+    for kind, defaults in data.items():
+        if kind.startswith(provider + "_"):
+            blocks.append(f'  mock_data "{kind}" {{ defaults = {json.dumps(defaults)} }}')
+    blocks.append("}")
+    if cloud == "selectel":
+        blocks.append('mock_provider "openstack" {}')
+    condition = MANAGED[cloud]
+    if mode == "k3s":
+        # Wire-format placeholder; no private key is created or loaded.
+        key = base64.b64encode(b"\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20" + bytes(range(32))).decode()
+        blocks.append(f'variables {{ ssh_public_key = "ssh-ed25519 {key} fixture" }}')
+        condition = f"length({VMS[cloud]}) == 3 && length(output.k3s_nodes) == 3"
+    blocks.append(f'''run "topology" {{
+  command = plan
+  assert {{
+    condition = {condition}
+    error_message = "Unexpected cluster count or version"
+  }}
+}}''')
+    (path / "fixture.tftest.hcl").write_text("\n".join(blocks) + "\n", encoding="utf-8")
+    subprocess.run(["terraform", "test", "-filter=fixture.tftest.hcl", "-no-color"],
+                   cwd=path, env=env, timeout=120, check=True)
 
 
 def export(args, root, env, path, expected):
@@ -74,11 +126,13 @@ def verify(exe, root):
                 names.add("terraform.tfvars.json")
                 args.extend(["--availability-zone", "ru-3a" if cloud == "selectel" else "MS1"])
                 if mode == "k3s":
-                    args.extend(["--node-flavor", "worker-id", "--ubuntu-image", "ubuntu-id"])
+                    args.extend(["--node-flavor", "00000000-0000-4000-8000-000000000001",
+                                 "--ubuntu-image", "00000000-0000-4000-8000-000000000004"])
                 elif cloud == "selectel":
                     args.extend(["--volume-type", "fast.ru-3a"])
                 else:
-                    args.extend(["--node-flavor", "worker-id", "--master-flavor", "master-id"])
+                    args.extend(["--node-flavor", "00000000-0000-4000-8000-000000000001",
+                                 "--master-flavor", "00000000-0000-4000-8000-000000000002"])
             result = json.loads(subprocess.check_output(args, cwd=root, env=env, timeout=15))
             if result["status"] != "preview" or path.exists() or set(result["files"]) != names:
                 raise ValueError(f"Unexpected {cloud} {mode} preview")
@@ -92,6 +146,7 @@ def verify(exe, root):
             if cloud == "selectel":
                 validation.update(OS_DOMAIN_NAME="123456", OS_USERNAME="fixture", OS_PASSWORD="fixture")
             subprocess.run(["terraform", "validate", "-no-color"], cwd=path, env=validation, timeout=90, check=True)
+            mock_plan(path, validation, cloud, mode)
             if mode == "k3s":
                 subprocess.run(["ansible-playbook", "--syntax-check", "-i", "localhost,", "bootstrap.yml"],
                                cwd=path, env=env, timeout=60, check=True)

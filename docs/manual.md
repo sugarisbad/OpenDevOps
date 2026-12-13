@@ -398,6 +398,16 @@ Each call accepts only a nonempty array of distinct allowed names, e.g. `{"check
 
 Newline-delimited JSON-RPC 2.0 supports `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `notifications/cancelled`. Protocols: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. Use distinct string or integer IDs, one active call. Limits: 16 KiB per message, 256 incoming messages, 16 admitted calls, 30 seconds per call, five minutes per process. See [MCP client configuration](mcp.md).
 
+## infra
+
+```text
+opendevops infra --cloud aws|gcp|azure|selectel|vk --account ID --region REGION_OR_GCP_ZONE
+  --name NAME --mode managed|k3s --workers N --admin-cidr IPv4/32 --version VERSION
+  --node-hourly-cents N [--control-hourly-cents N] --output ABS [--run] [--json]
+```
+
+Choose 1–12 workers, a managed minor such as `1.34` or a K3s release such as `v1.34.3+k3s1`. Supply hourly rates in US cents. The K3s estimate includes one additional server VM. Selectel and VK accept `--availability-zone` with the [matching regional flags](infra.md). `--json` includes the rendered files. `--run` requests `yes` to check the destination and `approve ID` to write a new directory. Terraform and Ansible are separate operator steps.
+
 ## observe and ops
 
 ```text
@@ -405,7 +415,7 @@ opendevops observe --kubeconfig ABS --context NAME --namespace NS --name NAME
   --admin-secret NAME [--slack-secret NAME] [--telegram-secret NAME --telegram-chat-id ID]
   [--run] [--json]
 opendevops ops --kubeconfig ABS --context NAME [--node NAME] [--target-version 1.NN]
-  [--node-hourly-cents N] [--run] [--json]
+  [--node-hourly-cents N] [--expect-workers N --expect-version VERSION] [--run] [--json]
 ```
 
 Both preview offline. `observe --run` asks to inspect the namespace, then requests approval to create missing resources and verify readiness. Use existing Secret names in an isolated namespace. `ops --run` asks for read access to estimate capacity and monthly compute charges and preview maintenance. See [monitoring and operations](observe.md).

@@ -4,7 +4,7 @@
 
 ## Cloud projects
 
-`go test -run 'Infra|Ops' ./...` covers [offline projects](infra.md), approval replay and refusal, directory collisions, input validation, topology and DNS readiness. [Provider validation](../.github/workflows/infra-integration.yml) compares ten local exports to the approved previews, runs Terraform formatting and schema checks, and checks the five K3s playbooks with Ansible. [Disposable K3s](../.github/workflows/cluster-integration.yml) checks a matching fleet and a missing worker. These checks do not establish cloud IAM, billing, VM bootstrap or teardown behavior.
+`go test -run 'Infra|Ops' ./...` covers [offline projects](infra.md), approval replay and refusal, directory collisions, input validation, topology and DNS readiness. [Provider validation](../.github/workflows/infra-integration.yml) compares ten local exports to the approved previews, runs Terraform formatting and schema checks, and checks the five K3s playbooks with Ansible. `terraform test` uses mocked providers and a plan-only assertion per project to verify the managed worker count and version or the VM fleet and inventory length. [Disposable K3s](../.github/workflows/cluster-integration.yml) checks a matching fleet and a missing worker. These checks do not establish cloud IAM, billing, VM bootstrap or teardown behavior.
 
 ## Monitoring and maintenance
 
