@@ -30,6 +30,7 @@ Start `opendevops chat --provider offline` without snapshots. Each request below
 |---|---|
 | `Create a cluster in Yandex Cloud` | [Provision a managed cluster or K3s](provision.md), verify it or resume an interrupted operation. |
 | `Create cloud infrastructure` | [Prepare Terraform for five other clouds](infra.md). Choose `managed` or `k3s`; export approval only creates files. Apply separately. |
+| `Verify cluster readiness` | Check the expected server version, worker count and DNS endpoints after deployment. |
 | `Deploy an application` | [Create a workload](platform.md) in an existing namespace with an optional database. |
 | `Set up CI/CD` | [Export build, pipeline and GitOps files](delivery.md). Use `Update deployment image` for a direct, reviewed rollout. |
 | `Set up monitoring` | [Install a monitoring stack](observe.md) in an isolated namespace. `Plan cluster maintenance` reads version and node capacity. |

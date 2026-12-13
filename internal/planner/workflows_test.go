@@ -27,6 +27,8 @@ func TestWorkflowRequests(t *testing.T) {
 		{"observe", "Set up monitoring", "Настрой мониторинг"},
 		{"observe", "Please set up cluster monitoring", "Настройте мне мониторинг кластера"},
 		{"ops", "Plan cluster maintenance", "Спланируй обслуживание кластера"},
+		{"verify-cluster", "Verify cluster readiness", "Проверь готовность кластера"},
+		{"", "Do not check cluster readiness", "Не проверяй готовность кластера"},
 		{"ops", "Please plan cluster maintenance for node demo", "Спланируйте обслуживание кластера для узла demo"},
 		{"", "Do not set up monitoring", "Не настраивай мониторинг"},
 		{"", "Plan cluster maintenance?", "Спланируй обслуживание кластера?"},

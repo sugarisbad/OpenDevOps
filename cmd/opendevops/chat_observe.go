@@ -48,7 +48,7 @@ func (c *chat) observeDialog(ctx context.Context) error {
 	return o.execute(ctx, c, change.Observe)
 }
 
-func (c *chat) opsDialog(ctx context.Context) error {
+func (c *chat) opsDialog(ctx context.Context, verify bool) error {
 	o := opsOptions{run: true, dialog: true}
 	s := &o.spec
 	s.Context = c.opts.Context
@@ -57,6 +57,19 @@ func (c *chat) opsDialog(ctx context.Context) error {
 		{"Kubernetes context / Контекст Kubernetes", &s.Context},
 	}); err != nil {
 		return err
+	}
+	if verify {
+		var workers string
+		if err := c.deliveryFields(ctx, []deliveryField{
+			{"Expected workers / Ожидаемое число рабочих узлов (1–12)", &workers},
+			{"Expected version / Ожидаемая версия (managed: 1.34, K3s: v1.34.3+k3s1)", &s.ExpectVersion},
+		}); err != nil {
+			return err
+		}
+		if err := platformNumber(&s.ExpectWorkers)(workers); err != nil {
+			return err
+		}
+		return o.execute(ctx, c, source.InspectOps)
 	}
 	var err error
 	s.Node, err = c.optional(ctx, "Node for maintenance / Узел для обслуживания (blank skips / Enter — пропустить)")

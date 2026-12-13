@@ -79,6 +79,9 @@ func (o opsOptions) description() string {
 	}
 	fmt.Fprintln(&b, "No cordon, drain or upgrade will be performed.")
 	if o.dialog {
+		if s.ExpectWorkers != 0 {
+			fmt.Fprintln(&b, "Дополнительно проверяем пространство имён kube-system и конечные точки kube-dns.")
+		}
 		fmt.Fprintln(&b, "Введите yes для чтения версии Kubernetes и списка всех узлов. Изменений в кластере не будет.")
 	}
 	return b.String()

@@ -25,6 +25,7 @@ var workflows = []struct {
 }{
 	{"observe", words(clusterPrefix + `((set up|configure) (cluster )?monitoring|(настрой|настройте) (мне )?мониторинг)`)},
 	{"ops", words(clusterPrefix + `(plan (the )?cluster maintenance|(спланируй|спланируйте) обслуживание кластера)`)},
+	{"verify-cluster", words(clusterPrefix + `((check|verify) (the )?(kubernetes )?cluster readiness|(проверь|проверьте) готовность кластера)`)},
 	// Match cloud project requests before the broader Yandex Cloud dialog.
 	{"infra", words(clusterCreate + clusterModifiers + `(cloud infrastructure|infrastructure in the cloud|облачную инфраструктуру|инфраструктуру в облаке|` +
 		`(` + infraObject + `|` + clusterPlatform + `) (in|on|в|на) (облаке )?` + infraCloud + `|` +
@@ -86,7 +87,7 @@ func MatchWorkflow(request string) string {
 	generic := workflowVerb.MatchString(text)
 	for _, w := range workflows {
 		switch w.name {
-		case "infra", "provision", "destroy", "platform", "delivery", "rollout", "observe", "ops":
+		case "infra", "provision", "destroy", "platform", "delivery", "rollout", "observe", "ops", "verify-cluster":
 			// These workflows match their own leading verb and direct object.
 		default:
 			if !generic {

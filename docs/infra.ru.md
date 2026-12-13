@@ -148,7 +148,7 @@ kubectl --kubeconfig FILE get pods -A
 kubectl --kubeconfig FILE get endpointslices -n kube-system -l kubernetes.io/service-name=kube-dns
 ```
 
-Для повторяемой проверки укажите абсолютный путь и проверенный выше контекст. Например, для управляемого кластера с двумя рабочими узлами:
+Напишите в чате **Проверь готовность кластера** или `/do verify-cluster`. Укажите абсолютный путь к kubeconfig, проверенный выше контекст, число рабочих узлов и версию. Пример такой же проверки из CLI для управляемого кластера с двумя рабочими узлами:
 
 ```sh
 opendevops ops --kubeconfig "$PWD/lab.kubeconfig" --context CONTEXT \

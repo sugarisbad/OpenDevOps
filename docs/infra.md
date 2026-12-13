@@ -148,7 +148,7 @@ kubectl --kubeconfig FILE get pods -A
 kubectl --kubeconfig FILE get endpointslices -n kube-system -l kubernetes.io/service-name=kube-dns
 ```
 
-For a repeatable read-only check, use an absolute path and the context verified above. For example, with two managed workers:
+Ask **Verify cluster readiness** in chat or type `/do verify-cluster`. Supply the absolute kubeconfig path, verified context, worker count and version. For example, the equivalent CLI check for two managed workers is:
 
 ```sh
 opendevops ops --kubeconfig "$PWD/lab.kubeconfig" --context CONTEXT \

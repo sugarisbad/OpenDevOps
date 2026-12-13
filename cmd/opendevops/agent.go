@@ -98,7 +98,7 @@ func (c *chat) investigate(ctx context.Context, question string) error {
 				return errors.New("unexpected workflow proposal")
 			}
 			switch step.Workflow {
-			case "infra", "provision", "destroy", "platform", "delivery", "rollout", "observe", "ops":
+			case "infra", "provision", "destroy", "platform", "delivery", "rollout", "observe", "ops", "verify-cluster":
 				// End the model loop. The operator's separate approval and
 				// long-running operation have their own deadlines.
 				cancel()
