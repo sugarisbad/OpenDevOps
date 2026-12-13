@@ -1,4 +1,4 @@
-# OpenDevOps v2.3.0: практическое руководство
+# OpenDevOps v2.4.0: практическое руководство
 
 [English](how-to.md) · **Русский** · [База знаний](README.ru.md) · [Справочник команд](manual.ru.md) · [Возможности](features.ru.md) · [Инструменты](tools.ru.md) · [Сценарии чата](workflows.ru.md)
 
@@ -13,12 +13,12 @@
 
 ## Установка
 
-Выберите **один** способ. Для установки готовой программы скачайте файл для своей платформы и список контрольных сумм со [страницы выпуска v2.3.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.3.0). Выполните подходящий блок команд в каталоге загрузки. Для готовых исполняемых файлов и пакетов Go не нужен.
+Выберите **один** способ. Для установки готовой программы скачайте файл для своей платформы и список контрольных сумм со [страницы выпуска v2.4.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.4.0). Выполните подходящий блок команд в каталоге загрузки. Для готовых исполняемых файлов и пакетов Go не нужен.
 
 | Платформа | Исполняемый файл (`SHA256SUMS`) | Пакет Debian / Ubuntu (`SHA256SUMS-deb`) |
 |---|---|---|
-| Linux x86-64 | `opendevops-linux-amd64` | `opendevops_2.3.0_amd64.deb` |
-| Linux ARM64 | `opendevops-linux-arm64` | `opendevops_2.3.0_arm64.deb` |
+| Linux x86-64 | `opendevops-linux-amd64` | `opendevops_2.4.0_amd64.deb` |
+| Linux ARM64 | `opendevops-linux-arm64` | `opendevops_2.4.0_arm64.deb` |
 | macOS Intel | `opendevops-darwin-amd64` | — |
 | macOS Apple silicon | `opendevops-darwin-arm64` | — |
 | Windows x64 | `opendevops-windows-amd64.exe` | — |
@@ -26,7 +26,7 @@
 **Debian / Ubuntu.** Программа установится в `/usr/bin/opendevops`. Если позже понадобится удалить пакет, выполните `sudo apt remove opendevops`.
 
 ```sh
-file="opendevops_2.3.0_$(dpkg --print-architecture).deb"
+file="opendevops_2.4.0_$(dpkg --print-architecture).deb"
 awk -v f="$file" '$2 == f' SHA256SUMS-deb | sha256sum --check &&
   sudo apt install "./$file"
 ```
@@ -81,7 +81,7 @@ export PATH="$HOME/.local/bin:$PATH"
 **Go 1.26 и новее**: добавьте `GOBIN` (обычно `GOPATH/bin`) в `PATH` и выполните:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.3.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.4.0
 ```
 
 **Проверка после любой установки** в Bash, zsh или PowerShell:
@@ -91,7 +91,7 @@ opendevops version
 echo 'Warning: ImagePullBackOff' | opendevops diagnose --file - --json
 ```
 
-Ожидайте `opendevops 2.3.0` и `POD002` в `findings`. При обновлении сохраните предыдущий проверенный пакет или исполняемый файл до успешного завершения обеих проверок. Используйте тот же каталог установки, чтобы старая версия не оказалась первой в `PATH`.
+Ожидайте `opendevops 2.4.0` и `POD002` в `findings`. При обновлении сохраните предыдущий проверенный пакет или исполняемый файл до успешного завершения обеих проверок. Используйте тот же каталог установки, чтобы старая версия не оказалась первой в `PATH`.
 
 ## Настройка инструментов
 
@@ -134,10 +134,10 @@ opendevops chat --saved --provider offline "Проверь Kubernetes"
 
 ## Как получить примеры
 
-Распакуйте [ZIP с исходным кодом v2.3.0](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.3.0.zip) и откройте каталог, в котором находится `examples/`, или воспользуйтесь Git:
+Распакуйте [ZIP с исходным кодом v2.4.0](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.4.0.zip) и откройте каталог, в котором находится `examples/`, или воспользуйтесь Git:
 
 ```sh
-git clone --branch v2.3.0 --depth 1 https://github.com/sugarisbad/OpenDevOps.git
+git clone --branch v2.4.0 --depth 1 https://github.com/sugarisbad/OpenDevOps.git
 cd OpenDevOps
 opendevops diagnose --file examples/rollout.log
 opendevops plan --snapshots examples/rollout --namespace staging "Проверь выкатку"
@@ -240,7 +240,7 @@ opendevops chat --provider offline --resume ID --snapshots examples/rollout --na
 ```sh
 opendevops review --file examples/deployment.diff
 opendevops review --file examples/deployment.diff --github
-opendevops checklist --version v2.3.0 --file examples/deployment.diff
+opendevops checklist --version v2.4.0 --file examples/deployment.diff
 ```
 
 Ожидайте `K8S001` из-за нулевого числа реплик и `IMG001` из-за `:latest`. Вторая команда выводит предупреждения GitHub Actions. Третья создаёт чек-лист в Markdown с задачами по сработавшим правилам, тестами, шагами выпуска и подготовкой отката.
@@ -252,7 +252,7 @@ opendevops review
 opendevops review --staged
 opendevops review --base origin/main
 git diff HEAD -- deploy/ | opendevops review --file - --json
-opendevops checklist --version v2.3.0 --base v2.2.0 > release.md
+opendevops checklist --version v2.4.0 --base v2.3.0 > release.md
 ```
 
 По умолчанию сравниваются отслеживаемые изменения с `HEAD`; `--staged` проверяет индекс; `--base` проверяет коммиты с общего предка веток. Правила применяются к добавленным строкам в Dockerfile, Containerfile и YAML. Для чек-листа укажите свои теги выпусков. Тесты и публикацию выполняйте отдельно.
@@ -276,7 +276,7 @@ jobs:
         with:
           go-version: '1.26.x'
           cache: false
-      - run: go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.3.0
+      - run: go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.4.0
       - env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: opendevops review --base "$BASE_SHA" --github --fail-on-finding

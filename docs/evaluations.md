@@ -2,6 +2,12 @@
 
 [Knowledge base](README.md) · [Каталог правил на русском](features.ru.md#каталог-правил-27-id)
 
+## Application provisioning
+
+Run `go test -run Platform ./...` offline for input bounds, controller readiness, the approval boundary, UID drift and recovery after a lost create response. The [isolated platform workflow](../.github/workflows/platform-integration.yml) runs a separate [kind exercise](../scripts/test-platform.py) with a pinned application, checks its HTTP response and compares object UIDs on retry. ExternalDNS, TLS issuance, registry and S3 access, CSI snapshot creation and restoring real data require separate environments. Snapshot readiness is controller evidence, not proof of application-level consistency.
+
+## Diagnostic fixtures
+
 The [public fixture set](../evaluations/cases.json) contains synthetic logs, patches, GitHub Actions jobs, plan comparisons, Ansible reports and GitOps snapshots, including healthy examples. Each case lists the expected rule IDs in output order. Run it locally without a cluster or API credentials:
 
 ```sh

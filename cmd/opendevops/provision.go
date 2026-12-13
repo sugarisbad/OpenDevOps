@@ -166,6 +166,38 @@ type provisionFunc func(context.Context, source.ClusterSpec, bool, func(context.
 
 var provisionID = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
+type operationReview struct {
+	c      *chat
+	dialog bool
+	err    error
+}
+
+func (r *operationReview) progress(text string) {
+	if r.err == nil {
+		_, r.err = fmt.Fprintln(r.c.prompts, printable(text))
+	}
+}
+
+func (r *operationReview) confirm(ctx context.Context, id string) string {
+	if !provisionID.MatchString(id) || ctx.Err() != nil || r.err != nil {
+		return ""
+	}
+	if deadline, ok := ctx.Deadline(); ok {
+		r.progress("Approval expires " + deadline.Format(time.RFC3339))
+	}
+	if r.dialog {
+		r.progress("Чтобы разрешить изменения, введите approve и указанный ниже идентификатор целиком.")
+	}
+	if r.err != nil {
+		return ""
+	}
+	_, r.err = fmt.Fprintf(r.c.prompts, "Type approve %s to continue: ", id)
+	if r.err != nil || readApproval(ctx, r.c.input(ctx), r.c.prompts) != id {
+		return ""
+	}
+	return id
+}
+
 func (o provisionOptions) execute(ctx context.Context, c *chat, apply provisionFunc) error {
 	if err := o.spec.Validate(); err != nil {
 		return err
@@ -184,35 +216,9 @@ func (o provisionOptions) execute(ctx context.Context, c *chat, apply provisionF
 		if err := c.confirm(ctx, prompt+"Read local state and check Yandex Cloud before separate write approval?"); err != nil {
 			return err
 		}
-		var progressErr error
-		progress := func(text string) {
-			if progressErr == nil {
-				_, progressErr = fmt.Fprintln(c.prompts, printable(text))
-			}
-		}
-		confirm := func(ctx context.Context, id string) string {
-			if !provisionID.MatchString(id) || ctx.Err() != nil || progressErr != nil {
-				return ""
-			}
-			if deadline, ok := ctx.Deadline(); ok {
-				progress("Approval expires " + deadline.Format(time.RFC3339))
-			}
-			if o.dialog {
-				progress("Чтобы разрешить изменения, введите approve и указанный ниже идентификатор целиком.")
-			}
-			if progressErr != nil {
-				return ""
-			}
-			if _, err := fmt.Fprintf(c.prompts, "Type approve %s to continue: ", id); err != nil {
-				return ""
-			}
-			if readApproval(ctx, c.input(ctx), c.prompts) != id {
-				return ""
-			}
-			return id
-		}
-		r.ProvisionResult, runErr = apply(ctx, o.spec, o.destroy, confirm, progress)
-		runErr = errors.Join(runErr, progressErr)
+		review := operationReview{c: c, dialog: o.dialog}
+		r.ProvisionResult, runErr = apply(ctx, o.spec, o.destroy, review.confirm, review.progress)
+		runErr = errors.Join(runErr, review.err)
 	}
 	if o.json {
 		return errors.Join(runErr, json.NewEncoder(c.out).Encode(r))

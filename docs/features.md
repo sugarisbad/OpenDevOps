@@ -1,4 +1,4 @@
-# OpenDevOps v2.3.0 capabilities
+# OpenDevOps v2.4.0 capabilities
 
 **English** · [Русский](features.ru.md) · [Knowledge base](README.md) · [Home](../README.md)
 
@@ -12,7 +12,7 @@
 | Accounts and live targets | [Connections](connections.md) | [Подключения](connections.ru.md) |
 | External assistants | [MCP guide](mcp.md) | [Руководство по MCP](mcp.ru.md) |
 
-OpenDevOps reviews changes, provisions clusters and diagnoses failures. A model is optional. **26 chat dialogs** guide tasks, **23 read-only checks** collect evidence, and **27 deterministic rules** identify symptoms. These are separate catalogs: a single rollout request can run three checks and produce several findings.
+OpenDevOps reviews changes, provisions clusters, deploys applications and diagnoses failures. A model is optional. **27 chat dialogs** guide tasks, **23 read-only checks** collect evidence, and **27 deterministic rules** identify symptoms. These are separate catalogs: a single rollout request can run three checks and produce several findings.
 
 ## Platforms, setup and providers
 
@@ -43,6 +43,7 @@ Type `/do` to list dialogs. Use `/do NAME` to bypass language matching. The CLI 
 | `/do scale` | `change scale` | Preview a desired replica change, then decide whether to read live state for approval. |
 | `/do provision` | `provision` | [Create or resume a Yandex Cloud cluster](provision.md), managed or K3s on VMs. |
 | `/do destroy` | `provision --destroy` | Review removal of the recorded stack using its original parameters. |
+| `/do platform` | `platform` | [Deploy a pinned image](platform.md) with optional ingress, autoscaling, a database and a storage snapshot. |
 | `/do settings` | `setup --status` | Show effective settings, key source, saved cloud defaults and current chat provider. |
 | `/do provider` | `setup --provider` | Save provider and, for local use, URL and model ID. The current chat keeps its provider. |
 | `/do models` | `models` | List model IDs on the configured local server. Use the CLI for a one-off URL. |

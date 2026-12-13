@@ -97,9 +97,9 @@ func (c *chat) investigate(ctx context.Context, question string) error {
 			if batch != 0 || len(step.Checks) != 0 || step.Text != "" {
 				return errors.New("unexpected workflow proposal")
 			}
-			if step.Workflow == "provision" || step.Workflow == "destroy" {
+			if step.Workflow == "provision" || step.Workflow == "destroy" || step.Workflow == "platform" {
 				// End the model loop. The operator's separate approval and
-				// long-running cloud operation have their own deadlines.
+				// long-running operation have their own deadlines.
 				cancel()
 				return c.workflow(operatorCtx, step.Workflow, true)
 			}

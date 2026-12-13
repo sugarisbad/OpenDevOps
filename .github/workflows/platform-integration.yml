@@ -1,0 +1,74 @@
+name: Platform integration
+
+on:
+  push:
+    branches: [main]
+    paths: &platform-paths
+      - .github/workflows/platform-integration.yml
+      - scripts/test-platform.py
+      - cmd/opendevops/**
+      - internal/change/**
+      - internal/config/**
+      - internal/source/**
+      - go.mod
+      - go.sum
+  pull_request:
+    paths: *platform-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  platform:
+    name: Platform (${{ matrix.scenario }})
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [app, postgres, mysql, redis]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Allocate isolated test directory
+        run: |
+          dir=$(mktemp -d "$RUNNER_TEMP/opendevops-platform.XXXXXXXX")
+          {
+            echo "PLATFORM_TEST_DIR=$dir"
+            echo "KUBECONFIG=$dir/kubeconfig"
+            echo "HOME=$dir"
+            echo "XDG_CONFIG_HOME=$dir/config"
+            echo "TMPDIR=$dir"
+            echo "GOPATH=$dir/go"
+            echo "GOBIN=$dir"
+          } >> "$GITHUB_ENV"
+      - name: Build CLI and install kind
+        timeout-minutes: 6
+        run: |
+          kubectl version --client
+          go build -mod=readonly -modcacherw -trimpath -o "$PLATFORM_TEST_DIR/opendevops" ./cmd/opendevops
+          go install -modcacherw sigs.k8s.io/kind@v0.30.0
+      - name: Create disposable single-node cluster
+        timeout-minutes: 5
+        run: |
+          "$PLATFORM_TEST_DIR/kind" create cluster --name opendevops-platform \
+            --kubeconfig "$KUBECONFIG" --wait 120s
+      - name: Exercise platform approval, readiness, storage and recovery
+        timeout-minutes: 10
+        env:
+          PLATFORM_SCENARIO: ${{ matrix.scenario }}
+        run: python3.12 -u scripts/test-platform.py
+      - name: Delete cluster and test directory
+        if: always() && env.PLATFORM_TEST_DIR != ''
+        timeout-minutes: 2
+        run: |
+          trap 'rm -rf -- "$PLATFORM_TEST_DIR"' EXIT
+          if [[ -x "$PLATFORM_TEST_DIR/kind" ]]; then
+            timeout 90s "$PLATFORM_TEST_DIR/kind" delete cluster --name opendevops-platform --kubeconfig "$KUBECONFIG"
+          fi

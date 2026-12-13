@@ -19,6 +19,7 @@ The CLI and report schema have separate versions. v2.0.0 adds `incident` to `rep
 | `ci` | `ci`, `findings`, optional `advice` |
 | `plan` | `steps`, `findings`, optional `evidence`, `telemetry`, `inventory`, `linux`, infrastructure summaries and `advice` |
 | [`provision`](provision.md) | `cloud`, `destroy`, `spec`, `steps`, `estimate`, `status`, `completed`; optional `plan_id` and `kubeconfig` path. SSH file paths are omitted. `steps` is the proposed topology, not a receipt. |
+| [`platform`](platform.md) | `spec`, `objects`, `status`, `completed`; optional `plan_id`. `objects` contains desired manifests and Secret references, without credential values, private paths or live status. |
 | `team` | `status`, `budget`, `assignments`, optional `results` with rule counts, `coordination` and per-role `advice` |
 | [`incident`](incidents.md) | `status`, `from`, `to`, `assignments`; optional `observed` (integer desired replica count), `before` and `after` (aggregate team results), `change` (`status` and `plan_id`). The report omits `target`. |
 | `terraform`, `opentofu`, `ansible`, `gitops` | `steps`, `findings` and the selected summary; `--compare` adds `comparison` and `opentofu` to `terraform` |

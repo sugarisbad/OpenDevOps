@@ -17,7 +17,7 @@ import (
 	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
 
-const version = "2.4.0"
+const version = "2.5.0"
 
 const usage = `OpenDevOps — review changes and diagnose deployment failures
 
@@ -44,6 +44,8 @@ Usage:
   opendevops provision [--run] [--destroy] [--json] --mode managed|k3s (--saved | --profile NAME --folder ID)
       --name NAME --zone ru-central1-a --workers 2 [--ha] --admin-cidr IPv4/32 --version VERSION
       [--public-key PATH --identity PATH --known-hosts PATH]
+  opendevops platform [--run] [--json] --kubeconfig ABS --context NAME --namespace NS
+      --name NAME --image registry/path@sha256:HEX --port 8080 --replicas 1 [flags]
   opendevops fix --repo DIR --base BRANCH --file Dockerfile --line N --digest sha256:HEX [--publish OWNER/REPO]
   opendevops terraform --file PLAN.json [--compare TOFU.json]
   opendevops opentofu --file PLAN.json
@@ -130,6 +132,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		return runChange(ctx, args[1:], in, out, stderr)
 	case "provision":
 		return runProvision(ctx, args[1:], in, out, stderr)
+	case "platform":
+		return runPlatform(ctx, args[1:], in, out, stderr)
 	case "fix":
 		return runFix(ctx, args[1:], in, out, stderr)
 	case "checklist":

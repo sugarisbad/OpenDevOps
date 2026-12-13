@@ -6,6 +6,50 @@
   "type": "object",
   "oneOf": [
     {
+      "required": ["command", "spec", "objects", "status", "completed"],
+      "properties": {
+        "command": { "const": "platform" },
+        "spec": {
+          "type": "object",
+          "required": ["context", "namespace", "name", "image", "port", "replicas"],
+          "properties": {
+            "context": { "type": "string" },
+            "namespace": { "type": "string" },
+            "name": { "type": "string" },
+            "image": { "type": "string", "pattern": "@sha256:[0-9a-f]{64}$" },
+            "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+            "replicas": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "database": { "enum": ["postgres", "mysql", "redis"] }
+          }
+        },
+        "objects": {
+          "type": "array", "minItems": 2,
+          "items": {
+            "type": "object", "required": ["apiVersion", "kind", "metadata", "spec"],
+            "properties": {
+              "apiVersion": { "type": "string" },
+              "kind": { "enum": ["Deployment", "Service", "HorizontalPodAutoscaler", "Ingress", "PersistentVolumeClaim", "StatefulSet", "VolumeSnapshot"] },
+              "metadata": {
+                "type": "object", "required": ["name", "namespace", "labels"],
+                "properties": {
+                  "name": { "type": "string" },
+                  "namespace": { "type": "string" },
+                  "labels": { "type": "object", "additionalProperties": { "type": "string" } },
+                  "annotations": { "type": "object", "additionalProperties": { "type": "string" } }
+                }
+              },
+              "spec": { "type": "object", "additionalProperties": {} }
+            }
+          }
+        },
+        "status": { "enum": ["preview", "invalid", "read_failed", "prepared", "cancelled", "expired", "declined", "approved", "stale", "write_started", "write_uncertain", "state_failed", "applied", "verify_failed", "verified"] },
+        "completed": { "type": "integer", "minimum": 0 },
+        "plan_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      },
+      "if": { "properties": { "status": { "const": "verified" } } },
+      "then": { "required": ["plan_id"] }
+    },
+    {
       "required": ["command", "cloud", "destroy", "spec", "steps", "estimate", "status", "completed"],
       "properties": {
         "command": { "const": "provision" },
