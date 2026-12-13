@@ -4,6 +4,8 @@ Report suspected vulnerabilities privately through [GitHub Security Advisories](
 
 OpenDevOps uses the configured local Git, Docker, kubectl and Helm installations. Use trusted tools and contexts. Reports and subprocess errors can include local paths or resource names. Review them before sharing.
 
+[Linux diagnostics](docs/ssh.md) use the local OpenSSH client and a caller-supplied `known_hosts` file. Verify keys independently, keep the trust file outside untrusted checkouts and restrict the remote account's permissions. A verified key identifies the server; it does not guarantee truthful measurements. Local previews and report steps include connection details and the selected unit. Do not put SSH credentials or sensitive host information in model questions.
+
 [Setup](docs/setup.md) hides OpenAI key input and saves the key in the OS credential store. `OPENAI_API_KEY` takes priority. `opendevops setup --remove-key` deletes only the stored copy. Never put keys in command arguments, `config.json` or tracked files.
 
 The optional AWS profile name and Google Cloud project ID are saved in `config.json` for kubectl and Helm authentication plugins. Do not enter cloud keys. If you request a login, the AWS or Google Cloud CLI manages the credentials.

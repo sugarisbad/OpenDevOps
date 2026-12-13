@@ -26,6 +26,13 @@ func targetFlags(fs *flag.FlagSet, opts *planner.Options) {
 	fs.StringVar(&opts.Context, "context", "", "explicit kubeconfig context for live cluster checks")
 	fs.StringVar(&opts.Snapshots, "snapshots", "", "directory of Kubernetes, Helm, GitOps or telemetry JSON snapshots")
 	fs.StringVar(&opts.CloudSnapshots, "cloud-snapshots", "", "directory of per-provider VM inventory JSON files")
+	fs.StringVar(&opts.LinuxSnapshots, "linux-snapshots", "", "directory of service, disk and pressure text snapshots")
+	fs.StringVar(&opts.SSH.Host, "ssh-host", "", "explicit Linux hostname or IP address")
+	fs.StringVar(&opts.SSH.User, "ssh-user", "", "non-root SSH account")
+	fs.IntVar(&opts.SSH.Port, "ssh-port", 22, "SSH port")
+	fs.StringVar(&opts.SSH.KnownHosts, "known-hosts", "", "trusted OpenSSH known_hosts file")
+	fs.StringVar(&opts.SSH.Identity, "identity", "", "OpenSSH client identity file")
+	fs.StringVar(&opts.SSH.Service, "service", "", "specific systemd NAME.service to check")
 	fs.StringVar(&opts.AWS.Account, "aws-profile", "", "AWS CLI profile for EC2 status checks")
 	fs.StringVar(&opts.AWS.Location, "aws-region", "", "AWS region")
 	fs.StringVar(&opts.GCP.Account, "gcp-project", "", "Google Cloud project ID")
@@ -127,6 +134,16 @@ func runPlan(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 
 func (r taskReport) printResults(out io.Writer) {
 	printInfrastructure(out, r.Infrastructure)
+	for _, s := range r.Linux {
+		switch s.Kind {
+		case "service":
+			fmt.Fprintf(out, "systemd | load: %s | active: %s\n", s.LoadState, s.ActiveState)
+		case "disk":
+			fmt.Fprintf(out, "disk | / used: %d%%\n", *s.UsedPercent)
+		case "pressure":
+			fmt.Fprintf(out, "pressure | PSI some avg60 | CPU: %.2f%% | memory: %.2f%% | I/O: %.2f%%\n", *s.CPU, *s.Memory, *s.IO)
+		}
+	}
 	for _, s := range r.Inventory {
 		fmt.Fprintf(out, "%s | VMs: %d | running: %d | stopped: %d | transitional: %d | failed: %d | unknown: %d",
 			s.Provider, s.Total, s.Running, s.Stopped, s.Transitional, s.Failed, s.Unknown)

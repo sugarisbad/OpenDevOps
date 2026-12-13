@@ -160,6 +160,15 @@ def check_history(cli):
 
 
 def check_commands(cli):
+    host = json.loads(cli.run(
+        "plan", "--linux-snapshots", str(FIXTURE.parent / "linux" / "incident"), "--run", "--json",
+        "--fail-on-finding", "Check Linux service, disk and pressure",
+        input_text="yes\n", expected_prompt="Type yes", exit_code=1,
+    ))
+    if [r["kind"] for r in host["linux"]] != ["service", "disk", "pressure"] or "synthetic-private" in json.dumps(host):
+        raise AssertionError("Unexpected Linux summary or raw device information")
+    if [f["id"] for f in host["findings"]] != ["LNX001", "LNX002", "LNX003"]:
+        raise AssertionError("Unexpected Linux findings")
     cloud = json.loads(cli.run(
         "plan", "--cloud-snapshots", str(FIXTURE.parent / "cloud"), "--run", "--json",
         "--fail-on-finding", "Check AWS, Google Cloud, Azure, Yandex Cloud, Selectel and VK Cloud",
@@ -258,6 +267,7 @@ def main():
         "opt-in chat history saved, resumed with fresh approval required, and deleted; "
         "Prometheus, Loki and Grafana replay correlated with pod evidence; "
         "six cloud inventories replayed with redaction and finding gate; "
+        "Linux service, root disk and pressure replay verified; "
         "rollout POD002 + HELM001 (exit 0, gated 1); scale dry run 2 -> 3 (preview)."
     )
     print(evidence)

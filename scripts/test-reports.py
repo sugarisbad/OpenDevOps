@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RULES = set("""
     ANS001 ANS002 CI001 CI002 CI003 CI004 CTR001 CTR002 GITOPS001 HELM001 HELM002
     IAC001 IMG001 K8S001 K8S002 POD001 POD002 POD003 POD004 OBS001 OBS002 OBS003 CLOUD001 CLOUD002
+    LNX001 LNX002 LNX003
 """.split())
 
 
@@ -27,6 +28,8 @@ def fixture(case):
         return ["terraform", "--file", path, "--compare", "examples/" + case["compare"]]
     if adapter == "cloud":
         return ["plan", "--cloud-snapshots", path, "--run", "Check " + case["provider"]]
+    if adapter == "linux":
+        return ["plan", "--linux-snapshots", path, "--run", "Check Linux"]
     if adapter == "telemetry":
         request = "Check Prometheus, Loki and Grafana"
         if case.get("rollout"):
@@ -71,6 +74,9 @@ def check(executable, sandbox):
         args.insert(1, "--fail-on-finding")
         stdin = "yes\n" if args[0] == "plan" else case.get("input", "")
         data = report(args, int(bool(case["want"])), stdin)
+        if case.get("adapter") == "linux":
+            if [r["kind"] for r in data["linux"]] != ["service", "disk", "pressure"] or "synthetic-private" in json.dumps(data):
+                raise ValueError("Missing or unredacted Linux checks")
         if case.get("adapter") == "cloud":
             row, = data["inventory"]
             if row["provider"] != case["provider"] or "synthetic-private" in json.dumps(data):

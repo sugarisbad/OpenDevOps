@@ -35,6 +35,11 @@ The first command compares the complete ordered list for each case. The benchmar
 | OBS003 | A pod with Kubernetes evidence matches both a down target and a log signal by namespace and exact name in the same batch |
 | CLOUD001 | A selected provider reports one or more failed or impaired VMs |
 | CLOUD002 | One or more VM states cannot be confidently classified for a selected provider |
+| LNX001 | The selected systemd unit is not both loaded and active |
+| LNX002 | `df -Pk /` reports at least 90% usage on the root filesystem |
+| LNX003 | Linux PSI `some` over 60 seconds is at least 50% for CPU or 10% for memory or I/O |
+
+The [Linux fixtures](../examples/linux) pair an incident with a healthy host. The incident produces `LNX001`, `LNX002`, `LNX003` in order. The healthy case produces no findings. A missing pressure file is an incomplete check, not zero pressure. See [SSH diagnostics](ssh.md) for the live test and threshold interpretation.
 
 The [six cloud fixtures](../examples/cloud) represent 16 VMs. AWS has a failed system check on a running instance, Azure has a provisioning failure, and Yandex Cloud and Selectel each report an error. VK Cloud has an unknown state. Google Cloud includes stopped and provisioning instances without a finding. The [combined replay](cloud.md) emits four `CLOUD001` and one `CLOUD002`. Each rule counts affected provider scopes, not individual VMs. These synthetic tests do not establish live account access or guest health.
 

@@ -55,6 +55,16 @@ opendevops chat --provider offline --resume ID --snapshots examples/rollout --na
 
 Type `/history` to see the recorded findings or `/rerun` to compare them with a freshly confirmed report. With a model selected, `/ask` can explain the last report. [Local snapshots](docs/sessions.md) are opt-in, expire after seven days by default and contain no transcript, targets or approvals.
 
+## Inspect a Linux host
+
+Check a systemd service, root filesystem usage and CPU, memory and I/O pressure. Replay an incident from a checkout, then type `yes`:
+
+```sh
+opendevops chat --provider offline --linux-snapshots examples/linux/incident "Check Linux"
+```
+
+For a live server, [configure a verified SSH host](docs/ssh.md) and a non-root identity. The CLI previews the checks before connecting.
+
 ## Check virtual machines across clouds
 
 Use AWS, Google Cloud, Azure, Yandex Cloud, Selectel and VK Cloud in one investigation or select just the providers you need. Try the [sample inventories](examples/cloud) from a checkout:
@@ -148,7 +158,7 @@ The Helm timeout is the last error in the log. The earlier image pull failure gi
 
 ## Install
 
-Download [v1.5.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.5.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
+Download [v1.6.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.6.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
 
 ### Linux
 
@@ -156,13 +166,13 @@ No Go toolchain is required. Choose your architecture with `uname -m`.
 
 | Architecture | Debian / Ubuntu | Standalone Linux |
 |---|---|---|
-| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.5.0/opendevops_1.5.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.5.0/opendevops-linux-amd64) |
-| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.5.0/opendevops_1.5.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.5.0/opendevops-linux-arm64) |
+| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.6.0/opendevops_1.6.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.6.0/opendevops-linux-amd64) |
+| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.6.0/opendevops_1.6.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.6.0/opendevops-linux-arm64) |
 
 On Debian or Ubuntu, run these commands from the directory containing the downloaded package:
 
 ```sh
-sudo apt install "./opendevops_1.5.0_$(dpkg --print-architecture).deb"
+sudo apt install "./opendevops_1.6.0_$(dpkg --print-architecture).deb"
 opendevops version
 ```
 
@@ -171,7 +181,7 @@ See the [Linux installation guide](docs/linux.md) for checksum verification, a s
 ### Go
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.5.0
+go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.6.0
 opendevops version
 ```
 

@@ -35,13 +35,18 @@ const (
 	Grafana     Kind = "grafana"
 )
 
-var checkOrder = append([]Kind{Git, Docker, Pods, Events, Releases, Terraform, OpenTofu, Ansible, ArgoCD, Flux, HelmRelease, Prometheus, Loki, Grafana}, cloudKinds...)
+var checkOrder = slices.Concat(
+	[]Kind{Git, Docker, Pods, Events, Releases, Terraform, OpenTofu, Ansible, ArgoCD, Flux, HelmRelease, Prometheus, Loki, Grafana},
+	cloudKinds, []Kind{Service, Disk, Pressure},
+)
 
 // Kinds returns the public read-only catalog in execution order.
 func Kinds() []Kind { return slices.Clone(checkOrder) }
 
 type Options struct {
 	CloudOptions
+	SSH                                          source.SSHScope
+	LinuxSnapshots                               string
 	Namespace, Context, Snapshots, TerraformFile string
 	OpenTofuFile, AnsibleFile, Name              string
 	PrometheusURL, LokiURL, GrafanaURL           string
@@ -126,6 +131,7 @@ func (o Options) Match(request string) []Kind {
 			}
 		}
 	}
+	o.matchLinux(request, wanted)
 	// "Flux HelmRelease" describes one resource, not a second Kustomization.
 	if wanted[HelmRelease] && !strings.Contains(request, "kustomization") {
 		delete(wanted, Flux)
@@ -179,7 +185,7 @@ func Select(kinds []Kind, opts Options) (Plan, error) {
 // ValidateKinds rejects an entire proposal before asking for any target input.
 func ValidateKinds(kinds []Kind) error {
 	if len(kinds) == 0 {
-		return errors.New("mention Git, Docker, Kubernetes, Helm, a rollout, Terraform, OpenTofu, Ansible, Argo CD, Flux, Prometheus, Loki, Grafana, AWS, GCP, Azure, Yandex, Selectel or VK Cloud")
+		return errors.New("mention Git, Docker, Kubernetes, Helm, a rollout, Terraform, OpenTofu, Ansible, Argo CD, Flux, Prometheus, Loki, Grafana, AWS, GCP, Azure, Yandex, Selectel, VK Cloud or Linux")
 	}
 	for _, k := range kinds {
 		if !slices.Contains(checkOrder, k) {
@@ -191,7 +197,7 @@ func ValidateKinds(kinds []Kind) error {
 
 func build(wanted map[Kind]bool, opts Options) (Plan, error) {
 	var p Plan
-	for _, target := range []string{opts.Context, opts.Snapshots, opts.CloudSnapshots, opts.TerraformFile, opts.OpenTofuFile, opts.AnsibleFile} {
+	for _, target := range []string{opts.Context, opts.Snapshots, opts.CloudSnapshots, opts.LinuxSnapshots, opts.TerraformFile, opts.OpenTofuFile, opts.AnsibleFile} {
 		if strings.IndexFunc(target, unicode.IsControl) >= 0 {
 			return p, errors.New("invalid target")
 		}
@@ -205,7 +211,7 @@ func build(wanted map[Kind]bool, opts Options) (Plan, error) {
 	if opts.Snapshots != "" && opts.Context != "" {
 		return p, errors.New("choose --snapshots or --context")
 	}
-	if (opts.Snapshots != "" || opts.CloudSnapshots != "") && (wanted[Git] || wanted[Docker]) {
+	if (opts.Snapshots != "" || opts.CloudSnapshots != "" || opts.LinuxSnapshots != "") && (wanted[Git] || wanted[Docker]) {
 		return p, errors.New("snapshot plans cannot include live Git or Docker checks")
 	}
 	for _, k := range []Kind{Terraform, OpenTofu, Ansible} {
@@ -240,6 +246,11 @@ func build(wanted map[Kind]bool, opts Options) (Plan, error) {
 			target = p.telemetryTarget(k)
 		case AWS, GCP, Azure, Yandex, Selectel, VK:
 			target = opts.cloudTarget(k)
+		case Service, Disk, Pressure:
+			if err := opts.linuxScope(k); err != nil {
+				return Plan{}, err
+			}
+			target = opts.linuxTarget(k)
 		default:
 			if opts.Snapshots != "" {
 				target = filepath.Join(opts.Snapshots, string(k)+".json")
@@ -279,11 +290,12 @@ func (o Options) file(k Kind) string {
 }
 
 type Result struct {
-	Steps     []Step               `json:"steps"`
-	Findings  []analysis.Finding   `json:"findings"`
-	Evidence  []analysis.Evidence  `json:"evidence,omitempty"`
-	Telemetry []analysis.Telemetry `json:"telemetry,omitempty"`
-	Inventory []analysis.Inventory `json:"inventory,omitempty"`
+	Steps     []Step                `json:"steps"`
+	Findings  []analysis.Finding    `json:"findings"`
+	Evidence  []analysis.Evidence   `json:"evidence,omitempty"`
+	Telemetry []analysis.Telemetry  `json:"telemetry,omitempty"`
+	Inventory []analysis.Inventory  `json:"inventory,omitempty"`
+	Linux     []analysis.LinuxCheck `json:"linux,omitempty"`
 	analysis.Infrastructure
 }
 
@@ -295,6 +307,11 @@ func (p Plan) collect(ctx context.Context, k Kind) (string, error) {
 		return source.Snapshot(ctx, "docker", "")
 	case Terraform, OpenTofu, Ansible:
 		return source.Read(p.opts.file(k), nil)
+	case Service, Disk, Pressure:
+		if p.opts.LinuxSnapshots != "" {
+			return source.Read(p.opts.linuxTarget(k), nil)
+		}
+		return source.SSH(ctx, string(k), p.opts.SSH)
 	case AWS, GCP, Azure, Yandex, Selectel, VK:
 		if p.opts.CloudSnapshots != "" {
 			return source.Read(p.opts.cloudTarget(k), nil)
@@ -380,6 +397,13 @@ func (p Plan) execute(ctx context.Context, collect func(context.Context, Kind) (
 				}
 			case Ansible:
 				r.Ansible, err = analysis.Ansible(data)
+			case Service, Disk, Pressure:
+				var summary analysis.LinuxCheck
+				summary, err = analysis.ParseLinux(string(s.Kind), data)
+				if err == nil {
+					r.Linux = append(r.Linux, summary)
+					findings = summary.Findings()
+				}
 			case AWS, GCP, Azure, Yandex, Selectel, VK:
 				var summary analysis.Inventory
 				summary, err = analysis.ParseInventory(string(s.Kind), data)

@@ -106,6 +106,7 @@ func TestAgentBounds(t *testing.T) {
 		{"unattached file", [][]planner.Kind{{planner.OpenTofu}}, "yes\n", "scope", 0},
 		{"unattached telemetry", [][]planner.Kind{{planner.Loki}}, "yes\n", "scope", 0},
 		{"unattached cloud", [][]planner.Kind{{planner.VK}}, "yes\n", "scope", 0},
+		{"unattached SSH", [][]planner.Kind{{planner.Disk}}, "yes\n", "scope", 0},
 		{"failed source", [][]planner.Kind{{planner.Ansible}}, "yes\n", "incomplete", 1},
 		{"no fourth batch", [][]planner.Kind{{planner.Pods}, {planner.Releases}, {planner.Terraform}, {planner.Ansible}},
 			"yes\nyes\nyes\n", "final answer", 3},

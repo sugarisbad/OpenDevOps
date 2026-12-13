@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+
+- Add [Linux diagnostics over SSH](docs/ssh.md) to read-only plans, chat and agent investigations. Require an explicit non-root account, identity file and verified host key before remote collection.
+- Check a named systemd service (`LNX001`), root filesystem usage (`LNX002`) and CPU, memory and I/O stalls (`LNX003`). Include successful measurements in the optional `linux` report field.
+- Replay incident and healthy text snapshots with `--linux-snapshots DIR`. See [upgrade and rollback](docs/migration.md).
+
 ## 1.5.0
 
 - Inspect [VM inventories](docs/cloud.md) for AWS, Google Cloud, Azure, Yandex Cloud, Selectel and VK Cloud using explicit scopes and provider-managed authentication. Replay saved responses with `--cloud-snapshots DIR`.

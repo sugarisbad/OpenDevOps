@@ -48,6 +48,9 @@ var summaryTitles = map[string]string{
 	"OBS003":    "Pod symptoms, scrape failures and error-pattern logs match by pod name",
 	"CLOUD001":  "Cloud VM inventory contains failed or impaired instances",
 	"CLOUD002":  "Cloud VM inventory contains instances with unknown status",
+	"LNX001":    "The selected systemd service is not both loaded and active",
+	"LNX002":    "The root filesystem is at least 90% full",
+	"LNX003":    "Linux reports elevated CPU, memory or I/O pressure over 60 seconds",
 }
 
 var reviewRules = []rule{
