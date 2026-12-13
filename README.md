@@ -43,6 +43,16 @@ opendevops chat --agent --snapshots examples/rollout --namespace staging \
 
 The CLI asks for `yes` before **each** batch. The model receives check names and aggregate rule counts and can request another check or explain the evidence. [Investigation limits and examples](docs/chat.md#multi-step-investigations)
 
+## Split an investigation across specialists
+
+```sh
+opendevops team --allow pods,events,releases,disk --budget 4 \
+  --snapshots examples/rollout --namespace staging \
+  --linux-snapshots examples/linux/incident --run "Check the rollout and disk"
+```
+
+Review the assignments and type `yes`. The rollout and Linux specialists work in parallel. Each reports its own findings; the coordinator highlights conflicting signals. Add `--provider local --ask "What should I verify first?"` before the request for independent model explanations. [See the six roles or connect an MCP client to selected snapshots](docs/team.md).
+
 ## Continue an investigation after a restart
 
 From a checkout, run the first command and confirm the plan. Replace `ID` with the printed session ID:
@@ -170,7 +180,7 @@ The Helm timeout is the last error in the log. The earlier image pull failure gi
 
 ## Install
 
-Download [v1.8.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.8.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
+Download [v1.9.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.9.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
 
 ### Linux
 
@@ -178,13 +188,13 @@ No Go toolchain is required. Choose your architecture with `uname -m`.
 
 | Architecture | Debian / Ubuntu | Standalone Linux |
 |---|---|---|
-| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.8.0/opendevops_1.8.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.8.0/opendevops-linux-amd64) |
-| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.8.0/opendevops_1.8.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.8.0/opendevops-linux-arm64) |
+| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.9.0/opendevops_1.9.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.9.0/opendevops-linux-amd64) |
+| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.9.0/opendevops_1.9.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.9.0/opendevops-linux-arm64) |
 
 On Debian or Ubuntu, run these commands from the directory containing the downloaded package:
 
 ```sh
-sudo apt install "./opendevops_1.8.0_$(dpkg --print-architecture).deb"
+sudo apt install "./opendevops_1.9.0_$(dpkg --print-architecture).deb"
 opendevops version
 ```
 
@@ -193,7 +203,7 @@ See the [Linux installation guide](docs/linux.md) for checksum verification, a s
 ### Go
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.8.0
+go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.9.0
 opendevops version
 ```
 

@@ -162,6 +162,19 @@ def check_history(cli):
 
 
 def check_commands(cli):
+    team = ("team", "--allow", "pods,events,releases,prometheus,loki,disk", "--budget", "6",
+            "--snapshots", str(FIXTURE.parent / "rollout"), "--namespace", "staging",
+            "--until", "2026-01-15T12:15:00Z", "--linux-snapshots", str(FIXTURE.parent / "linux" / "incident"),
+            "--run", "--json", "--fail-on-finding", "Check rollout, Prometheus, Loki and disk")
+    if cli.run(*team, input_text="no\n", expected_prompt="Type yes", exit_code=2):
+        raise AssertionError("Unexpected report on refusal")
+    batch = json.loads(cli.run(*team, input_text="yes\n", expected_prompt="Type yes", exit_code=1))
+    if [r["role"] for r in batch["results"]] != ["rollout", "telemetry", "linux"]:
+        raise AssertionError("Unexpected specialist assignments")
+    if batch["coordination"]["correlated_pods"] != 1 or batch["results"][2]["rules"] != {"LNX002": 1}:
+        raise AssertionError("Missing team evidence")
+    if any(secret in json.dumps(batch) for secret in ("checkout", "staging", "synthetic-private")):
+        raise AssertionError("Private snapshot data in aggregate team report")
     host = json.loads(cli.run(
         "plan", "--linux-snapshots", str(FIXTURE.parent / "linux" / "incident"), "--run", "--json",
         "--fail-on-finding", "Check Linux service, disk and pressure",
@@ -281,7 +294,8 @@ def main():
         "six cloud inventories replayed with redaction and finding gate; "
         "Linux service, root disk and pressure replay verified; "
         "rollout POD002 + HELM001 (exit 0, gated 1); direct, Terraform and Ansible scale previews; "
-        "tested a Dockerfile pin without editing the index or working tree."
+        "tested a Dockerfile pin without editing the index or working tree; "
+        "verified team refusal, three specialist assignments and aggregate cross-role correlation."
     )
     print(evidence)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):

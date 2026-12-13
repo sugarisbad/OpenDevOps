@@ -1,0 +1,47 @@
+name: MCP integration
+
+on:
+  push:
+    branches: [main]
+    paths: &mcp-paths
+      - .github/workflows/mcp-integration.yml
+      - scripts/test-mcp.py
+      - cmd/**
+      - internal/**
+      - examples/rollout/**
+      - examples/linux/incident/**
+      - go.mod
+      - go.sum
+  pull_request:
+    paths: *mcp-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mcp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Build CLI
+        timeout-minutes: 5
+        run: go build -mod=readonly -trimpath -o ./opendevops ./cmd/opendevops
+      - name: Install the official MCP SDK and exercise offline stdio checks
+        timeout-minutes: 3
+        run: |
+          venv=$(mktemp -d "$RUNNER_TEMP/opendevops-mcp.XXXXXXXX")
+          trap 'rm -rf -- "$venv"' EXIT
+          python -m venv "$venv"
+          "$venv/bin/python" -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: 'mcp==1.30.0'
+          "$venv/bin/python" scripts/test-mcp.py ./opendevops
