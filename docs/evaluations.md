@@ -70,3 +70,15 @@ On Windows x64, a manual test used llama.cpp `b13171`, Qwen2.5 0.5B Instruct `Q4
 The [native installation test](../scripts/test-install.py) checks that a default chat creates no session directory, then saves a rollout, inspects the file, resumes in another process, withholds confirmation from `/rerun` and deletes the snapshot. [CLI tests](../cmd/opendevops/sessions_test.go) cover changed counts, immutable saves and historical context sent to a simulated provider. [Storage tests](../internal/session/store_test.go) check expiration boundaries, invalid data and isolation.
 
 A Windows smoke test used v1.2.0 to configure the local server above in a temporary profile. The v1.3.0 candidate saved an offline investigation of `Почему упал деплой?` and resumed it in a separate process. Qwen answered `Which historical findings should I recheck?` with only `Prioritize read-only verification.` (136 input and 7 output tokens). This verified the connection but gave no finding-specific advice. A confirmed offline `/rerun` showed `HELM001`, `POD001` and `POD003` each at `1 -> 1`. The saved provider configuration remained byte-identical.
+
+## Live telemetry smoke tests
+
+The v1.4.0 development builds were tested on Windows x64 against three separate, temporary loopback services. The tests used vendor binaries verified against published SHA-256 digests, namespace `staging`, a one-minute window and a limit of five. Each plan was confirmed separately.
+
+| Service | Synthetic input | Result |
+|---|---|---|
+| Prometheus 3.17.0 | A target labeled `namespace=staging` and `pod=checkout-76bc6` returned HTTP 503 | One series, one pod with a failed scrape, `OBS001` |
+| Loki 3.7.11 | One error line and one healthy line for the same pod | One matching line, `OBS002`, no raw log text in the report |
+| Grafana 13.3.2 | One annotation with tags `namespace:staging` and `pod:checkout-76bc6` | One annotation, one tagged pod, no finding or annotation text |
+
+These runs tested individual HTTP adapters. The [six-source correlation test](observability.md#replay-a-synthetic-outage) used saved fixtures. No production cluster, remote authentication or multi-tenant gateway was involved.

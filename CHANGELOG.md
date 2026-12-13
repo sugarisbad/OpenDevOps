@@ -6,6 +6,8 @@
 - Correlate scrape failures, matching log lines and annotations with symptomatic pods by namespace and name. Surface `OBS001`, `OBS002` and `OBS003` in text, JSON and saved histories.
 - Bound each query by time, result count and response size. Keep raw telemetry out of reports, model input and sessions. See [upgrade and rollback](docs/migration.md).
 
+[v1.4.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.4.0) passed [CI](https://github.com/sugarisbad/OpenDevOps/actions/runs/49105541394), [JSON validation, installation, upgrade and telemetry replay on five native targets](https://github.com/sugarisbad/OpenDevOps/actions/runs/49105652897), [AMD64 and ARM64 Debian packaging](https://github.com/sugarisbad/OpenDevOps/actions/runs/49105926658) and [isolated Kubernetes integration](https://github.com/sugarisbad/OpenDevOps/actions/runs/49105541373). The regression suite covers 34 fixtures and 22 rule IDs. See [live telemetry smoke tests](docs/evaluations.md#live-telemetry-smoke-tests) for service versions and results.
+
 ## 1.3.0
 
 - Save up to 20 completed investigations with `chat --save` or `/save`. [Session snapshots](docs/sessions.md) contain timestamps, check types and rule counts. History stays in memory by default.
