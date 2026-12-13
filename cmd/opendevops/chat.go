@@ -16,6 +16,9 @@ import (
 )
 
 const chatHelp = `Describe a read-only investigation, e.g. "Review my Git changes" or "Check Docker".
+Try "Check CI", "Create a release checklist", "Run a team investigation",
+"Investigate an incident", "Scale the deployment" or "Fix the Dockerfile".
+Type /do to list dialogs. Supply targets separately; never put secrets in messages.
 For Kubernetes, Helm or GitOps, supply a context or start chat with --snapshots DIR.
 Use --prometheus, --loki and --grafana with explicit URLs or --snapshots DIR --until RFC3339.
 For VM inventory, attach provider scopes or use --cloud-snapshots DIR and ask "Check VMs".
@@ -24,7 +27,7 @@ Use /ask QUESTION for model advice about the last report, /clear to forget it, /
 Use /agent QUESTION for a bounded investigation with a tool-capable model.
 Use /history, /save, /sessions, /resume ID or /rerun. Saving is opt-in.
 Model setup: opendevops models, then opendevops setup --provider local --model ID.
-For OpenAI, configure a key and select --provider openai. Changes require opendevops change.`
+For OpenAI, configure a key and select --provider openai. Writes require exact approval.`
 
 type chat struct {
 	reader       *bufio.Reader
@@ -33,6 +36,9 @@ type chat struct {
 	complete     advisor.Complete
 	decide       advisor.Decide
 	agent        bool
+	provider     string
+	namespaceSet bool
+	stopInput    bool
 	summary      string
 	memory
 }
@@ -69,6 +75,11 @@ func runChat(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 	if fs.NArg() > 1 {
 		return fail(errors.New("put flags first and quote one request"))
 	}
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "namespace" {
+			c.namespaceSet = true
+		}
+	})
 	if c.opts.Snapshots != "" && c.opts.Context != "" {
 		return fail(errors.New("choose --snapshots or --context"))
 	}
@@ -88,6 +99,7 @@ func runChat(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 	if err != nil {
 		return fail(err)
 	}
+	c.provider = cfg.Provider
 	if cfg.Provider != "offline" {
 		c.complete, c.decide, err = clients(cfg)
 		if err != nil {
@@ -129,7 +141,7 @@ func runChat(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 		status = 0
 		if err := c.turn(ctx, line); err != nil {
 			status = fail(err)
-			if ctx.Err() != nil || errors.Is(err, bufio.ErrBufferFull) || errors.Is(err, context.DeadlineExceeded) {
+			if c.stopInput || ctx.Err() != nil || errors.Is(err, bufio.ErrBufferFull) || errors.Is(err, context.DeadlineExceeded) {
 				return status
 			}
 		}
@@ -139,7 +151,17 @@ func runChat(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 // Use a single bounded reader for the whole session, including confirmations.
 // On interrupt the session ends, even if the terminal is blocked on input.
 func (c *chat) read(ctx context.Context, prompt string) (string, error) {
-	fmt.Fprint(c.prompts, prompt)
+	if _, err := fmt.Fprint(c.prompts, prompt); err != nil {
+		return "", err
+	}
+	line, err := c.rawLine(ctx)
+	return strings.TrimSpace(line), err
+}
+
+func (c *chat) rawLine(ctx context.Context) (string, error) {
+	if c.stopInput {
+		return "", io.EOF
+	}
 	type result struct {
 		text string
 		err  error
@@ -147,12 +169,16 @@ func (c *chat) read(ctx context.Context, prompt string) (string, error) {
 	done := make(chan result, 1)
 	go func() {
 		b, err := c.reader.ReadSlice('\n')
-		done <- result{strings.TrimSpace(string(b)), err}
+		done <- result{string(b), err}
 	}()
 	select {
 	case <-ctx.Done():
+		c.stopInput = true
 		return "", ctx.Err()
 	case r := <-done:
+		if r.err != nil {
+			c.stopInput = true
+		}
 		return r.text, r.err
 	}
 }
@@ -163,6 +189,12 @@ func (c *chat) turn(ctx context.Context, line string) error {
 	}
 	cmd, rest, _ := strings.Cut(line, " ")
 	switch cmd {
+	case "/do":
+		if rest == "" {
+			fmt.Fprintln(c.out, "Local dialogs:", strings.Join(planner.Workflows(), ", "))
+			return nil
+		}
+		return c.workflow(ctx, strings.TrimSpace(rest), false)
 	case "/help":
 		fmt.Fprintln(c.out, chatHelp)
 		return nil
@@ -196,6 +228,9 @@ func (c *chat) turn(ctx context.Context, line string) error {
 	if strings.HasPrefix(line, "/") {
 		return errors.New("unknown chat command; type /help")
 	}
+	if name := planner.MatchWorkflow(line); name != "" {
+		return c.workflow(ctx, name, false)
+	}
 	if c.agent {
 		return c.investigate(ctx, line)
 	}
@@ -203,11 +238,14 @@ func (c *chat) turn(ctx context.Context, line string) error {
 	if c.complete == nil {
 		kinds = c.opts.Match(line)
 	} else if kinds = c.opts.DirectMatch(line); len(kinds) == 0 {
-		var err error
-		kinds, err = c.complete.Route(ctx, line)
+		decision, err := c.complete.Route(ctx, line)
 		if err != nil {
 			return err
 		}
+		if decision.Workflow != "" {
+			return c.workflow(ctx, decision.Workflow, true)
+		}
+		kinds = decision.Checks
 		if len(kinds) == 0 {
 			return c.explain(ctx, line)
 		}

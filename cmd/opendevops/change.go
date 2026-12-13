@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -78,6 +77,11 @@ func runChange(ctx context.Context, args []string, in io.Reader, out, stderr io.
 	if err := req.Validate(); err != nil {
 		return fail(err)
 	}
+	return executeScale(ctx, req, *execute, *asJSON, in, out, stderr)
+}
+
+func executeScale(ctx context.Context, req change.Request, execute, asJSON bool, in io.Reader, out, stderr io.Writer) int {
+	fail := func(err error) int { fmt.Fprintln(stderr, "opendevops:", printable(err.Error())); return 2 }
 	r := struct {
 		Command   string `json:"command"`
 		Operation string `json:"operation"`
@@ -85,7 +89,7 @@ func runChange(ctx context.Context, args []string, in io.Reader, out, stderr io.
 		change.Result
 	}{Command: "change", Operation: change.Operation, Request: req, Result: change.Result{Status: "preview"}}
 	var runErr error
-	if *execute {
+	if execute {
 		audit, err := openScaleAudit()
 		if err != nil {
 			return fail(err)
@@ -95,7 +99,7 @@ func runChange(ctx context.Context, args []string, in io.Reader, out, stderr io.
 		r.Result, runErr = runner.Run(ctx, req)
 		runErr = errors.Join(runErr, audit.Close())
 	}
-	if *asJSON {
+	if asJSON {
 		runErr = errors.Join(runErr, json.NewEncoder(out).Encode(r))
 	} else {
 		fmt.Fprintf(out, "OpenDevOps change | %s\n%s\n", r.Status, describeScale(req))
@@ -105,7 +109,7 @@ func runChange(ctx context.Context, args []string, in io.Reader, out, stderr io.
 		if r.PlanID != "" {
 			fmt.Fprintln(out, "Plan ID:", r.PlanID)
 		}
-		if !*execute {
+		if !execute {
 			fmt.Fprintln(out, "Offline preview. Add --run to check live state and review before writing.")
 		}
 	}
@@ -151,25 +155,12 @@ Type approve %s to continue: `, description, p.Before.UID, p.Before.ResourceVers
 }
 
 func readApproval(ctx context.Context, in io.Reader, stderr io.Writer) string {
-	answer := make(chan string, 1)
-	go func() {
-		line, err := bufio.NewReader(io.LimitReader(in, 80)).ReadString('\n')
-		if err != nil {
-			answer <- ""
-			return
-		}
-		line = strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
-		id, ok := strings.CutPrefix(line, "approve ")
-		if !ok {
-			id = ""
-		}
-		answer <- id
-	}()
 	defer fmt.Fprintln(stderr)
-	select {
-	case <-ctx.Done():
+	line := confirmationLine(ctx, in, 80)
+	line = strings.TrimSuffix(strings.TrimSuffix(line, "\n"), "\r")
+	id, ok := strings.CutPrefix(line, "approve ")
+	if !ok || ctx.Err() != nil {
 		return ""
-	case id := <-answer:
-		return id
 	}
+	return id
 }

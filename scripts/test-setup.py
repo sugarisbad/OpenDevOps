@@ -46,7 +46,7 @@ def launch(home, first_run):
                     break
                 output += chunk
                 if not entered_chat and b"OpenDevOps | Try" in output:
-                    tty.write(b"/help\n/exit\n")
+                    tty.write(b"/help\n/do\nShow CLI version\n/exit\n")
                     entered_chat = True
                 if not first_run:
                     if b"OpenDevOps setup" in output or any(p in output for p, _ in PROMPTS):
@@ -55,7 +55,8 @@ def launch(home, first_run):
                     tty.write(PROMPTS[step][1])
                     step += 1
 
-            if proc.wait(timeout=2) != 0 or not entered_chat or b"Describe a read-only investigation" not in output:
+            expected = (b"Describe a read-only investigation", b"Local dialogs:", b"opendevops 2.")
+            if proc.wait(timeout=2) != 0 or not entered_chat or not all(text in output for text in expected):
                 raise AssertionError(f"Unexpected CLI output (exit {proc.returncode}): {output!r}")
             if first_run and step != len(PROMPTS):
                 raise AssertionError(f"Missing prompt: {PROMPTS[step][0]!r}")

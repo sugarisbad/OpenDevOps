@@ -7,6 +7,7 @@ on:
       - .github/workflows/scale-integration.yml
       - scripts/test-scale.py
       - cmd/opendevops/change*.go
+      - cmd/opendevops/chat*.go
       - cmd/opendevops/incident*.go
       - cmd/opendevops/plan*.go
       - cmd/opendevops/scale*.go
@@ -101,7 +102,7 @@ jobs:
                       controllers: "*,-deployment-controller"
           EOF
           docker exec opendevops-test-control-plane grep -F -- '-deployment-controller' /etc/kubernetes/manifests/kube-controller-manager.yaml
-      - name: Exercise native, Terraform and Ansible scale recovery and the incident suite
+      - name: Exercise native, Terraform and Ansible recovery, chat scaling and incidents
         timeout-minutes: 6
         run: |
           export PATH="$SCALE_TEST_DIR/bin:$SCALE_TEST_DIR/ansible/bin:$PATH"

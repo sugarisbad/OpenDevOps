@@ -79,7 +79,7 @@ func TestLinuxAgentScopeAndHistory(t *testing.T) {
 	c := chat{out: &out, prompts: &prompts, reader: bufio.NewReader(strings.NewReader("yes\n")),
 		opts: planner.Options{LinuxSnapshots: "../../examples/linux/incident"}}
 	c.ttl = session.DefaultTTL
-	c.decide = func(_ context.Context, input string, available []planner.Kind) (advisor.Decision, error) {
+	c.decide = func(_ context.Context, input string, available []planner.Kind, _ bool) (advisor.Decision, error) {
 		if strings.Contains(input, "synthetic-private") || strings.Contains(input, "examples") || strings.Contains(input, "avg60") {
 			t.Fatal("raw Linux evidence or path in agent observations")
 		}

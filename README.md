@@ -1,5 +1,7 @@
 # OpenDevOps
 
+**[English: how to use chat](docs/workflows.md) · [Русский: установка и работа с чатом](docs/workflows.ru.md)**
+
 [![CI](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml/badge.svg)](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
@@ -8,6 +10,16 @@
 [Install](#install) · [First-run setup](docs/setup.md) · [Controlled changes](docs/changes.md) · [Maintainer automation](docs/automation.md) · [Infrastructure and GitOps](docs/infrastructure.md) · [Roadmap](ROADMAP.md)
 
 **Upgrading to v2?** Existing commands, report fields and local settings are preserved. Go installs use a new `/v2` module path. See the [migration guide](docs/migration.md), [compatibility contract](docs/compatibility.md) and [JSON reports](docs/schema/report-v1.json).
+
+## Ask for a task in English or Russian
+
+```sh
+opendevops chat
+```
+
+Try `Check CI`, `Составь чек-лист релиза`, `Run a team investigation`, `Разбери инцидент` or `Scale the deployment to three replicas`. The CLI opens a guided dialog and asks for the actual inputs. For scaling, `yes` authorizes a live read. Only a separate `approve <ID>` for that specific plan authorizes the write.
+
+Type `/do` to see the available dialogs, `/do scale` to open one directly, or `/exit` to leave. [English walkthrough](docs/workflows.md) · [Примеры на русском](docs/workflows.ru.md)
 
 ## Investigate a capacity incident
 
@@ -192,7 +204,7 @@ The Helm timeout is the last error in the log. The earlier image pull failure gi
 
 ## Install
 
-Download [v2.0.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.0.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
+Download [v2.1.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.1.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
 
 ### Linux
 
@@ -200,13 +212,13 @@ No Go toolchain is required. Choose your architecture with `uname -m`.
 
 | Architecture | Debian / Ubuntu | Standalone Linux |
 |---|---|---|
-| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.0.0/opendevops_2.0.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.0.0/opendevops-linux-amd64) |
-| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.0.0/opendevops_2.0.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.0.0/opendevops-linux-arm64) |
+| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.1.0/opendevops_2.1.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.1.0/opendevops-linux-amd64) |
+| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.1.0/opendevops_2.1.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.1.0/opendevops-linux-arm64) |
 
 On Debian or Ubuntu, run these commands from the directory containing the downloaded package:
 
 ```sh
-sudo apt install "./opendevops_2.0.0_$(dpkg --print-architecture).deb"
+sudo apt install "./opendevops_2.1.0_$(dpkg --print-architecture).deb"
 opendevops version
 ```
 
@@ -215,7 +227,7 @@ See the [Linux installation guide](docs/linux.md) for checksum verification, a s
 ### Go
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.0.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.1.0
 opendevops version
 ```
 

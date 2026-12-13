@@ -1,5 +1,7 @@
 # Terminal chat and local models
 
+**Guided dialogs in v2.1:** [English examples](workflows.md) · [Примеры на русском](workflows.ru.md). Type `/do` to list dialogs or `/do NAME` to open one directly. For example, `/do scale` requests the target, expected count and new count locally, then offers a live review. The separate exact approval still applies.
+
 Run `opendevops` in a terminal to start chat after optional first-run setup. `opendevops chat` goes straight to the prompt. With no arguments, CI and redirected streams still get help. For a single turn, quote the request as one argument:
 
 ```sh
@@ -62,16 +64,18 @@ Local URLs accept HTTP on `127.0.0.1`, `localhost` or `[::1]` with an explicit p
 
 ## What goes to the model
 
-1. Simple requests such as `Check Docker` use local matching. In model mode, other messages go to the provider **before** the plan appears. The model returns an array of built-in check names. Unknown names, arguments and malformed responses cannot run. An empty selection asks for advice only.
+1. Simple requests such as `Check Docker` or `Check CI` use local matching. In model mode, other messages go to the provider **before** the plan appears. Normal routing accepts an array of built-in check names or a single `workflow:NAME` selection. Model-proposed dialogs need confirmation to open. Unknown names, extra arguments and malformed responses cannot run. An empty selection asks for advice only.
 2. Provide scope with `--context`, `--namespace` (default `default`), `--snapshots`, `--name`, `--terraform`, `--opentofu` and `--ansible`. Missing required targets are requested separately. Paths, names and flags never come from the model or the prose. Check the preview and type `yes` to proceed.
 3. After successful collection, the CLI prints local evidence and asks the model to explain the question using counts by rule ID and issue title. A normal turn can make two generation calls. Usage printed with an answer is for that answer only. Failed checks still print the local report.
 4. `/ask QUESTION` skips selection and uses the latest successful counts. After resume, advice and `/agent` can use the latest saved counts labeled as historical. A new collection clears the previous advice context even if it fails. `/clear` forgets all in-memory history. No transcript is saved.
 
-Keep secrets and identifiers out of messages; typed questions are sent verbatim. Tool output, paths, scope inputs and raw evidence stay outside the generated summary. Advice is displayed as text, never executed. For infrastructure writes use the separate [change command](changes.md). For deterministic automation and JSON use [plan](planning.md).
+Keep secrets and identifiers out of messages; questions sent to a provider are sent verbatim. Tool output, paths, scope inputs and raw evidence stay outside the generated summary. Advice is displayed as text, never executed. The guided dialogs reuse the [change runner](changes.md) and [draft PR review](fixes.md). For deterministic automation and JSON use [plan](planning.md).
 
 ## Multi-step investigations
 
-Use `/agent QUESTION` for one investigation in chat, or `opendevops chat --agent` to use tool calling for each message. Choose OpenAI or a local server **and model** that support function calling. `check-api` alone cannot verify this capability. Use normal chat if your model cannot reliably produce tool calls.
+Use `/agent QUESTION` to ask the model directly, or `opendevops chat --agent` for tool calling on requests that do not match a local dialog. Choose OpenAI or a local server **and model** that support function calling. `check-api` alone cannot verify this capability. Use normal chat if your model cannot reliably produce tool calls.
+
+On the first decision only, the model can propose `start_workflow` with a single catalog name instead of `inspect`. Accepting the suggestion leaves the investigation loop for a local dialog. The model cannot fill fields, run a dialog after inspecting findings, or approve a change. The optional specialist question in `team` or `incident` starts separate advice calls outside the investigation loop.
 
 Try a saved incident without a live cluster:
 

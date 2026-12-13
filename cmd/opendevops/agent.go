@@ -83,7 +83,7 @@ func (c *chat) investigate(ctx context.Context, question string) error {
 		if batch < maxBatches {
 			available = availableChecks(session.opts, seen)
 		}
-		step, err := c.decide(ctx, history.String(), available)
+		step, err := c.decide(ctx, history.String(), available, batch == 0)
 		if err != nil {
 			return err
 		}
@@ -92,6 +92,12 @@ func (c *chat) investigate(ctx context.Context, question string) error {
 		}
 		inputTokens += step.InputTokens
 		outputTokens += step.OutputTokens
+		if step.Workflow != "" {
+			if batch != 0 || len(step.Checks) != 0 || step.Text != "" {
+				return errors.New("unexpected workflow proposal")
+			}
+			return c.workflow(ctx, step.Workflow, true)
+		}
 		if len(step.Checks) == 0 && strings.TrimSpace(step.Text) != "" {
 			if len(completed) > 0 {
 				c.remember(completed, findings)

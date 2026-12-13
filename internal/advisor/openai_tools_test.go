@@ -74,12 +74,12 @@ func TestOpenAIToolsIndependentTurns(t *testing.T) {
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(reply))}, nil
 	})
 	decide := OpenAITools("test-key", "")
-	got, err := decide(t.Context(), question, []planner.Kind{planner.Pods, planner.Events})
+	got, err := decide(t.Context(), question, []planner.Kind{planner.Pods, planner.Events}, false)
 	want := Advice{Model: "resolved", InputTokens: 42, OutputTokens: 5}
 	if err != nil || !slices.Equal(got.Checks, []planner.Kind{planner.Pods, planner.Events}) || got.Advice != want {
 		t.Fatal("expected proposed checks and usage only")
 	}
-	got, err = decide(t.Context(), observations, nil)
+	got, err = decide(t.Context(), observations, nil, false)
 	want.Text = "Check events."
 	if err != nil || len(got.Checks) != 0 || got.Advice != want || turn != 2 {
 		t.Fatal("expected a final text answer and usage")
@@ -102,7 +102,7 @@ func TestOpenAIToolsResponseValidation(t *testing.T) {
 	const limit = 2 << 20
 	text := completed(openAITextMessage)
 	body = text + strings.Repeat(" ", limit-len(text))
-	got, err := decide(t.Context(), "private-input", planner.Kinds())
+	got, err := decide(t.Context(), "private-input", planner.Kinds(), false)
 	if err != nil || got.Text != "Check events." || len(got.Checks) != 0 {
 		t.Fatal("expected an immediate answer at the response size limit")
 	}
@@ -132,7 +132,7 @@ func TestOpenAIToolsResponseValidation(t *testing.T) {
 			if tc.final {
 				available = nil
 			}
-			got, err := decide(t.Context(), "private-input", available)
+			got, err := decide(t.Context(), "private-input", available, false)
 			if err == nil || len(got.Checks) != 0 || got.Advice != (Advice{}) || strings.Contains(err.Error(), "private-") {
 				t.Fatal("expected a safe error without a partial decision")
 			}
@@ -146,7 +146,7 @@ func TestOpenAIToolsTransportErrors(t *testing.T) {
 	http.DefaultTransport = transport(func(req *http.Request) (*http.Response, error) {
 		return nil, errors.New("private-input " + req.Header.Get("Authorization"))
 	})
-	_, err := OpenAITools("private-key", "")(t.Context(), "private-input", planner.Kinds())
+	_, err := OpenAITools("private-key", "")(t.Context(), "private-input", planner.Kinds(), false)
 	if err == nil || strings.Contains(err.Error(), "private-") {
 		t.Fatal("expected a sanitized transport error")
 	}

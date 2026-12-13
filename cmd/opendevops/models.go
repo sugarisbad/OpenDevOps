@@ -90,6 +90,10 @@ func checkModel(ctx context.Context, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	return checkProvider(ctx, cfg, out)
+}
+
+func checkProvider(ctx context.Context, cfg config.Settings, out io.Writer) error {
 	switch cfg.Provider {
 	case "local":
 		ids, err := advisor.LocalModels(ctx, cfg.LocalURL)
