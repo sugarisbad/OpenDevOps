@@ -1,6 +1,6 @@
 # OpenDevOps roadmap
 
-**Next: [v0.4.0 — Maintainer automation](https://github.com/sugarisbad/OpenDevOps/issues/3).** Bring review findings into pull requests, summarize CI failures and evaluate model-assisted triage.
+**Next: [v0.5.0 — Controlled infrastructure changes](https://github.com/sugarisbad/OpenDevOps/issues/4).** Preview a narrowly scoped change, bind approval to the plan, verify the result and demonstrate rollback in isolation.
 
 Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones) to find a release. Each tracking issue has an editable task list. Check off work there as it merges and update this list at release time. Versions indicate intended order, not deadlines.
 
@@ -32,14 +32,14 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 - [x] Report Argo CD and Flux sync status for a selected workload.
 - [x] Add healthy and failing fixtures and [document each adapter's permissions](docs/infrastructure.md#live-access-and-permissions).
 
-## Next · [v0.4.0 — Maintainer automation](https://github.com/sugarisbad/OpenDevOps/milestone/4) · [Track #3](https://github.com/sugarisbad/OpenDevOps/issues/3)
+## Shipped · [v0.4.0 — Maintainer automation](https://github.com/sugarisbad/OpenDevOps/releases/tag/v0.4.0) · [#3](https://github.com/sugarisbad/OpenDevOps/issues/3)
 
-- [ ] Turn findings into line-level GitHub Actions annotations.
-- [ ] Summarize failed CI jobs and generate release checklists.
-- [ ] Compare local and model-assisted triage on labeled scenarios.
-- [ ] Publish the prompts, methods, failure cases and token counts.
+- [x] Turn findings into line-level GitHub Actions annotations.
+- [x] Summarize failed CI jobs and [generate release checklists](docs/automation.md).
+- [x] Compare local and model-assisted triage on labeled scenarios.
+- [x] Publish the [prompts, methods, failure cases and token counts](evaluations/triage/README.md).
 
-## [v0.5.0 — Controlled infrastructure changes](https://github.com/sugarisbad/OpenDevOps/milestone/5) · [Track #4](https://github.com/sugarisbad/OpenDevOps/issues/4)
+## Next · [v0.5.0 — Controlled infrastructure changes](https://github.com/sugarisbad/OpenDevOps/milestone/5) · [Track #4](https://github.com/sugarisbad/OpenDevOps/issues/4)
 
 - [ ] Limit operations to an explicit list and preview targets and changes in a dry run.
 - [ ] Bind approval to the reviewed plan and reject stale or modified plans.
