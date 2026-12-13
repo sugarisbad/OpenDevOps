@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test a native standalone release and an in-place upgrade from v2.7.0."""
+"""Test a native standalone release and an in-place upgrade from v2.8.0."""
 
 import argparse
 import hashlib
@@ -17,15 +17,15 @@ import urllib.request
 from fix_fixture import fix_fixture
 
 
-BASE_VERSION = "2.7.0"
+BASE_VERSION = "2.8.0"
 BASE_URL = f"https://github.com/sugarisbad/OpenDevOps/releases/download/v{BASE_VERSION}"
-# Pinned from v2.7.0/SHA256SUMS, independent of the candidate.
+# Pinned from v2.8.0/SHA256SUMS, independent of the candidate.
 BASE_HASHES = {
-    "linux-amd64": "e2cbd542223e30846c0f98effc029d5279168927bf8fd4b278d4dec2fc53bed7",
-    "linux-arm64": "e0998666e2bc7e7750962db5584a541f12f14a99fa8f274fc89606be1d5da536",
-    "darwin-amd64": "21df38638f53924dfe95307a1b978fbb53450311999debb2f9d1e5b27f02a442",
-    "darwin-arm64": "0f66ef2989e5d87966ae35f5f96e2c5c7b60efb95d93b16c73ba699ba64d1b73",
-    "windows-amd64": "a4b91a27f15c764391e93ca737d2bc29e08cd1f8b4a54d397da12441118b939b",
+    "linux-amd64": "32fbc364d78e2a9010f6a0490f9182d77880a5b50a26fb493b6981167d93317d",
+    "linux-arm64": "8dd95a9701fb64750905338da59a9984962db56f0ff880b2882ea5539cf0fbc1",
+    "darwin-amd64": "928a06c5a2d667c3ffa67ee716da77c01907a0560aed2b6af82321de6b13fedc",
+    "darwin-arm64": "53707ec6fc92ec611da5577970ba2e0363228459cb4988f0c623982386738226",
+    "windows-amd64": "df67a349af1c39297369162a9f9fdc3649d0333c1da731d755bb6458ea775a22",
 }
 FIXTURE = Path(__file__).resolve().parents[1] / "examples" / "rollout.log"
 
@@ -227,6 +227,10 @@ def check_provision_previews(cli):
     ))
     if destination.exists() or infra["status"] != "preview" or "aws_eks_cluster" not in infra["files"]["main.tf"]:
         raise AssertionError("Expected an offline EKS project preview")
+    for request in ("Удали кластер в Selectel", "Destroy an EKS cluster"):
+        guidance = cli.run("chat", "--provider", "offline", request)
+        if "terraform plan -destroy" not in guidance or "terraform apply" in guidance:
+            raise AssertionError("Expected local Terraform teardown guidance")
 
 
 def check_commands(cli):
@@ -401,7 +405,7 @@ def main():
         "six cloud inventories replayed with redaction and finding gate; "
         "Linux service, root disk and pressure replay verified; "
         "rollout POD002 + HELM001 (exit 0, gated 1); direct, Terraform and Ansible scale previews; "
-        "offline cluster, teardown, application, Redis snapshot, delivery, rollout, monitoring, maintenance and EKS previews on both installs; "
+        "offline cluster, teardown, application, Redis snapshot, delivery, rollout, monitoring, maintenance and EKS previews plus bilingual Terraform teardown guidance on both installs; "
         "verified tool discovery, explicit Git path and reset; tested a Dockerfile pin without editing the index or working tree; "
         "verified team refusal, three specialist assignments, cross-role correlation, "
         "bilingual incident and team dialogs, a chat Dockerfile fix and snapshot remediation denial."

@@ -25,7 +25,7 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 | 2.5.0 | [Shipped: application platform](docs/platform.md) | [#35](https://github.com/sugarisbad/OpenDevOps/issues/35) · Application and database deployment, ingress, DNS, TLS, snapshot requests and scaling. External integrations and restore with real data remain open. |
 | 2.6.0 | [Shipped: application delivery](docs/delivery.md) | [#36](https://github.com/sugarisbad/OpenDevOps/issues/36) · Reviewed CI/CD and GitOps files, image rollout verification and conditional rollback. Registry publication and controller activation are operator actions. |
 | 2.7.0 | [Shipped: ongoing operations](docs/observe.md) | [#37](https://github.com/sugarisbad/OpenDevOps/issues/37) · Monitoring, pod recovery, capacity and maintenance previews. External notification delivery remains open. |
-| 2.8.0 | [Cloud projects](docs/infra.md) | [#38](https://github.com/sugarisbad/OpenDevOps/issues/38) · Managed Kubernetes or K3s projects for AWS, Google Cloud, Azure, Selectel and VK Cloud. Terraform apply, VM bootstrap and teardown are separate operator steps. |
+| 2.8.0 | [Shipped: cloud projects](docs/infra.md) | [#38](https://github.com/sugarisbad/OpenDevOps/issues/38) · Managed Kubernetes or K3s projects for AWS, Google Cloud, Azure, Selectel and VK Cloud. Terraform apply, VM bootstrap and teardown are separate operator steps. |
 
 ## Shipped · [v0.1.0 — Local review and diagnostics](https://github.com/sugarisbad/OpenDevOps/releases/tag/v0.1.0)
 

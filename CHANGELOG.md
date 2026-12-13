@@ -12,6 +12,8 @@
 
 - [Prepare Terraform projects](docs/infra.md) for managed Kubernetes or K3s on AWS, Google Cloud, Azure, Selectel and VK Cloud. Export after review, apply separately and verify server version, node topology and DNS endpoints with `ops`. [Инструкция на русском](docs/infra.ru.md).
 
+[v2.8.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.8.0) passed [ten mocked Terraform plans and five Ansible syntax checks](https://github.com/sugarisbad/OpenDevOps/actions/runs/49151554213). A [disposable K3s test](https://github.com/sugarisbad/OpenDevOps/actions/runs/49151554233) verified a matching cluster and rejected a missing worker. [Downloads, package checks and remaining live acceptance](https://github.com/sugarisbad/OpenDevOps/issues/38#issuecomment-7678627244).
+
 ## 2.7.0
 
 - [Set up monitoring and preview maintenance](docs/observe.md) with Prometheus, Alertmanager, Loki, a Grafana dashboard and optional Slack or Telegram receivers. Inspect node capacity and estimate compute charges. [Инструкция на русском](docs/observe.ru.md).
