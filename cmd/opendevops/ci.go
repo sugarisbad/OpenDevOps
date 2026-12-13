@@ -19,7 +19,7 @@ func runCI(ctx context.Context, args []string, in io.Reader, out, stderr io.Writ
 	path := fs.String("file", "", "GitHub Actions jobs JSON (- for stdin)")
 	gate := fs.Bool("fail-on-finding", false, "exit 1 for failed, cancelled or incomplete jobs")
 	asJSON := fs.Bool("json", false, "write a JSON report")
-	question := fs.String("ask", "", "send this question and rule counts to OpenAI")
+	question := fs.String("ask", "", "send this question and rule counts to the selected model")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0

@@ -111,6 +111,13 @@ class Installation:
 
 
 def check_commands(cli):
+    chat = subprocess.run(
+        [cli.exe, "chat", "--provider", "offline", "--snapshots", FIXTURE.parent / "rollout",
+         "--namespace", "staging"], input="Check the rollout\nyes\n/exit\n",
+        cwd=cli.home, env=cli.env, capture_output=True, encoding="utf-8", timeout=15,
+    )
+    if chat.returncode or "revision 12 (failed)" not in chat.stdout or "Type yes" not in chat.stderr:
+        raise AssertionError(f"Chat did not complete the confirmed investigation: {chat.stderr}")
     shutil.copyfile(FIXTURE, cli.home / FIXTURE.name)
     args = ("diagnose", "--file", FIXTURE.name, "--json")
     report = json.loads(cli.run(*args))

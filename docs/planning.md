@@ -1,6 +1,6 @@
 # Read-only planning
 
-Pass flags first, then one quoted English request. The preview does not open files, call local tools or contact OpenAI. Add `--run` to see the same preview and confirm by typing `yes` followed by Enter. Any other answer cancels.
+Pass flags first, then one quoted request. The keyword matcher supports English and common Russian terms. The preview does not open files, call local tools or contact a model. Add `--run` to see the same preview and confirm by typing `yes` followed by Enter. Any other answer cancels. See [chat](chat.md) for model-assisted selection.
 
 ```sh
 opendevops plan --context dev --namespace staging "Review Git and investigate the rollout"
@@ -35,7 +35,7 @@ The [synthetic snapshots](../examples/rollout) illustrate the expected `pods.jso
 
 Pod warnings are matched by namespace and UID, so an old pod with a reused name cannot supply the warnings. Container states include current and previous exit reasons. The pod label `app.kubernetes.io/instance` links to the listed Helm release in the same namespace. The reported revision is the listed one, not proof that the revision caused the failure. A missing label or unmatched release leaves the link blank.
 
-The CLI prints the confirmation prompt to stderr. JSON on stdout includes `steps`, `findings`, and optional `evidence`, `terraform` and `advice`. A failed check is marked `failed`; independent checks continue. Interrupting collection skips subsequent steps. Both cases return exit code `2` with available results. `--ask "QUESTION"` requests OpenAI guidance only after successful collection; it sends the explicit question and rule counts, never the plan text, Terraform data or evidence rows.
+The CLI prints the confirmation prompt to stderr. JSON on stdout includes `steps`, `findings`, and optional `evidence`, `terraform` and `advice`. A failed check is marked `failed`; independent checks continue. Interrupting collection skips subsequent steps. Both cases return exit code `2` with available results. `--ask "QUESTION"` requests model guidance only after successful collection; it sends the explicit question and rule counts, never the plan text, Terraform data or evidence rows.
 
 ## Terraform
 

@@ -19,6 +19,9 @@ func isolatedConfig(t *testing.T) string {
 		t.Setenv(name, root)
 	}
 	t.Setenv("OPENAI_API_KEY", "")
+	for _, name := range []string{"OPENDEVOPS_PROVIDER", "OPENDEVOPS_LOCAL_URL", "OPENDEVOPS_LOCAL_MODEL", "OPENDEVOPS_MODEL"} {
+		t.Setenv(name, "")
+	}
 	t.Setenv("CI", "")
 	path, err := config.Path()
 	if err != nil || !strings.HasPrefix(path, root) {
@@ -51,7 +54,7 @@ func TestWizardPersistsDefaultsAndHidesKey(t *testing.T) {
 	if !exists || err != nil || !s.KeyStored || s.AWSProfile != "team" || s.GCPProject != "sample-project" || login != "aws" {
 		t.Fatalf("saved defaults: %+v, %v", s, err)
 	}
-	if got, err := openAIKey(); err != nil || got != fake {
+	if got, err := s.OpenAIKey(); err != nil || got != fake {
 		t.Fatal("stored key was not resolved")
 	}
 	if code := run(t.Context(), []string{"setup", "--status"}, strings.NewReader(""), &out, &out); code != 0 {
@@ -63,7 +66,7 @@ func TestWizardPersistsDefaultsAndHidesKey(t *testing.T) {
 	if code := run(t.Context(), []string{"setup", "--remove-key"}, strings.NewReader(""), &out, &out); code != 0 {
 		t.Fatal("remove failed")
 	}
-	if _, err := openAIKey(); err == nil {
+	if _, err := s.OpenAIKey(); err == nil {
 		t.Fatal("key still available after removal")
 	}
 	c, _, _ := config.Load(path)

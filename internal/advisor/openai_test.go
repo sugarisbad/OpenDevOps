@@ -54,7 +54,7 @@ func TestAskSendsOnlySummaryAndReadsUsage(t *testing.T) {
 	})
 	f := analysis.Diagnose("confidential-service CrashLoopBackOff", true)
 	f[0].File = "confidential-path"
-	answer, err := Ask(t.Context(), "test-key", "test", "What next?", f)
+	answer, err := OpenAI("test-key", "test").Explain(t.Context(), "What next?", Summary(f))
 	if err != nil || answer.Text != "Check events." || answer.InputTokens != 42 || answer.OutputTokens != 5 {
 		t.Fatalf("%+v %v", answer, err)
 	}

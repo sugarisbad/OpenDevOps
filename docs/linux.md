@@ -1,6 +1,6 @@
 # Install OpenDevOps on Linux
 
-The [v1.0.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.0.0) supports 64-bit x86 and ARM Linux. Both installation methods use the same static executable. Run the snippet for your distribution in Bash. It downloads into a temporary directory, verifies the SHA-256 checksum and removes the temporary files on exit.
+The [v1.1.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.1.0) supports 64-bit x86 and ARM Linux. Both installation methods use the same static executable. Run the snippet for your distribution in Bash. It downloads into a temporary directory, verifies the SHA-256 checksum and removes the temporary files on exit.
 
 ## Debian and Ubuntu
 
@@ -10,8 +10,8 @@ The [v1.0.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.0.
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   cd "$tmp"
-  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v1.0.0
-  file="opendevops_1.0.0_$(dpkg --print-architecture).deb"
+  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v1.1.0
+  file="opendevops_1.1.0_$(dpkg --print-architecture).deb"
   curl -fsSLo "$file" "$url/$file"
   curl -fsSLo SHA256SUMS-deb "$url/SHA256SUMS-deb"
   awk -v file="$file" '$2 == file' SHA256SUMS-deb | sha256sum --check
@@ -34,7 +34,7 @@ This installs `/usr/bin/opendevops`. To remove the package, run `sudo apt remove
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   cd "$tmp"
-  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v1.0.0
+  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v1.1.0
   file="opendevops-linux-$arch"
   curl -fsSLo "$file" "$url/$file"
   curl -fsSLo SHA256SUMS "$url/SHA256SUMS"
@@ -53,6 +53,6 @@ opendevops version
 printf '%s\n' 'Warning: ImagePullBackOff' | opendevops diagnose --file -
 ```
 
-Expect `opendevops 1.0.0` and a `POD002` finding. These checks do not require a cluster or an API key. For live checks, install the relevant tool (`git`, `docker`, `kubectl` or `helm`) and configure its context.
+Expect `opendevops 1.1.0` and a `POD002` finding. These checks do not require a cluster or an API key. For live checks, install the relevant tool (`git`, `docker`, `kubectl` or `helm`) and configure its context.
 
 Run `opendevops setup` for [optional provider configuration](setup.md). On headless systems without a Secret Service session, skip the key prompt and supply `OPENAI_API_KEY` from your environment when using OpenAI.

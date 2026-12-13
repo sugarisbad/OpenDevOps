@@ -9,6 +9,11 @@ Local checks need no API key. Press **Enter** to skip an optional prompt or keep
 | `opendevops setup` | Run the wizard again. |
 | `opendevops setup --status` | Show saved settings and the OpenAI key source without displaying the key. |
 | `opendevops setup --remove-key` | Delete only the OpenAI key from the OS credential store. |
+| `opendevops setup --provider local --model ID [--url URL]` | Select a loopback model for chat, `check-api` and `--ask`. |
+| `opendevops setup --provider openai` | Enable OpenAI for chat as well as reports. |
+| `opendevops setup --provider offline` | Use local keywords and disable model requests. |
+
+After setup, a bare terminal launch opens [chat](chat.md). `opendevops chat` and quoted one-shot requests skip the wizard. An existing OpenAI key alone does not enable cloud chat.
 
 ## OpenAI
 

@@ -19,6 +19,9 @@ type Settings struct {
 	AWSProfile string `json:"aws_profile,omitempty"`
 	GCPProject string `json:"gcp_project,omitempty"`
 	KeyStored  bool   `json:"openai_key_stored,omitempty"`
+	Provider   string `json:"provider,omitempty"`
+	LocalURL   string `json:"local_url,omitempty"`
+	LocalModel string `json:"local_model,omitempty"`
 }
 
 func Path() (string, error) {
@@ -39,7 +42,7 @@ func (s Settings) Validate() error {
 	if s.GCPProject != "" && (!projectPattern.MatchString(s.GCPProject) || strings.HasPrefix(s.GCPProject, "sk-")) {
 		return errors.New("expected a Google Cloud project ID (6–30 lowercase letters, digits or hyphens)")
 	}
-	return nil
+	return s.validateModel()
 }
 
 func Load(path string) (Settings, bool, error) {

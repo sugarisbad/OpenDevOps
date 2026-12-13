@@ -1,4 +1,4 @@
-# OpenDevOps v1.0.0 support matrix
+# OpenDevOps v1.1.0 support matrix
 
 Choose the release for your **operating system and CPU**. The standalone binaries and Debian packages need no Go installation. The runners below are targets for native clean-install and v0.5.0 upgrade checks. See the [changelog](../CHANGELOG.md) for release results.
 
@@ -27,7 +27,7 @@ Run in a native Terminal session (not under Rosetta) so `uname -m` selects the r
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   cd "$tmp"
-  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v1.0.0
+  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v1.1.0
   file="opendevops-darwin-$arch"
   curl -fsSLo "$file" "$url/$file"
   curl -fsSLo SHA256SUMS "$url/SHA256SUMS"
@@ -50,7 +50,7 @@ Close running OpenDevOps processes before upgrading. Run in PowerShell as your u
 ```powershell
 & {
     $ErrorActionPreference = 'Stop'
-    $url = 'https://github.com/sugarisbad/OpenDevOps/releases/download/v1.0.0'
+    $url = 'https://github.com/sugarisbad/OpenDevOps/releases/download/v1.1.0'
     $file = 'opendevops-windows-amd64.exe'
     $bin = "$env:LOCALAPPDATA\OpenDevOps\bin"
     $tmp = New-Item -ItemType Directory -Path "$env:TEMP\$([guid]::NewGuid())"
@@ -75,12 +75,12 @@ For future sessions, add `%LOCALAPPDATA%\OpenDevOps\bin` to your **user** `Path`
 
 ## Verify or upgrade
 
-Run `opendevops version` and expect `opendevops 1.0.0`. To upgrade a standalone install, rerun the matching block with the new release tag. Keep the same install directory so an older copy cannot take precedence. See [migration and rollback](migration.md) for an offline check.
+Run `opendevops version` and expect `opendevops 1.1.0`. To upgrade a standalone install, rerun the matching block with the new release tag. Keep the same install directory so an older copy cannot take precedence. See [migration and rollback](migration.md) for an offline check.
 
 For a source install, use **Go 1.26.0 or newer** and put `GOBIN` (by default `GOPATH/bin`) on `PATH`:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.0.0
+go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.1.0
 ```
 
 ## Provider requirements
@@ -96,6 +96,7 @@ Saved inputs and offline previews need no provider CLI or API key. Live tools mu
 | Deployment scaling | For `--run`, `kubectl` supporting `get` and `patch` with `--subresource=scale` and [scoped permissions](changes.md#namespace-permissions). |
 | Terraform, OpenTofu, Ansible, GitHub Actions | Supply [saved infrastructure JSON](infrastructure.md) or [job results](automation.md#find-failed-jobs). The producing tools are only needed to collect the inputs. |
 | Cloud authentication | Install the credential plugins your kubeconfig references. Optional [setup](setup.md) sign-in uses AWS CLI with SSO support or Google Cloud CLI (`gcloud`). |
-| OpenAI | `check-api` and `--ask` need HTTPS access to `api.openai.com` and a key. On headless systems without a keyring session, inject `OPENAI_API_KEY` from a secret manager. |
+| OpenAI | HTTPS access to `api.openai.com` and a key. On headless systems without a keyring session, inject `OPENAI_API_KEY` from a secret manager. |
+| Local models | A running [OpenAI-compatible loopback server](chat.md) with an installed instruction model. No OpenAI key required. |
 
 [Command examples](../README.md) · [CLI compatibility](compatibility.md) · [Troubleshooting](troubleshooting.md) · [Security policy](../SECURITY.md)

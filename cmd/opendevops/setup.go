@@ -9,14 +9,14 @@ import (
 	"os"
 	"strings"
 
-	"github.com/sugarisbad/OpenDevOps/internal/advisor"
-	"github.com/sugarisbad/OpenDevOps/internal/analysis"
 	"github.com/sugarisbad/OpenDevOps/internal/config"
 	"github.com/sugarisbad/OpenDevOps/internal/source"
 	"golang.org/x/term"
 )
 
 const setupUsage = `Usage: opendevops setup [--status | --remove-key]
+       opendevops setup --provider local --model ID [--url http://127.0.0.1:11434/v1]
+       opendevops setup --provider offline|openai
 
 Run setup in a terminal to change your OpenAI key, AWS profile or Google Cloud project.
 --status      Show settings without revealing credentials or contacting providers.
@@ -86,28 +86,39 @@ func setup(ctx context.Context, args []string, auto bool, in io.Reader, out, std
 		return nil
 	}
 	if len(args) > 0 {
+		if args[0] != "--status" {
+			return saveProvider(args, cfg, path, out)
+		}
 		if len(args) != 1 {
 			return errors.New(setupUsage)
 		}
-		switch args[0] {
-		case "--status":
-			fmt.Fprintln(out, "Config:", path)
-			if !exists {
-				fmt.Fprintln(out, "Setup has not been completed.")
-			}
-			keySource := "not configured"
-			if os.Getenv("OPENAI_API_KEY") != "" {
-				keySource = "OPENAI_API_KEY environment variable"
-			} else if cfg.KeyStored {
-				keySource = "OS credential store (not verified)"
-			}
-			fmt.Fprintln(out, "OpenAI:", keySource)
-			fmt.Fprintln(out, "Saved AWS profile:", displayDefault(cfg.AWSProfile))
-			fmt.Fprintln(out, "Saved Google Cloud project:", displayDefault(cfg.GCPProject))
-			return nil
-		default:
-			return errors.New(setupUsage)
+		fmt.Fprintln(out, "Config:", path)
+		if !exists {
+			fmt.Fprintln(out, "Setup has not been completed.")
 		}
+		keySource := "not configured"
+		if os.Getenv("OPENAI_API_KEY") != "" {
+			keySource = "OPENAI_API_KEY environment variable"
+		} else if cfg.KeyStored {
+			keySource = "OS credential store (not verified)"
+		}
+		fmt.Fprintln(out, "OpenAI:", keySource)
+		model, err := cfg.EffectiveModel()
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(out, "Report provider:", model.Provider)
+		chat, err := cfg.ChatModel("")
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(out, "Chat provider:", chat.Provider)
+		if model.Provider == "local" {
+			fmt.Fprintln(out, "Local model:", model.LocalModel, "at", model.LocalURL)
+		}
+		fmt.Fprintln(out, "Saved AWS profile:", displayDefault(cfg.AWSProfile))
+		fmt.Fprintln(out, "Saved Google Cloud project:", displayDefault(cfg.GCPProject))
+		return nil
 	}
 	if !interactive(in, out, stderr) {
 		return errors.New("setup requires an interactive terminal; use environment variables in CI")
@@ -162,6 +173,7 @@ func (w wizard) field(label, current string) (string, error) {
 func (w wizard) configure(ctx context.Context, cfg config.Settings, path string) error {
 	fmt.Fprintln(w.out, "\nOpenDevOps setup")
 	fmt.Fprintln(w.out, "All providers are optional. Press Enter to skip or keep a setting.")
+	fmt.Fprintln(w.out, "For a local model, skip the key and run: opendevops setup --provider local --model ID")
 	if os.Getenv("OPENAI_API_KEY") != "" {
 		fmt.Fprintln(w.out, "OpenAI: using OPENAI_API_KEY. Unset it to configure a stored key.")
 	} else {
@@ -237,27 +249,4 @@ func (w wizard) configure(ctx context.Context, cfg config.Settings, path string)
 	}
 	fmt.Fprintln(w.out, "Setup complete. Change settings with opendevops setup.")
 	return nil
-}
-
-func openAIKey() (string, error) {
-	if key := os.Getenv("OPENAI_API_KEY"); key != "" {
-		return key, nil
-	}
-	path, err := config.Path()
-	if err != nil {
-		return "", errors.New("set OPENAI_API_KEY or run opendevops setup")
-	}
-	cfg, _, err := config.Load(path)
-	if err != nil {
-		return "", err
-	}
-	return cfg.OpenAIKey()
-}
-
-func ask(ctx context.Context, question string, findings []analysis.Finding) (*advisor.Advice, error) {
-	key, err := openAIKey()
-	if err != nil {
-		return nil, err
-	}
-	return advisor.Ask(ctx, key, os.Getenv("OPENDEVOPS_MODEL"), question, findings)
 }

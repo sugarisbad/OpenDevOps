@@ -1,0 +1,63 @@
+package advisor
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+
+	"github.com/sugarisbad/OpenDevOps/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/internal/planner"
+)
+
+type Complete func(ctx context.Context, instructions, input string) (*Advice, error)
+
+// Summary retains only the rule catalog fields, never locations or tool output.
+func Summary(findings []analysis.Finding) string {
+	counts := make(map[string]int)
+	for _, f := range findings {
+		counts[f.ID+" "+f.Issue]++
+	}
+	data, _ := json.Marshal(counts)
+	return string(data)
+}
+
+const guidance = `You advise a DevOps maintainer. Answer concisely in the user's language.
+You have only aggregate counts of heuristic findings, if provided. Distinguish evidence from hypotheses.
+Prioritize read-only verification. Never claim to have inspected raw data, executed commands, changed infrastructure or confirmed a root cause.`
+
+func (complete Complete) Explain(ctx context.Context, question, summary string) (*Advice, error) {
+	input := "Question: " + question
+	if summary != "" {
+		input = "Findings: " + summary + "\n" + input
+	}
+	return complete(ctx, guidance, input)
+}
+
+const routing = `Classify the request. Return ONLY a JSON array of check names, no arguments or prose.
+Available checks: git (tracked changes), docker (container health), pods, events, releases (Helm), terraform, opentofu, ansible, argocd, flux, helmrelease.
+For a question asking for advice, a follow-up about results, an unsupported request or a request to change something, return [].
+Examples:
+Check my containers => ["docker"]
+Review the diff => ["git"]
+Investigate the failed rollout => ["pods","events","releases"]
+Check Kubernetes => ["pods","events"]
+What should I check first? => []`
+
+// Route proposes check names only. planner.Select validates every name and
+// obtains all arguments from the user's separately supplied options.
+func (complete Complete) Route(ctx context.Context, question string) ([]planner.Kind, error) {
+	reply, err := complete(ctx, routing, "Request: "+question+"\nJSON array:")
+	if err != nil {
+		return nil, err
+	}
+	text := strings.TrimSpace(reply.Text)
+	if strings.HasPrefix(text, "```json\n") && strings.HasSuffix(text, "\n```") {
+		text = strings.TrimSuffix(strings.TrimPrefix(text, "```json\n"), "\n```")
+	}
+	var kinds []planner.Kind
+	if len(text) > 1024 || json.Unmarshal([]byte(text), &kinds) != nil || kinds == nil || len(kinds) > 11 {
+		return nil, errors.New("invalid model selection; no checks ran. Try /ask for advice or --provider offline for keyword checks")
+	}
+	return kinds, nil
+}
