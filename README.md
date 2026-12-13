@@ -5,6 +5,8 @@
 
 **Review infrastructure changes and investigate broken deployments from the terminal.** OpenDevOps is a Go CLI for maintainers who work with Git, Docker, Kubernetes and Helm. Local checks run without an API key. Ask OpenAI for a second opinion when you want help prioritizing the next check.
 
+[Install on Linux](#linux) · [Roadmap checklist](ROADMAP.md) · [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
+
 ## Try a failed rollout
 
 With Go 1.26 or newer:
@@ -28,6 +30,26 @@ OpenDevOps diagnose | 2 findings
 The Helm timeout is the last error in the log. The earlier image pull failure gives you a place to start. Try `go run ./cmd/opendevops review --file examples/deployment.diff` to see what changed in a sample deployment.
 
 ## Install
+
+### Linux
+
+No Go toolchain is required. Choose your architecture with `uname -m`.
+
+| Architecture | Debian / Ubuntu | Standalone Linux |
+|---|---|---|
+| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.1.0/opendevops_0.1.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.1.0/opendevops-linux-amd64) |
+| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.1.0/opendevops_0.1.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.1.0/opendevops-linux-arm64) |
+
+On Debian or Ubuntu, run these commands from the directory containing the downloaded package:
+
+```sh
+sudo apt install "./opendevops_0.1.0_$(dpkg --print-architecture).deb"
+opendevops version
+```
+
+See the [Linux installation guide](docs/linux.md) for checksum verification, a standalone installation without root privileges and removal instructions.
+
+### Go
 
 ```sh
 go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v0.1.0

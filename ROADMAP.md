@@ -1,14 +1,50 @@
-# Roadmap
+# OpenDevOps roadmap
 
-## v0.1 — Local review and diagnostics
+**Next: [v0.2.0 — Read-only task planning](https://github.com/sugarisbad/OpenDevOps/issues/1).** A maintainer should be able to ask why a deployment failed, inspect the proposed checks and get one report across tools.
 
-Git diff review, Docker/Kubernetes/Helm status checks, structured reports, optional OpenAI guidance and an offline regression suite.
+Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones) to find a release. Each tracking issue has an editable task list. Check off work there as it merges and update this list at release time. Versions indicate intended order, not deadlines.
 
-## Next milestones
+## Shipped · [v0.1.0 — Local review and diagnostics](https://github.com/sugarisbad/OpenDevOps/releases/tag/v0.1.0)
 
-1. **More evidence:** correlate Kubernetes events, container termination reasons and Helm revisions. Add integration fixtures from multiple tool versions.
-2. **Maintainer automation:** produce pull request annotations, summarize failed CI jobs and generate release checklists. Evaluate model-assisted triage against the local baseline.
-3. **Infrastructure as code:** add Terraform and OpenTofu plan review, Ansible check-mode reports and GitOps deployment status.
-4. **Controlled changes:** design reviewable plans with explicit approval, validation, audit records and rollback criteria before enabling writes.
+- [x] Review Git changes in Dockerfiles and YAML.
+- [x] Diagnose Docker, Kubernetes and Helm failures from snapshots or saved logs.
+- [x] Export JSON, set CI exit codes and offer optional OpenAI guidance.
+- [x] Publish [offline evaluations](docs/evaluations.md) and builds for Linux, macOS and Windows.
 
-These are proposals, not release commitments. Suggest a task with a concrete example in [Issues](https://github.com/sugarisbad/OpenDevOps/issues).
+## Next · [v0.2.0 — Read-only task planning](https://github.com/sugarisbad/OpenDevOps/milestone/2) · [Track #1](https://github.com/sugarisbad/OpenDevOps/issues/1)
+
+- [ ] Translate a natural-language request into typed checks with explicit targets.
+- [ ] Preview the plan and ask for confirmation before collecting from multiple tools.
+- [ ] Correlate pod events, container exit reasons and Helm revisions.
+- [ ] Summarize a Terraform plan from JSON.
+- [ ] Test cancellation and partial failures offline.
+
+## [v0.3.0 — Infrastructure as code and GitOps](https://github.com/sugarisbad/OpenDevOps/milestone/3) · [Track #2](https://github.com/sugarisbad/OpenDevOps/issues/2)
+
+- [ ] Compare Terraform and OpenTofu actions without exposing sensitive values.
+- [ ] Identify changed and failed tasks in Ansible check-mode reports.
+- [ ] Report Argo CD and Flux sync status for a selected workload.
+- [ ] Add healthy and failing fixtures and document each adapter's permissions.
+
+## [v0.4.0 — Maintainer automation](https://github.com/sugarisbad/OpenDevOps/milestone/4) · [Track #3](https://github.com/sugarisbad/OpenDevOps/issues/3)
+
+- [ ] Turn findings into line-level GitHub Actions annotations.
+- [ ] Summarize failed CI jobs and generate release checklists.
+- [ ] Compare local and model-assisted triage on labeled scenarios.
+- [ ] Publish the prompts, methods, failure cases and token counts.
+
+## [v0.5.0 — Controlled infrastructure changes](https://github.com/sugarisbad/OpenDevOps/milestone/5) · [Track #4](https://github.com/sugarisbad/OpenDevOps/issues/4)
+
+- [ ] Limit operations to an explicit list and preview targets and changes in a dry run.
+- [ ] Bind approval to the reviewed plan and reject stale or modified plans.
+- [ ] Record a redacted audit trail and verify the resulting state.
+- [ ] Demonstrate recovery and rollback in an isolated test environment.
+
+## [v1.0.0 — Stable CLI and release support](https://github.com/sugarisbad/OpenDevOps/milestone/6) · [Track #5](https://github.com/sugarisbad/OpenDevOps/issues/5)
+
+- [ ] Test compatibility of flags, exit codes, rule IDs and JSON output.
+- [ ] Verify clean installs and upgrades on Linux, macOS and Windows.
+- [ ] Publish the support matrix, migration guide and troubleshooting runbook.
+- [ ] Run the release acceptance suite and publish the results with the changelog.
+
+Want to help? Pick an unchecked item, comment on its tracking issue and follow the [contribution guide](CONTRIBUTING.md).
