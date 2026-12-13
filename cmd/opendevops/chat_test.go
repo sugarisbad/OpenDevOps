@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/sugarisbad/OpenDevOps/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
 	"github.com/zalando/go-keyring"
 )
 

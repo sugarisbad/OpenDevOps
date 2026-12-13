@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/sugarisbad/OpenDevOps/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
 
 const (

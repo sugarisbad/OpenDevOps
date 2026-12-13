@@ -10,9 +10,9 @@ import (
 	"os"
 	"slices"
 
-	"github.com/sugarisbad/OpenDevOps/internal/advisor"
-	"github.com/sugarisbad/OpenDevOps/internal/analysis"
-	"github.com/sugarisbad/OpenDevOps/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/advisor"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
 )
 
 func saveProvider(args []string, cfg config.Settings, path string, out io.Writer) error {

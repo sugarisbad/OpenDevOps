@@ -1,0 +1,12 @@
+{
+  "apiVersion": "autoscaling/v1",
+  "kind": "Scale",
+  "metadata": {
+    "name": "checkout",
+    "namespace": "staging",
+    "uid": "synthetic-private-deployment",
+    "resourceVersion": "1042"
+  },
+  "spec": {"replicas": 2},
+  "status": {"replicas": 2}
+}

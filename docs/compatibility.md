@@ -1,10 +1,14 @@
-# OpenDevOps v1 compatibility contract
+# OpenDevOps v2 compatibility contract
 
-The public interface is the `opendevops` executable. During 1.x, documented commands and flags retain their meaning, exit codes retain their meanings, and existing JSON fields keep their names and types. New commands, optional flags, findings and report fields may be added. Incompatible changes require a new major version. Go packages under `internal/` are implementation details.
+The public interface is the `opendevops` executable. v2.0.0 preserves v1.9.0 commands, flags, exit codes and JSON report fields. The [upgrade](migration.md) keeps existing preferences, audit logs and session files. Go installs use the new `/v2` module path.
+
+During 2.x, documented commands, flags and exit codes retain their meanings, and existing JSON fields keep their names and types. New commands, optional flags, findings and report fields may be added. Incompatible changes require a new major version. Go packages under `internal/` are implementation details.
 
 ## Automating reports
 
-Use the installed executable, not `go run`, when testing process exit codes. Pass flags before the quoted request for `plan`. A valid `--json` report is a single object on stdout. Prompts and errors go to stderr. Parse `command`, then the corresponding fields in the [v1 JSON Schema](schema/report-v1.json) (Draft 2020-12). Ignore unknown properties and handle missing optional fields. Pin the schema to the release you deploy if validating new command variants.
+Use the installed executable, not `go run`, when testing process exit codes. Pass flags before the quoted request for `plan`, `team` and `incident`. A valid `--json` report is a single object on stdout. Prompts and errors go to stderr. Parse `command`, then the corresponding fields in the [v1 JSON Schema](schema/report-v1.json) (Draft 2020-12). Ignore unknown properties and handle missing optional fields.
+
+The CLI and report schema have separate versions. v2.0.0 adds `incident` to `report-v1.json` without changing existing report variants. If you validate incident reports, use the schema from v2.0.0 or later.
 
 | Commands | Stable report fields beyond `command` |
 |---|---|
@@ -13,6 +17,7 @@ Use the installed executable, not `go run`, when testing process exit codes. Pas
 | `ci` | `ci`, `findings`, optional `advice` |
 | `plan` | `steps`, `findings`, optional `evidence`, `telemetry`, `inventory`, `linux`, infrastructure summaries and `advice` |
 | `team` | `status`, `budget`, `assignments`, optional `results` with rule counts, `coordination` and per-role `advice` |
+| [`incident`](incidents.md) | `status`, `from`, `to`, `assignments`; optional `observed` (integer desired replica count), `before` and `after` (aggregate team results), `change` (`status` and `plan_id`). The report omits `target`. |
 | `terraform`, `opentofu`, `ansible`, `gitops` | `steps`, `findings` and the selected summary; `--compare` adds `comparison` and `opentofu` to `terraform` |
 | `checklist` | `version`, `rule_counts`, `tasks` |
 | `change scale` | `operation`, `target`, `from`, `to`, `status`, optional `engine`; live attempts can include `plan_id`, `tool_version`, `kubectl_version`, `input_sha256`, `workspace_sha256` |
@@ -41,7 +46,9 @@ exit "$code"
 
 The [19 initial rule IDs](evaluations.md) retain their meaning. Consumers should route by `id`, not by the human-readable issue or action. Detection can improve, so a new release can report a different number or order of findings. Locations refer to the new file or input log; aggregate findings can have `line: 0`. Handle new IDs explicitly in gates.
 
-`plan` is read-only. `change scale` is a distinct command with an offline preview; a live operation always requires fresh approval. A `rolled_back` result still exits `2`. An uncertain outcome requires a state check before any new attempt. See [controlled changes](changes.md) and [fix publication](fixes.md) for terminal states. `fix` tests a patch locally; only `fix --publish OWNER/REPO` asks for approval to write to GitHub.
+`plan` is read-only. `change scale` defaults to an offline preview and requires fresh approval for a live operation. A `rolled_back` result still exits `2`. An uncertain outcome requires a state check before any new attempt. See [controlled changes](changes.md) and [fix publication](fixes.md) for terminal states. `fix` tests a patch locally; only `fix --publish OWNER/REPO` asks for approval to write to GitHub.
+
+[`incident`](incidents.md) exits `0` for `preview`, `diagnosed` or `verified`. By default it previews offline. `--run` asks for confirmation to read the live desired replica count and run scoped team diagnostics. `--run --remediate` asks separately for approval to scale the named Deployment to `--to` with conditional recovery, then repeats the checks. Errors exit `2` even when rollback succeeds.
 
 ## Release checks
 

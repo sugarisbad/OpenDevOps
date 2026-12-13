@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/internal/advisor"
-	"github.com/sugarisbad/OpenDevOps/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/advisor"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
 )
 
 type taskReport struct {

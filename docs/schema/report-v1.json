@@ -6,6 +6,51 @@
   "type": "object",
   "oneOf": [
     {
+      "required": ["command", "status", "from", "to", "assignments", "remediate", "replay"],
+      "properties": {
+        "command": { "const": "incident" },
+        "status": { "anyOf": [{ "$ref": "#scale-status" }, { "enum": ["diagnosed", "incomplete"] }] },
+        "from": { "$ref": "#/$defs/replicas" },
+        "to": { "$ref": "#/$defs/replicas" },
+        "engine": { "enum": ["terraform", "ansible"] },
+        "assignments": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/assignment" } },
+        "remediate": { "type": "boolean" },
+        "replay": { "type": "boolean" },
+        "observed": { "$ref": "#/$defs/count" },
+        "desired_delta": { "type": "integer" },
+        "before": { "$ref": "#team-report" },
+        "after": { "$ref": "#team-report" },
+        "rule_delta": { "type": "object", "additionalProperties": { "type": "integer" } },
+        "change": {
+          "type": "object",
+          "required": ["status"],
+          "properties": {
+            "status": { "$ref": "#scale-status" },
+            "plan_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+          }
+        }
+      },
+      "dependentRequired": {
+        "before": ["observed", "desired_delta"], "change": ["before"], "after": ["change"], "rule_delta": ["after"]
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "enum": ["verified", "rolled_back"] } } },
+          "then": { "required": ["after"] }
+        },
+        {
+          "if": { "properties": { "status": { "const": "diagnosed" } } },
+          "then": { "required": ["before"] }
+        },
+        {
+          "if": { "properties": { "replay": { "const": true } } },
+          "then": { "properties": { "remediate": { "const": false } }, "not": { "required": ["change"] } }
+        }
+      ]
+    },
+    {
+      "$anchor": "team-report",
+      "type": "object",
       "required": ["command", "status", "budget", "assignments"],
       "properties": {
         "command": { "const": "team" },
@@ -188,6 +233,7 @@
         "from": { "$ref": "#/$defs/replicas" },
         "to": { "$ref": "#/$defs/replicas" },
         "status": {
+          "$anchor": "scale-status",
           "description": "Last reported stage. An audit failure can stop execution at an intermediate stage.",
           "enum": [
             "preview", "invalid", "cancelled", "read_failed", "stale", "prepared",

@@ -9,8 +9,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/sugarisbad/OpenDevOps/internal/config"
-	"github.com/sugarisbad/OpenDevOps/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 	"golang.org/x/term"
 )
 

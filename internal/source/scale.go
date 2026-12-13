@@ -138,6 +138,20 @@ func runScale(ctx context.Context, t ScaleTarget, patch []byte) (ScaleState, err
 		}
 	}
 
+	return parseScale(raw, t)
+}
+
+// SnapshotScale validates the same object identity as a live read. The
+// incident CLI permits this source only for read-only investigations.
+func SnapshotScale(dir string, t ScaleTarget) (ScaleState, error) {
+	raw, err := ReadSnapshot(dir, "scale.json")
+	if err != nil {
+		return ScaleState{}, errors.New("cannot read scale.json")
+	}
+	return parseScale(raw, t)
+}
+
+func parseScale(raw string, t ScaleTarget) (ScaleState, error) {
 	var scale struct {
 		APIVersion string `json:"apiVersion"`
 		Kind       string `json:"kind"`

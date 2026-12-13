@@ -84,6 +84,25 @@ The [native installation test](../scripts/test-install.py) checks that a default
 
 A Windows smoke test used v1.2.0 to configure the local server above in a temporary profile. The v1.3.0 candidate saved an offline investigation of `Почему упал деплой?` and resumed it in a separate process. Qwen answered `Which historical findings should I recheck?` with only `Prioritize read-only verification.` (136 input and 7 output tokens). This verified the connection but gave no finding-specific advice. A confirmed offline `/rerun` showed `HELM001`, `POD001` and `POD003` each at `1 -> 1`. The saved provider configuration remained byte-identical.
 
+## Incident workflow
+
+The v2 evaluation separates **desired capacity** from **application health**. It tests a known target of three desired replicas against a Deployment initially requesting two. It does not evaluate whether scaling would fix an arbitrary outage.
+
+1. Run the [snapshot replay](incidents.md#replay-an-incident-offline) with the bundled data. Expect `diagnosed`, `observed: 2`, `desired_delta: 1`, rules `POD001`, `POD003`, `HELM001`, `OBS001`, `OBS002` and one `OBS003` correlation. Snapshot remediation is rejected. No credentials are needed.
+2. Run `go test -count=1 -v -run '^TestIncident' ./cmd/opendevops` and `go test -count=1 -v -run '^TestRunObserved' ./internal/change`. The [CLI harness](../cmd/opendevops/incident_test.go) uses a test executable as kubectl for diagnostic reads and an in-memory Scale with conditional writes. It covers initial collection failure, replacement during diagnosis, refusal, uncertain writes, conditional recovery, failed follow-up after verification, and a successful comparison. The simulated symptom change tests reporting, not causation.
+3. For the Kubernetes test, run the [Scale integration workflow](../.github/workflows/scale-integration.yml) via `workflow_dispatch` on a fork. The [test driver](../scripts/test-scale.py) refuses non-fixture kubeconfigs. It creates a disposable kind cluster, uses a named Scale role for conditional patches and injects one failed verification read for the rollback case. The workflow summary lists each checked outcome.
+
+| kind scenario | Expected exit | Diagnostic passes | Final desired replicas |
+|---|---:|---:|---:|
+| Read-only diagnosis | 0 | 1 | 2 |
+| Wrong approval ID | 2 | 1 | 2 |
+| Annotation between diagnosis and review | 2 | 1 | 2 |
+| Annotation after approval | 2 | 1 | 2 |
+| Failed verification read, guarded rollback | 2 | 2 | 2 |
+| Verified change | 0 | 2 | 3 |
+
+The Deployment controller is disabled in this fixture to avoid uncontrolled resource-version changes. The test verifies real API reads, patch preconditions, final desired counts, repeat diagnostics and redacted audit events. It does not verify scheduling, readiness, service availability, production incident resolution or model accuracy.
+
 ## Specialist teams and MCP
 
 The [v1.9.0 native suite](https://github.com/sugarisbad/OpenDevOps/actions/runs/49118752765) ran team refusal and replay on five targets using rollout, telemetry and Linux snapshots. The [CLI tests](../cmd/opendevops/team_test.go) pair a `deployed` Helm status with pod failures and check both the conflict count and the OBS003 match. A loopback model stub checks that separate specialist requests do not receive each other's counts, replies or resource identifiers. A missing pod snapshot preserves independent findings and prevents model calls.

@@ -115,6 +115,13 @@ def check(executable, sandbox):
         raise ValueError("Team changed scope after confirmation")
     report([*team, "--linux-snapshots", str(Path(sandbox) / "missing"),
             "--run", request], code=2, stdin="yes\n")
+    incident = ["incident", "--namespace", "staging", "--deployment", "checkout", "--from", "2",
+                "--to", "3", "--allow", "pods,events"]
+    report([*incident, "--context", "lab", "Check Kubernetes"])
+    replay = report([*incident, "--snapshots", "examples/rollout", "--run", "Check Kubernetes"], stdin="yes\n")
+    if replay["status"] != "diagnosed" or replay["desired_delta"] != 1 or "change" in replay:
+        raise ValueError("Unexpected incident replay")
+    report([*incident, "--snapshots", sandbox, "--run", "Check Kubernetes"], code=2, stdin="yes\n")
     report(["plan", "--snapshots", "examples/rollout", "--namespace", "staging",
             "--run", "Investigate the rollout"], stdin="yes\n")
     report(["plan", "--terraform", "examples/terraform.json", "--ansible", str(Path(sandbox) / "missing"),
@@ -124,6 +131,7 @@ def check(executable, sandbox):
     sample = report(["diagnose", "--file", "-"], stdin="OOMKilled\n")
     for invalid in (
         {}, {**sample, "command": "unknown"}, {**sample, "findings": {}},
+        {**replay, "remediate": True}, {**replay, "status": "verified"}, {**replay, "before": {}},
         {**sample, "findings": [{**sample["findings"][0], "line": "1"}]},
     ):
         if validator.is_valid(invalid):

@@ -7,7 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/sugarisbad/OpenDevOps/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
 )
 
 type Role string

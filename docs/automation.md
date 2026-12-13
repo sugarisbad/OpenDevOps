@@ -23,7 +23,7 @@ jobs:
         with:
           go-version: '1.26.x'
           cache: false
-      - run: go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.0.0
+      - run: go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.0.0
       - env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: opendevops review --base "$BASE_SHA" --github
@@ -55,11 +55,27 @@ The gate returns `1` for failures or timeouts (`CI002`), cancellations (`CI003`)
 
 The report includes local job and step labels, with common credential patterns redacted. Keep secrets out of names. The parser ignores logs and runner details. `--ask` sends your question and counts of matching rule categories, excluding labels and job data.
 
+## Preview an incident
+
+Use the default offline [incident preview](incidents.md) to check assignments in CI without cluster credentials:
+
+```sh
+opendevops incident --context lab --namespace staging --deployment checkout \
+  --from 2 --to 3 --allow pods,events --json 'Check Kubernetes'
+```
+
+Expect `command` to be `incident` and `status` to be `preview`. The report includes `from`, `to` and `assignments` but omits the target. For a live investigation, add flags **before** the quoted request:
+
+- `--run` asks you to confirm a live read of the Deployment's desired replica count and team checks for pods and events in `staging`.
+- `--run --remediate` also asks for separate approval to scale `checkout` from 2 to 3 desired replicas with [conditional recovery](changes.md#3-verify-or-recover), then repeats the checks. The flags specify the target and counts.
+
+`--json` keeps prompts on stderr. Live reports can include `observed` (an integer), `before` and `after` (aggregate team results) and `change` (`status` and `plan_id`). Check both the [report](compatibility.md#automating-reports) and the exit code: `preview`, `diagnosed` and `verified` return `0`. Errors return `2`, including when the change was successfully rolled back.
+
 ## Prepare a release
 
 ```sh
-opendevops checklist --version v1.2.3 --base v1.2.2 > release.md
-opendevops checklist --version v1.2.3 --file examples/deployment.diff --json
+opendevops checklist --version v2.0.0 --base v1.9.0 > release.md
+opendevops checklist --version v2.0.0 --file examples/deployment.diff --json
 ```
 
 Use a stable `vMAJOR.MINOR.PATCH` tag. The default compares tracked changes against `HEAD`; `--base` compares committed changes since the merge base with the specified revision. Alternatively, supply a unified diff with `--file` or `--file -`.

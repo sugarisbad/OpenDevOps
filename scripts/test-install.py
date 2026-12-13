@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test a native standalone release and an in-place upgrade from v0.5.0."""
+"""Test a native standalone release and an in-place upgrade from v1.9.0."""
 
 import argparse
 import hashlib
@@ -11,20 +11,21 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import urllib.request
 
 from fix_fixture import fix_fixture
 
 
-BASE_VERSION = "0.5.0"
+BASE_VERSION = "1.9.0"
 BASE_URL = f"https://github.com/sugarisbad/OpenDevOps/releases/download/v{BASE_VERSION}"
-# Pinned from the published v0.5.0/SHA256SUMS, independent of the candidate.
+# Pinned from the published v1.9.0/SHA256SUMS, independent of the candidate.
 BASE_HASHES = {
-    "linux-amd64": "e1492a28600246e1e43e7754010ea22eaf3452a9724086a1f3c1b98e868ee098",
-    "linux-arm64": "1780e61d48cf96fd6e6a86145db1af4fcea03b8e9ce69f24779015e1290eb6f3",
-    "darwin-amd64": "e801e28e63ce89a78d130174b0433ff22350f6a432a8531f89997b07aeece1ef",
-    "darwin-arm64": "48440ad6595331fd7879663d889586ff9a87f0d1093a9611f0f87c1b83dccae2",
-    "windows-amd64": "e9a06a840d0bcd6b863fb3dda54fa07725006bb391fcebe322b5508b33a810a8",
+    "linux-amd64": "e048c723d76252d26e9c3c55cb4afd7accb7c65461f325985faef79aa0950414",
+    "linux-arm64": "6fe46e3f58aa7170c95df3b8318edeca54f908c598bb5c2fef52c99cec09f918",
+    "darwin-amd64": "a25cc3cd3dd24b1705824a968675df9d57af2f34d4c088b5943876ad1256c7d5",
+    "darwin-arm64": "4d48bccf3c0db2ec6bbdd37cf1b3cca7d6280bfb6a443405ca8b1551fa2c41c6",
+    "windows-amd64": "7ad13b5b623fa3ff8ad39e393a8db1df2d90a9794036377e49d095921ae61285",
 }
 FIXTURE = Path(__file__).resolve().parents[1] / "examples" / "rollout.log"
 
@@ -98,7 +99,15 @@ class Installation:
         staged = self.exe.with_suffix(".new")
         staged.write_bytes(data)
         staged.chmod(0o700)
-        staged.replace(self.exe)
+        # Windows can briefly retain the previous executable's image mapping.
+        for attempt in range(6):
+            try:
+                staged.replace(self.exe)
+                break
+            except PermissionError:
+                if os.name != "nt" or attempt == 5:
+                    raise
+                time.sleep(0.1 * (attempt + 1))
         actual = self.run("version")
         if actual != f"opendevops {version}":
             raise AssertionError(f"Expected opendevops {version}, got {actual!r}")
@@ -115,7 +124,7 @@ class Installation:
             raise AssertionError(f"Missing setup status lines: {sorted(missing)}")
 
 
-def check_history(cli):
+def check_history_upgrade(cli, candidate, version):
     chat = ("chat", "--provider", "offline")
     target = ("--snapshots", str(FIXTURE.parent / "rollout"), "--namespace", "staging")
     request = "Check the rollout"
@@ -142,6 +151,7 @@ def check_history(cli):
     if "POD003" not in saved or any(token in saved.lower() for token in forbidden):
         raise AssertionError("Saved session missing POD003 or contains private investigation details")
 
+    cli.install(candidate, version)
     if session_id not in cli.run("sessions", "list"):
         raise AssertionError("Saved session missing from list")
     shown = cli.run("sessions", "show", session_id)
@@ -162,6 +172,19 @@ def check_history(cli):
 
 
 def check_commands(cli):
+    incident = ("incident", "--snapshots", str(FIXTURE.parent / "rollout"), "--namespace", "staging",
+                "--deployment", "checkout", "--from", "2", "--to", "3", "--until", "2026-01-15T12:15:00Z",
+                "--allow", "pods,events,releases,prometheus,loki", "--json")
+    request = "Проверь деплой, Prometheus и Loki"
+    if json.loads(cli.run(*incident, request))["status"] != "preview":
+        raise AssertionError("Incident preview collected data")
+    if cli.run(*incident, "--run", "--remediate", request, input_text="yes\n", exit_code=2):
+        raise AssertionError("Unexpected remediation with snapshots")
+    report = json.loads(cli.run(*incident, "--run", request, input_text="yes\n", expected_prompt="Type yes"))
+    if (report["status"] != "diagnosed" or report["observed"] != 2 or report["desired_delta"] != 1
+            or report["before"]["coordination"]["correlated_pods"] != 1 or "change" in report
+            or any(token in json.dumps(report) for token in ("checkout", "staging", "synthetic-private"))):
+        raise AssertionError("Unexpected incident replay result")
     team = ("team", "--allow", "pods,events,releases,prometheus,loki,disk", "--budget", "6",
             "--snapshots", str(FIXTURE.parent / "rollout"), "--namespace", "staging",
             "--until", "2026-01-15T12:15:00Z", "--linux-snapshots", str(FIXTURE.parent / "linux" / "incident"),
@@ -247,9 +270,8 @@ def check_upgrade(cli, previous, candidate, version):
         path.write_bytes(data)
         path.chmod(0o600)
     cli.check_status("test-team", "install-test")
-    cli.install(candidate, version)
+    check_history_upgrade(cli, candidate, version)
     cli.check_status("test-team", "install-test")
-    check_history(cli)
     check_commands(cli)
     for path, data in saved.items():
         if path.read_bytes() != data:
@@ -295,7 +317,8 @@ def main():
         "Linux service, root disk and pressure replay verified; "
         "rollout POD002 + HELM001 (exit 0, gated 1); direct, Terraform and Ansible scale previews; "
         "tested a Dockerfile pin without editing the index or working tree; "
-        "verified team refusal, three specialist assignments and aggregate cross-role correlation."
+        "verified team refusal, three specialist assignments, cross-role correlation, "
+        "Russian incident replay and snapshot remediation denial."
     )
     print(evidence)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):

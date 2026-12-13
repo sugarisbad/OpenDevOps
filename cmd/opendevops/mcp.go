@@ -9,9 +9,9 @@ import (
 	"io"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/internal/mcp"
-	"github.com/sugarisbad/OpenDevOps/internal/planner"
-	"github.com/sugarisbad/OpenDevOps/internal/team"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/mcp"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/team"
 )
 
 func runMCP(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {

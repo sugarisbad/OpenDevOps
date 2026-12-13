@@ -10,11 +10,11 @@ import (
 	"slices"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/internal/advisor"
-	"github.com/sugarisbad/OpenDevOps/internal/analysis"
-	"github.com/sugarisbad/OpenDevOps/internal/config"
-	"github.com/sugarisbad/OpenDevOps/internal/planner"
-	"github.com/sugarisbad/OpenDevOps/internal/session"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/advisor"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/session"
 )
 
 const sessionUsage = `Usage: opendevops sessions list | show ID | delete ID | prune

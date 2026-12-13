@@ -7,10 +7,17 @@ on:
       - .github/workflows/scale-integration.yml
       - scripts/test-scale.py
       - cmd/opendevops/change*.go
+      - cmd/opendevops/incident*.go
+      - cmd/opendevops/plan*.go
       - cmd/opendevops/scale*.go
+      - cmd/opendevops/team*.go
       - cmd/opendevops/main.go
+      - internal/analysis/**
       - internal/change/**
       - internal/config/**
+      - internal/incident/**
+      - internal/planner/**
+      - internal/team/**
       - internal/source/scale*.go
       - internal/source/scale*.tf
       - internal/source/scale*.yml
@@ -94,8 +101,8 @@ jobs:
                       controllers: "*,-deployment-controller"
           EOF
           docker exec opendevops-test-control-plane grep -F -- '-deployment-controller' /etc/kubernetes/manifests/kube-controller-manager.yaml
-      - name: Exercise native, Terraform and Ansible scale changes and recovery
-        timeout-minutes: 4
+      - name: Exercise native, Terraform and Ansible scale recovery and the incident suite
+        timeout-minutes: 6
         run: |
           export PATH="$SCALE_TEST_DIR/bin:$SCALE_TEST_DIR/ansible/bin:$PATH"
           python3.12 -u scripts/test-scale.py

@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/sugarisbad/OpenDevOps/internal/analysis"
-	"github.com/sugarisbad/OpenDevOps/internal/planner"
-	"github.com/sugarisbad/OpenDevOps/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
 
 func newTaskReport(cmd string) taskReport {

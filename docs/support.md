@@ -1,6 +1,6 @@
-# OpenDevOps v1.9.0 support matrix
+# OpenDevOps v2.0.0 support matrix
 
-Choose the release for your **operating system and CPU**. The standalone binaries and Debian packages need no Go installation. The runners below are targets for native clean-install and v0.5.0 upgrade checks. See the [changelog](../CHANGELOG.md) for release results.
+Choose the release for your **operating system and CPU**. The standalone binaries and Debian packages need no Go installation. The runners below are targets for native clean-install and v1.9.0 upgrade checks. See the [changelog](../CHANGELOG.md) for release results.
 
 | Platform | Standalone asset | Native check target | Optional key storage |
 |---|---|---|---|
@@ -27,7 +27,7 @@ Run in a native Terminal session (not under Rosetta) so `uname -m` selects the r
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   cd "$tmp"
-  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v1.9.0
+  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v2.0.0
   file="opendevops-darwin-$arch"
   curl -fsSLo "$file" "$url/$file"
   curl -fsSLo SHA256SUMS "$url/SHA256SUMS"
@@ -50,7 +50,7 @@ Close running OpenDevOps processes before upgrading. Run in PowerShell as your u
 ```powershell
 & {
     $ErrorActionPreference = 'Stop'
-    $url = 'https://github.com/sugarisbad/OpenDevOps/releases/download/v1.9.0'
+    $url = 'https://github.com/sugarisbad/OpenDevOps/releases/download/v2.0.0'
     $file = 'opendevops-windows-amd64.exe'
     $bin = "$env:LOCALAPPDATA\OpenDevOps\bin"
     $tmp = New-Item -ItemType Directory -Path "$env:TEMP\$([guid]::NewGuid())"
@@ -75,12 +75,12 @@ For future sessions, add `%LOCALAPPDATA%\OpenDevOps\bin` to your **user** `Path`
 
 ## Verify or upgrade
 
-Run `opendevops version` and expect `opendevops 1.9.0`. To upgrade a standalone install, rerun the matching block with the new release tag. Keep the same install directory so an older copy cannot take precedence. See [migration and rollback](migration.md) for an offline check.
+Run `opendevops version` and expect `opendevops 2.0.0`. To upgrade a standalone install, rerun the matching block with the new release tag. Keep the same install directory so an older copy cannot take precedence. See [migration and rollback](migration.md) for an offline check.
 
 For a source install, use **Go 1.26.0 or newer** and put `GOBIN` (by default `GOPATH/bin`) on `PATH`:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.9.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.0.0
 ```
 
 ## Provider requirements
@@ -95,6 +95,7 @@ Saved inputs and offline previews need no provider CLI or API key. Live tools mu
 | Docker diagnosis | `docker` with access to the daemon in the current context. |
 | [Linux over SSH](ssh.md) | OpenSSH client, trusted host key and non-root identity. The remote checks use systemd, GNU `df`, `grep` and Linux PSI. Each SSH command has a 15-second deadline. |
 | Kubernetes and Helm | `kubectl` for pods and events; `helm` supporting `list --deployed --failed --pending -o json` for releases. A live rollout plan needs both, kubeconfig and namespace read access. Helm checks cover the first page of results. |
+| [Kubernetes incidents](incidents.md) | `--run` needs `kubectl`, access to the named context and namespace, `get` on the Deployment's scale subresource and read access for the allowed team checks. `--run --remediate` also needs [scale patch permission](changes.md#namespace-permissions). |
 | Argo CD or Flux | `kubectl` with `get` on the [selected resource](infrastructure.md#live-access-and-permissions). No controller CLI required. |
 | Deployment scaling | For `--run`, `kubectl` supporting `get` and `patch` with `--subresource=scale` and [scoped permissions](changes.md#namespace-permissions). |
 | [Optional scale engines](changes.md#terraform-and-ansible-execution) | For `--run --engine`, also install Terraform 1.x or `ansible-playbook` (ansible-core 2.20+ on Unix). The Ubuntu integration pins Terraform 1.17.3 and ansible-core 2.20.12. Windows supports native Terraform and offline previews for both engines. |

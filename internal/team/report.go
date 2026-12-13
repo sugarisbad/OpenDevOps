@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sugarisbad/OpenDevOps/internal/analysis"
-	"github.com/sugarisbad/OpenDevOps/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
 )
 
 // Summary is the complete data boundary for one diagnostic tool. Never embed
