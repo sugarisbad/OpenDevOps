@@ -1,0 +1,173 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"strings"
+	"unicode"
+
+	"github.com/sugarisbad/OpenDevOps/internal/advisor"
+	"github.com/sugarisbad/OpenDevOps/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/internal/source"
+)
+
+const version = "0.1.0"
+
+const usage = `OpenDevOps — review changes and diagnose deployment failures
+
+Usage:
+  opendevops review [--staged | --base REF | --file PATCH]
+  opendevops diagnose (--file LOG | --source docker|kubernetes|helm) [--namespace NS]
+  opendevops version
+
+Common options:
+  --file -          Read from standard input
+  --ask "QUESTION"  Send the question and finding counts to OpenAI
+  --json            Write a machine-readable report
+  --fail-on-finding Exit 1 if any rule matches (errors exit 2)
+
+Review defaults to tracked changes against HEAD. Live diagnostics use your
+current tool context. Run either command with --help for details.`
+
+type report struct {
+	Command  string             `json:"command"`
+	Findings []analysis.Finding `json:"findings"`
+	Advice   *advisor.Advice    `json:"advice,omitempty"`
+}
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	status := run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr)
+	stop()
+	os.Exit(status)
+}
+
+func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprintln(out, usage)
+		return 0
+	}
+	cmd := args[0]
+	switch cmd {
+	case "version", "--version":
+		fmt.Fprintln(out, "opendevops", version)
+		return 0
+	case "help", "-h", "--help":
+		fmt.Fprintln(out, usage)
+		return 0
+	case "review", "diagnose":
+	default:
+		fmt.Fprintf(stderr, "Unknown command %q. Run opendevops --help.\n", cmd)
+		return 2
+	}
+
+	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	path := fs.String("file", "", "read a patch or log from a file (- for stdin)")
+	question := fs.String("ask", "", "ask OpenAI about the local findings")
+	asJSON := fs.Bool("json", false, "output JSON")
+	gate := fs.Bool("fail-on-finding", false, "exit 1 for any finding")
+	var staged bool
+	var base, tool, ns string
+	if cmd == "review" {
+		fs.BoolVar(&staged, "staged", false, "review staged changes only")
+		fs.StringVar(&base, "base", "", "review committed changes from the merge base with this ref to HEAD")
+	} else {
+		fs.StringVar(&tool, "source", "", "inspect docker, kubernetes or helm")
+		fs.StringVar(&ns, "namespace", "", "Kubernetes or Helm namespace (defaults to current)")
+	}
+	if err := fs.Parse(args[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	fail := func(err error) int {
+		fmt.Fprintln(stderr, "opendevops:", printable(err.Error()))
+		return 2
+	}
+	if fs.NArg() != 0 {
+		return fail(fmt.Errorf("unexpected argument %q", fs.Arg(0)))
+	}
+
+	var data string
+	var err error
+	switch {
+	case *path != "":
+		if tool != "" || ns != "" || staged || base != "" {
+			return fail(errors.New("--file cannot be combined with live or Git options"))
+		}
+		data, err = source.Read(*path, in)
+	case cmd == "review":
+		if staged && base != "" {
+			return fail(errors.New("choose either --staged or --base"))
+		}
+		data, err = source.Diff(ctx, staged, base)
+	default:
+		data, err = source.Snapshot(ctx, tool, ns)
+	}
+	if err != nil {
+		return fail(err)
+	}
+	r := report{Command: cmd}
+	if cmd == "review" {
+		r.Findings, err = analysis.Review(data)
+		if err != nil {
+			return fail(err)
+		}
+	} else {
+		r.Findings = analysis.Diagnose(data, tool != "")
+	}
+	var adviceErr error
+	if *question != "" {
+		r.Advice, adviceErr = advisor.Ask(ctx, os.Getenv("OPENAI_API_KEY"), os.Getenv("OPENDEVOPS_MODEL"), *question, r.Findings)
+	}
+	if *asJSON {
+		if err := json.NewEncoder(out).Encode(r); err != nil {
+			return fail(err)
+		}
+	} else {
+		r.print(out)
+	}
+	if adviceErr != nil {
+		return fail(adviceErr)
+	}
+	if *gate && len(r.Findings) != 0 {
+		return 1
+	}
+	return 0
+}
+
+func printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && r != '\n' && r != '\t' {
+			return -1
+		}
+		return r
+	}, s)
+}
+
+func (r report) print(out io.Writer) {
+	fmt.Fprintf(out, "OpenDevOps %s | %d findings\n", r.Command, len(r.Findings))
+	for _, f := range r.Findings {
+		location := fmt.Sprintf("line %d", f.Line)
+		if f.File != "" {
+			location = fmt.Sprintf("%s:%d", printable(f.File), f.Line)
+		} else if f.Resource != "" {
+			location = printable(f.Resource)
+		}
+		fmt.Fprintf(out, "\n[%s] %s (%s)\n  %s\n", f.ID, f.Issue, location, f.Action)
+	}
+	if len(r.Findings) == 0 {
+		fmt.Fprintln(out, "No matching rules. This does not establish that the deployment is healthy.")
+	}
+	if a := r.Advice; a != nil {
+		fmt.Fprintf(out, "\n%s | %d input / %d output tokens\n%s\n", printable(a.Model), a.InputTokens, a.OutputTokens, printable(a.Text))
+	}
+}

@@ -1,0 +1,4 @@
+Release checkout revision 12 started
+Warning: Failed to pull image "example.invalid/checkout:12"
+checkout-76bc6  0/1  ImagePullBackOff  0  4m
+Error: UPGRADE FAILED: context deadline exceeded

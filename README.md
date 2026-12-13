@@ -1,0 +1,85 @@
+# OpenDevOps
+
+[![CI](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml/badge.svg)](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+
+**Review infrastructure changes and investigate broken deployments from the terminal.** OpenDevOps is a Go CLI for maintainers who work with Git, Docker, Kubernetes and Helm. Local checks run without an API key. Ask OpenAI for a second opinion when you want help prioritizing the next check.
+
+## Try a failed rollout
+
+With Go 1.26 or newer:
+
+```sh
+git clone https://github.com/sugarisbad/OpenDevOps.git
+cd OpenDevOps
+go run ./cmd/opendevops diagnose --file examples/rollout.log
+```
+
+```text
+OpenDevOps diagnose | 2 findings
+
+[POD002] Image pull failed (line 2)
+  Check the image name, tag, registry availability and image pull secret in the workload namespace.
+
+[HELM001] Helm release failed (line 4)
+  Compare Helm history and rendered values with the previous revision, then inspect failed hooks and workload events.
+```
+
+The Helm timeout is the last error in the log. The earlier image pull failure gives you a place to start. Try `go run ./cmd/opendevops review --file examples/deployment.diff` to see what changed in a sample deployment.
+
+## Install
+
+```sh
+go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v0.1.0
+opendevops version
+```
+
+Make sure your Go binary directory is on `PATH`. To build the checked-out source instead, run `go build -o bin/ ./cmd/opendevops`. On Windows, run `.\bin\opendevops.exe --help`.
+
+## Everyday commands
+
+| Task | Command |
+|---|---|
+| Review tracked changes against HEAD | `opendevops review` |
+| Check the Git index before committing | `opendevops review --staged` |
+| Review a branch from its merge base | `opendevops review --base origin/main` |
+| Find stopped, restarting or unhealthy containers | `opendevops diagnose --source docker` |
+| Inspect pod statuses | `opendevops diagnose --source kubernetes --namespace staging` |
+| Check failed or pending releases | `opendevops diagnose --source helm --namespace staging` |
+| Read a saved log as JSON | `opendevops diagnose --file rollout.log --json` |
+| Gate a CI job on added configuration lines | `git diff HEAD~1 HEAD \| opendevops review --file - --fail-on-finding` |
+
+Live checks call the corresponding tool on your `PATH` using its current context. File input works without those tools. Both commands accept `--file -` for standard input. The limit per input is 2 MiB.
+
+### Optional AI guidance
+
+Set `OPENAI_API_KEY` in your environment, then ask a question:
+
+```sh
+opendevops diagnose --file examples/rollout.log \
+  --ask "Which symptom should I investigate first, and how can I verify it?"
+```
+
+`--ask` sends your question verbatim and counts grouped by rule ID and issue title to the OpenAI Responses API with `store: false`. The CLI excludes raw logs, patches, filenames and resource names from the generated summary. Keep sensitive data out of the question. Set `OPENDEVOPS_MODEL` to override `gpt-5.4-mini`. The report includes model and token usage. API usage is billed to your API account.
+
+### Run the offline checks in Docker
+
+```sh
+docker build -t opendevops:local .
+docker run --rm -i opendevops:local diagnose --file - < examples/rollout.log
+```
+
+The minimal image contains the CLI and CA certificates. Use the native binary for live checks.
+
+## Behavior and limits
+
+- **Read-only:** the CLI collects snapshots and suggests checks. It never runs model-generated commands.
+- **Heuristic:** review scans added lines in Dockerfiles, Containerfiles and YAML. Diagnostics recognize known status strings. A clean report does not prove a deployment is healthy.
+- **Exit codes:** `0` for success, `1` when `--fail-on-finding` matches, `2` for input, tool or API errors. If the optional API request fails, the CLI still prints the local report.
+- **Automation:** `--json` returns `command`, `findings` and optional `advice`. Our [CI workflow](.github/workflows/ci.yml) runs a local review on pull requests.
+
+## Project
+
+[Rule catalog and evaluations](docs/evaluations.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md)
+
+Licensed under [Apache 2.0](LICENSE).

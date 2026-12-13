@@ -1,0 +1,40 @@
+package advisor
+
+import (
+	"io"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/sugarisbad/OpenDevOps/internal/analysis"
+)
+
+type transport func(*http.Request) (*http.Response, error)
+
+func (fn transport) RoundTrip(req *http.Request) (*http.Response, error) { return fn(req) }
+
+func TestAskSendsOnlySummaryAndReadsUsage(t *testing.T) {
+	original := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = original })
+	http.DefaultTransport = transport(func(req *http.Request) (*http.Response, error) {
+		data, err := io.ReadAll(req.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(data)
+		if strings.Contains(text, "confidential") || !strings.Contains(text, "POD001") || !strings.Contains(text, "What next?") || !strings.Contains(text, `"store":false`) {
+			t.Fatalf("unexpected payload: %s", text)
+		}
+		if req.URL.String() != "https://api.openai.com/v1/responses" || req.Header.Get("Authorization") != "Bearer test-key" {
+			t.Fatal("wrong endpoint or credentials")
+		}
+		const response = `{"status":"completed","model":"test","output":[{"type":"reasoning"},{"content":[{"type":"output_text","text":"Check events."}]}],"usage":{"input_tokens":42,"output_tokens":5}}`
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(response))}, nil
+	})
+	f := analysis.Diagnose("confidential-service CrashLoopBackOff", true)
+	f[0].File = "confidential-path"
+	answer, err := Ask(t.Context(), "test-key", "test", "What next?", f)
+	if err != nil || answer.Text != "Check events." || answer.InputTokens != 42 || answer.OutputTokens != 5 {
+		t.Fatalf("%+v %v", answer, err)
+	}
+}

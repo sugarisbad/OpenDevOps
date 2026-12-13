@@ -1,0 +1,10 @@
+diff --git a/deploy/checkout.yaml b/deploy/checkout.yaml
+--- a/deploy/checkout.yaml
++++ b/deploy/checkout.yaml
+@@ -5,4 +5,4 @@
+ spec:
+-  replicas: 3
++  replicas: 0
+   containers:
+-    - image: example.invalid/checkout:12
++    - image: example.invalid/checkout:latest
