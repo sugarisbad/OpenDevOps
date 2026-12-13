@@ -10,10 +10,11 @@ import (
 const (
 	clusterPrefix    = `^(please |пожалуйста,? )?`
 	clusterCreate    = clusterPrefix + `(provision|create|deploy|set up|spin up|launch|build|создай|создайте|разверни|разверните|подними|поднимите|установи) `
+	clusterDestroy   = clusterPrefix + `(destroy|delete|remove|tear down|удали|удалите|уничтожь|снеси) `
 	clusterModifiers = `((an?|the|my|our|new|managed|ha|yandex cloud|yandex|yc|мне|мой|наш|новый|управляемый|отказоустойчивый) )*`
 	clusterPlatform  = `(kubernetes|k8s|k3s|кубернет[еи]с)`
 	clusterObject    = `(` + clusterPlatform + `[ -])?(cluster|кластер)`
-	infraCloud       = `(aws|amazon web services|gcp|google cloud|(microsoft )?azure|ажур(е|а)?|selectel|селектел(а|е)?|vk|вк)`
+	infraCloud       = `(aws|amazon web services|eks|gcp|google cloud|gke|(microsoft )?azure|aks|ажур(е|а)?|selectel|селектел(а|е)?|vk|вк)`
 	infraObject      = `(` + clusterObject + `( ` + clusterPlatform + `)?|infrastructure( from scratch)?|инфраструктуру( с нуля)?)`
 )
 
@@ -31,8 +32,7 @@ var workflows = []struct {
 		`(` + infraObject + `|` + clusterPlatform + `) (in|on|в|на) (облаке )?` + infraCloud + `|` +
 		infraCloud + ` (cloud )?(managed )?` + infraObject + `)`)},
 	{"provision", words(clusterCreate + clusterModifiers + `(` + clusterObject + `|` + clusterPlatform + `($| (in|on|в|на))|infrastructure from scratch|инфраструктуру с нуля)`)},
-	{"destroy", words(clusterPrefix + `(destroy|delete|remove|tear down|удали|удалите|уничтожь|снеси) ` +
-		clusterModifiers + clusterObject)},
+	{"destroy", words(clusterDestroy + clusterModifiers + clusterObject)},
 	// Match setup before the broader read-only CI workflow.
 	{"delivery", words(clusterPrefix + `(set up|configure|настрой|настройте) (мне )?ci/cd`)},
 	{"rollout", words(clusterPrefix + `((update|change|replace) (the )?(deployment|application|app) image|` +
@@ -78,11 +78,24 @@ var workflowVerb = regexp.MustCompile(`^(please |пожалуйста,? )?(scale
 var scaleVerb = words(`scale|rescale|increase|decrease|set|restore|change|масштабируй|увеличь|уменьши|измени|установи|восстанови`)
 var fixVerb = words(`fix|pin|publish|исправь|закрепи|опубликуй`)
 var clusterPart = words(`cluster[ -](roles?|role[ -]?bindings?|nodes?|pods?|services?|deployments?|namespaces?|credentials?|config)`)
+var infraProvider = words(infraCloud)
+var infraDestroy = words(clusterDestroy + clusterModifiers + `(` + infraCloud + ` (cloud )?` + clusterModifiers + `)?(` +
+	infraObject + `|` + clusterPlatform + ` (in|on|в|на) (облаке )?` + infraCloud + `)`)
 
 func MatchWorkflow(request string) string {
+	name, _ := MatchChatRequest(request)
+	return name
+}
+
+// MatchChatRequest distinguishes a Terraform teardown from an unmatched request.
+// It needs local guidance, not a dialog or a model routing decision.
+func MatchChatRequest(request string) (workflow string, terraformDestroy bool) {
 	text := strings.ToLower(strings.Join(strings.Fields(request), " "))
 	if qualifier.MatchString(text) || strings.Contains(text, "?") {
-		return ""
+		return "", false
+	}
+	if infraDestroy.MatchString(text) && infraProvider.MatchString(text) && !clusterPart.MatchString(text) {
+		return "", true
 	}
 	generic := workflowVerb.MatchString(text)
 	for _, w := range workflows {
@@ -101,8 +114,13 @@ func MatchWorkflow(request string) string {
 			continue
 		}
 		if w.intent.MatchString(text) {
-			return w.name
+			// A qualifier such as "from scratch" can separate the cluster
+			// from its cloud name. Do not fall back to Yandex in that case.
+			if w.name == "provision" && infraProvider.MatchString(text) {
+				return "infra", false
+			}
+			return w.name, false
 		}
 	}
-	return ""
+	return "", false
 }

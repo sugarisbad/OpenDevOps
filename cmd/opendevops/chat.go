@@ -231,18 +231,29 @@ func (c *chat) turn(ctx context.Context, line string) error {
 		return c.resume(strings.TrimSpace(rest))
 	case "/rerun":
 		return c.rerun(ctx)
-	case "/agent":
-		return c.investigate(ctx, rest)
 	case "/ask":
 		if strings.TrimSpace(rest) == "" {
 			return errors.New("usage: /ask QUESTION")
 		}
 		return c.explain(ctx, rest)
 	}
-	if strings.HasPrefix(line, "/") {
+	if cmd == "/agent" {
+		line = rest
+	} else if strings.HasPrefix(line, "/") {
 		return errors.New("unknown chat command; type /help")
 	}
-	if name := planner.MatchWorkflow(line); name != "" {
+	name, terraformDestroy := planner.MatchChatRequest(line)
+	if terraformDestroy {
+		_, err := fmt.Fprintln(c.out, `No resources were deleted. Review a separate Terraform destroy plan in the original project directory, using the original state, workspace and cloud account.
+Ресурсы не удалены. Проверьте отдельный план удаления Terraform в исходном каталоге проекта с исходным состоянием, рабочей областью и облачным аккаунтом.
+  terraform plan -destroy -out=destroy.tfplan
+  terraform show destroy.tfplan`)
+		return err
+	}
+	if cmd == "/agent" {
+		return c.investigate(ctx, line)
+	}
+	if name != "" {
 		return c.workflow(ctx, name, false)
 	}
 	if c.agent {
