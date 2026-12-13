@@ -71,16 +71,21 @@ func TestAgentInvestigation(t *testing.T) {
 	if !strings.Contains(baseline, "HELM001") || strings.Contains(baseline, "POD003") || calls.Load() != 0 {
 		t.Fatal("expected a single Helm check without model calls:", baseline)
 	}
-	out, prompts := compatRun(t, append(args, "--agent", question), "yes\nyes\n", 0)
+	out, prompts := compatRun(t, append(args, "--save", "--agent", question), "yes\nyes\n", 0)
 	if calls.Load() != 3 || strings.Count(prompts, "Type yes") != 2 ||
 		!strings.Contains(out, "POD003") || !strings.Contains(out, "HELM001") ||
 		!strings.Contains(out, "Compare memory limits.") || !strings.Contains(out, "32 input / 12 output") {
 		t.Fatal(out, prompts)
 	}
+	shown, _ := compatRun(t, []string{"sessions", "show", savedID(t, out)}, "", 0)
+	if !strings.Contains(shown, "HELM001 x1") || !strings.Contains(shown, "POD003 x1") ||
+		strings.Contains(shown, "Compare memory limits.") || !strings.Contains(shown, "[releases pods events]") {
+		t.Fatal(shown)
+	}
 	calls.Store(0)
-	out, prompts = compatRun(t, args, "/agent "+question+"\nyes\nno\n/exit\n", 2)
+	out, prompts = compatRun(t, append(args, "--save"), "/agent "+question+"\nyes\nno\n/history\n/exit\n", 0)
 	if calls.Load() != 2 || !strings.Contains(out, "HELM001") || strings.Contains(out, "POD003") ||
-		!strings.Contains(prompts, "cancelled") {
+		!strings.Contains(prompts, "cancelled") || !strings.Contains(out, "No completed investigations.") || strings.Contains(out, "Saved session") {
 		t.Fatal("decline was not honored:", out, prompts)
 	}
 }

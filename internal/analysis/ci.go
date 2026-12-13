@@ -120,15 +120,15 @@ func ciLabel(name string) string {
 func (s CISummary) Findings() []Finding {
 	out := []Finding{}
 	if s.Failed > 0 {
-		out = append(out, Finding{ID: "CI002", Issue: "CI jobs failed or timed out",
+		out = append(out, Finding{ID: "CI002", Issue: summaryTitles["CI002"],
 			Action: "Inspect the first failing step and its logs, then fix the failure or investigate the timeout before rerunning."})
 	}
 	if s.Cancelled > 0 {
-		out = append(out, Finding{ID: "CI003", Issue: "CI jobs were cancelled",
+		out = append(out, Finding{ID: "CI003", Issue: summaryTitles["CI003"],
 			Action: "Check for a newer run or a concurrency cancellation before rerunning required jobs."})
 	}
 	if s.Pending > 0 {
-		out = append(out, Finding{ID: "CI004", Issue: "CI jobs are incomplete",
+		out = append(out, Finding{ID: "CI004", Issue: summaryTitles["CI004"],
 			Action: "Check runner availability and pending approvals, then refresh the report after the jobs finish."})
 	}
 	return out

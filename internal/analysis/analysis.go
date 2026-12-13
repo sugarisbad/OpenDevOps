@@ -22,6 +22,29 @@ type rule struct {
 	match             *regexp.Regexp
 }
 
+// RuleTitle resolves stored IDs against the built-in catalog. Never take
+// descriptive text from a session file for display or model input.
+func RuleTitle(id string) string {
+	for _, rules := range [][]rule{reviewRules, incidentRules} {
+		for _, r := range rules {
+			if r.id == id {
+				return r.issue
+			}
+		}
+	}
+	return summaryTitles[id]
+}
+
+var summaryTitles = map[string]string{
+	"CI002":     "CI jobs failed or timed out",
+	"CI003":     "CI jobs were cancelled",
+	"CI004":     "CI jobs are incomplete",
+	"IAC001":    "Terraform and OpenTofu actions differ",
+	"ANS001":    "Ansible reported failed tasks",
+	"ANS002":    "Ansible reported unreachable hosts",
+	"GITOPS001": "GitOps workload is not confirmed healthy",
+}
+
 var reviewRules = []rule{
 	{"IMG001", "Mutable :latest image tag",
 		"Pin the image by digest so rollbacks use the same artifact.",

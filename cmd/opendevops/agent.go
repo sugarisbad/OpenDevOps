@@ -56,8 +56,13 @@ func (c *chat) investigate(ctx context.Context, question string) error {
 	session := *c
 	session.agent = true
 	var history strings.Builder
-	fmt.Fprintf(&history, "Question: %s\nCompleted observations:\n", question)
+	fmt.Fprintf(&history, "Question: %s\n", question)
+	if c.historical {
+		fmt.Fprintln(&history, c.summary)
+	}
+	history.WriteString("Completed observations:\n")
 	seen := map[planner.Kind]bool{}
+	var completed []planner.Step
 	var findings []analysis.Finding
 	var inputTokens, outputTokens int
 	for batch := 0; batch <= maxBatches; batch++ {
@@ -78,6 +83,9 @@ func (c *chat) investigate(ctx context.Context, question string) error {
 		inputTokens += step.InputTokens
 		outputTokens += step.OutputTokens
 		if len(step.Checks) == 0 && strings.TrimSpace(step.Text) != "" {
+			if len(completed) > 0 {
+				c.remember(completed, findings)
+			}
 			step.InputTokens, step.OutputTokens = inputTokens, outputTokens
 			printAdvice(c.out, &step.Advice)
 			return nil
@@ -102,13 +110,14 @@ func (c *chat) investigate(ctx context.Context, question string) error {
 		}
 		fmt.Fprintf(c.prompts, "\nBatch %d/%d\n", batch+1, maxBatches)
 		result, err := session.collect(ctx, step.Checks)
+		c.summary = ""
+		c.historical = false
 		if err != nil {
-			c.summary = ""
 			return err
 		}
 		fmt.Fprintf(&history, "%v: %s\n", step.Checks, advisor.Summary(result.Findings))
+		completed = append(completed, result.Steps...)
 		findings = append(findings, result.Findings...)
-		c.summary = advisor.Summary(findings)
 	}
 	return errors.New("investigation budget exhausted")
 }

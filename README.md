@@ -43,6 +43,18 @@ opendevops chat --agent --snapshots examples/rollout --namespace staging \
 
 The CLI asks for `yes` before **each** batch. The model receives check names and aggregate rule counts and can request another check or explain the evidence. [Investigation limits and examples](docs/chat.md#multi-step-investigations)
 
+## Continue an investigation after a restart
+
+From a checkout, run the first command and confirm the plan. Replace `ID` with the printed session ID:
+
+```sh
+opendevops chat --provider offline --save --snapshots examples/rollout --namespace staging "Check the rollout"
+opendevops sessions list
+opendevops chat --provider offline --resume ID --snapshots examples/rollout --namespace staging
+```
+
+Type `/history` to see the recorded findings or `/rerun` to compare them with a freshly confirmed report. With a model selected, `/ask` can explain the last report. [Local snapshots](docs/sessions.md) are opt-in, expire after seven days by default and contain no transcript, targets or approvals.
+
 ## Preview a Deployment scale change
 
 ```sh
@@ -115,7 +127,7 @@ The Helm timeout is the last error in the log. The earlier image pull failure gi
 
 ## Install
 
-Download [v1.2.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.2.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
+Download [v1.3.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.3.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
 
 ### Linux
 
@@ -123,13 +135,13 @@ No Go toolchain is required. Choose your architecture with `uname -m`.
 
 | Architecture | Debian / Ubuntu | Standalone Linux |
 |---|---|---|
-| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.2.0/opendevops_1.2.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.2.0/opendevops-linux-amd64) |
-| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.2.0/opendevops_1.2.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.2.0/opendevops-linux-arm64) |
+| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.3.0/opendevops_1.3.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.3.0/opendevops-linux-amd64) |
+| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.3.0/opendevops_1.3.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.3.0/opendevops-linux-arm64) |
 
 On Debian or Ubuntu, run these commands from the directory containing the downloaded package:
 
 ```sh
-sudo apt install "./opendevops_1.2.0_$(dpkg --print-architecture).deb"
+sudo apt install "./opendevops_1.3.0_$(dpkg --print-architecture).deb"
 opendevops version
 ```
 
@@ -138,7 +150,7 @@ See the [Linux installation guide](docs/linux.md) for checksum verification, a s
 ### Go
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.2.0
+go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.3.0
 opendevops version
 ```
 

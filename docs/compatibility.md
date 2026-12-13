@@ -15,7 +15,7 @@ Use the installed executable, not `go run`, when testing process exit codes. Pas
 | `checklist` | `version`, `rule_counts`, `tasks` |
 | `change scale` | `operation`, `target`, `from`, `to`, `status`; live attempts can include `plan_id` |
 
-`setup`, `version`, `check-api`, `chat`, `models` and help produce text. `review --github` produces workflow commands instead of JSON. Text formatting, descriptions, prompts, error wording and model-generated advice may change. The schema covers stdout reports, not the local preferences or audit files.
+`setup`, `version`, `check-api`, `chat`, `sessions`, `models` and help produce text. `review --github` produces workflow commands instead of JSON. Text formatting, descriptions, prompts, error wording and model-generated advice may change. The schema covers stdout reports, not local preferences, sessions or audit files.
 
 | Exit | Meaning | Consumer action |
 |---|---|---|

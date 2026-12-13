@@ -65,6 +65,7 @@ class Installation:
         config = home / ("Library/Application Support" if platform.system() == "Darwin" else "config")
         self.settings = config / "opendevops" / "config.json"
         self.audit = self.settings.with_name("changes.jsonl")
+        self.sessions = self.settings.with_name("sessions")
         # No inherited credentials, provider CLIs, or interactive setup. Status only
         # reads config.json; neither fixture uses the credential store.
         self.env = {
@@ -77,15 +78,17 @@ class Installation:
         if os.name == "nt":
             self.env["SystemRoot"] = os.environ["SystemRoot"]
 
-    def run(self, *args, exit_code=0):
+    def run(self, *args, exit_code=0, input_text="", expected_prompt=None):
         result = subprocess.run(
-            [self.exe, *args], cwd=self.home, env=self.env, stdin=subprocess.DEVNULL,
+            [self.exe, *args], cwd=self.home, env=self.env, input=input_text,
             capture_output=True, encoding="utf-8", timeout=15,
         )
         if result.returncode != exit_code:
             raise AssertionError(
                 f"{' '.join(args)}: expected exit {exit_code}, got {result.returncode}: {result.stderr}"
             )
+        if expected_prompt and expected_prompt not in result.stderr:
+            raise AssertionError(f"{' '.join(args)}: missing prompt {expected_prompt!r}")
         return result.stdout.strip()
 
     def install(self, data, version):
@@ -110,14 +113,53 @@ class Installation:
             raise AssertionError(f"Missing setup status lines: {sorted(missing)}")
 
 
-def check_commands(cli):
-    chat = subprocess.run(
-        [cli.exe, "chat", "--provider", "offline", "--snapshots", FIXTURE.parent / "rollout",
-         "--namespace", "staging"], input="Check the rollout\nyes\n/exit\n",
-        cwd=cli.home, env=cli.env, capture_output=True, encoding="utf-8", timeout=15,
+def check_history(cli):
+    chat = ("chat", "--provider", "offline")
+    target = ("--snapshots", str(FIXTURE.parent / "rollout"), "--namespace", "staging")
+    request = "Check the rollout"
+    output = cli.run(
+        *chat, *target, input_text=f"{request}\nyes\n/exit\n", expected_prompt="Type yes",
     )
-    if chat.returncode or "revision 12 (failed)" not in chat.stdout or "Type yes" not in chat.stderr:
-        raise AssertionError(f"Chat did not complete the confirmed investigation: {chat.stderr}")
+    if "revision 12 (failed)" not in output:
+        raise AssertionError("Chat did not complete the confirmed investigation")
+    if cli.sessions.exists():
+        raise AssertionError("Default chat unexpectedly created a sessions directory")
+
+    output = cli.run(*chat, "--save", *target, request, input_text="yes\n", expected_prompt="Type yes")
+    ids = re.findall(r"Saved session ([0-9a-f]{16})\b", output)
+    if len(ids) != 1:
+        raise AssertionError("Expected one saved session ID on stdout")
+    session_id = ids[0]
+    path = cli.sessions / f"{session_id}.json"
+    saved = json.dumps(json.loads(path.read_text(encoding="utf-8")))
+    forbidden = (
+        request.lower(), "request", "checkout", "staging", "pod-123", "resource",
+        "path", "/", "\\\\", "pods.json", "events.json", "releases.json",
+        "approv", "confirm", "yes",
+    )
+    if "POD003" not in saved or any(token in saved.lower() for token in forbidden):
+        raise AssertionError("Saved session missing POD003 or contains private investigation details")
+
+    if session_id not in cli.run("sessions", "list"):
+        raise AssertionError("Saved session missing from list")
+    shown = cli.run("sessions", "show", session_id)
+    if session_id not in shown or "POD003" not in shown:
+        raise AssertionError("Session details missing ID or POD003")
+    resume = (*chat, "--resume", session_id)
+    history = cli.run(*resume, "/history")
+    if "POD003" not in history or any(token in history.lower() for token in ("checkout", "staging", "[ok]")):
+        raise AssertionError("Expected saved findings without target names or executed steps")
+    rerun = cli.run(*resume, *target, "/rerun", exit_code=2, expected_prompt="Type yes")
+    if "[ok]" in rerun.lower():
+        raise AssertionError("Resumed chat ran checks without fresh approval")
+
+    cli.run("sessions", "delete", session_id)
+    if path.exists():
+        raise AssertionError("Deleted session file still exists")
+    cli.run("sessions", "show", session_id, exit_code=2)
+
+
+def check_commands(cli):
     shutil.copyfile(FIXTURE, cli.home / FIXTURE.name)
     args = ("diagnose", "--file", FIXTURE.name, "--json")
     report = json.loads(cli.run(*args))
@@ -158,6 +200,7 @@ def check_upgrade(cli, previous, candidate, version):
     cli.check_status("test-team", "install-test")
     cli.install(candidate, version)
     cli.check_status("test-team", "install-test")
+    check_history(cli)
     check_commands(cli)
     for path, data in saved.items():
         if path.read_bytes() != data:
@@ -191,6 +234,7 @@ def main():
     evidence = (
         f"PASS {native}: clean v{args.version} and v{BASE_VERSION} -> v{args.version} "
         "upgrade (both SHA-256 verified); preferences and audit preserved; "
+        "opt-in chat history saved, resumed with fresh approval required, and deleted; "
         "rollout POD002 + HELM001 (exit 0, gated 1); scale dry run 2 -> 3 (preview)."
     )
     print(evidence)
