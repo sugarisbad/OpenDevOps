@@ -1,4 +1,4 @@
-# Upgrade to v2.7.0
+# Upgrade to v2.8.1
 
 [Knowledge base](README.md) · [Установка на русском](how-to.ru.md#установка)
 
@@ -6,9 +6,11 @@ Replace the previous v2 binary as below. The Go path stays on `/v2`. Live [clust
 
 **No configuration migration is required.** v2 preserves existing CLI flags, exit codes and JSON report fields. Use the same OS account and leave your preferences (`config.json`), audit log (`changes.jsonl`) and [session snapshots](sessions.md) (`sessions/`) in their [existing directory](setup.md#cloud-authentication). Saved keys stay in the OS credential store. You can skip the setup wizard.
 
-For Go installs, add `/v2` to the module path. The executable is still named `opendevops`. [Monitoring and maintenance](observe.md) add `observe` and `ops` variants to [report-v1.json](schema/report-v1.json). Consumers should select reports by `command`. Existing reports still validate against the same schema.
+For Go installs, add `/v2` to the module path. The executable is still named `opendevops`. [Cloud projects](infra.md) add the `infra` command to [report-v1.json](schema/report-v1.json). Its `files` map can contain cloud account IDs and network settings. Keep the report private. `exported` means the project files were written and verified locally. To check a deployed cluster, use `ops` with both `--expect-workers` and `--expect-version` and inspect `report.cluster_check`.
 
 ## Before replacing the CLI
+
+Upgrading from v2.8.0? The `ops` readiness check now reports `not_ready` for an empty node list and recognizes the legacy control-plane label and taints. Check any automation that previously treated `read_failed` as a signal to wait for registration. Cloud credential plugins can use `AWS_CONFIG_FILE`, `AWS_SHARED_CREDENTIALS_FILE`, `AWS_CA_BUNDLE`, `CLOUDSDK_CONFIG`, `CLOUDSDK_PYTHON` and `AZURE_CONFIG_DIR`. Check the identity selected by your kubeconfig before confirming live reads.
 
 1. Finish any live change or [resolve an uncertain result](troubleshooting.md#deployment-scaling) first.
 2. Record `opendevops version` and `opendevops setup --status` locally. Check which executable runs with `type -a opendevops` (Bash/zsh) or `Get-Command opendevops -All` (PowerShell).
@@ -20,10 +22,10 @@ Starting with v1.1, a bare terminal launch opens [chat](chat.md); run `opendevop
 
 | Current installation | Action |
 |---|---|
-| Debian / Ubuntu package | Follow the [Linux package instructions](linux.md#debian-and-ubuntu) for `opendevops_2.7.0_ARCH.deb`. Verify against `SHA256SUMS-deb` and install over the existing package with APT. |
-| Standalone Linux | Repeat the [standalone install](linux.md#standalone-binary-no-root-required) for v2.7.0 in the original directory. |
+| Debian / Ubuntu package | Follow the [Linux package instructions](linux.md#debian-and-ubuntu) for `opendevops_2.8.1_ARCH.deb`. Verify against `SHA256SUMS-deb` and install over the existing package with APT. |
+| Standalone Linux | Repeat the [standalone install](linux.md#standalone-binary-no-root-required) for v2.8.1 in the original directory. |
 | Standalone macOS or Windows | Run the [macOS](support.md#macos) or [Windows](support.md#windows-amd64) block. Adjust the destination if your old copy is elsewhere. Both blocks verify `SHA256SUMS` before replacement. |
-| Go | With Go 1.26.0+, run `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.7.0` using the same `GOBIN`. |
+| Go | With Go 1.26.0+, run `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.8.1` using the same `GOBIN`. |
 
 ## Verify offline
 
@@ -35,15 +37,15 @@ opendevops setup --status
 echo 'Warning: ImagePullBackOff' | opendevops diagnose --file - --json --fail-on-finding
 ```
 
-Expect `opendevops 2.7.0` and the same configuration path, saved defaults and key source as before. Status does not check the key. The last command deliberately returns **1** with `POD002` in `findings`. Check `$?` in Bash/zsh or `$LASTEXITCODE` in PowerShell immediately afterward. Omit `--fail-on-finding` for exit `0` with the same finding.
+Expect `opendevops 2.8.1` and the same configuration path, saved defaults and key source as before. Status does not check the key. The last command deliberately returns **1** with `POD002` in `findings`. Check `$?` in Bash/zsh or `$LASTEXITCODE` in PowerShell immediately afterward. Omit `--fail-on-finding` for exit `0` with the same finding.
 
-To check maintenance planning without credentials, run `opendevops ops --kubeconfig ABS --context lab --json` with an absolute local path in place of `ABS`. The file need not exist for a preview. Expect `"command":"ops"`, `"status":"preview"` and exit `0`.
+To check the new command without credentials, try an [offline cloud preview](infra.md#1-preview-a-project) with `--json`. Expect `"command":"infra"`, `"status":"preview"`, a `files` map containing `main.tf` and exit `0`. No project directory is created.
 
 For automation, compare a saved sample with the [CLI contract](compatibility.md) and [report schema](schema/report-v1.json). Parse JSON from stdout and keep stderr separate. Treat exit `2` as an error even if stdout contains a report.
 
 ## Roll back to a previous v2 release
 
-Finish any active infrastructure change first. Downgrading does not remove cloud resources or stop charges. Keep a verified copy of the newer executable and your private stack files for recovery or teardown. Versions before v2.4 cannot resume cluster provisioning; versions before v2.5 cannot resume application deployment; versions before v2.7 cannot resume monitoring setup.
+Finish any active infrastructure change first. Downgrading does not remove cloud resources or stop charges. Keep a verified copy of the newer executable and your private stack files for recovery or teardown. Versions before v2.4 cannot resume cluster provisioning; versions before v2.5 cannot resume application deployment; versions before v2.7 cannot resume monitoring setup. For an applied Terraform project, preserve the original directory, lock file and state. Use [a separate destroy plan](infra.md#6-review-a-separate-destroy-plan) for teardown.
 
 Use the [checksums for the previous release](https://github.com/sugarisbad/OpenDevOps/releases) and the same installation method with its version in the tag and package filename. For Debian use `sudo apt install --allow-downgrades "./$file"` after verification. Repeat the offline check and confirm that the previous version is active.
 

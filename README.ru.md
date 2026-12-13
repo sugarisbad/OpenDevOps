@@ -1,6 +1,6 @@
 # OpenDevOps
 
-[English](README.md) · **Русский** · [База знаний](docs/README.ru.md) · [Справочник CLI](docs/manual.ru.md) · [Скачать v2.7.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.7.0)
+[English](README.md) · **Русский** · [База знаний](docs/README.ru.md) · [Справочник CLI](docs/manual.ru.md) · [Скачать v2.8.1](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.8.1)
 
 [![CI](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml/badge.svg)](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml)
 [![Лицензия: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
@@ -11,26 +11,33 @@
 
 ## Установка
 
-Скачайте [файл для своей системы и контрольные суммы v2.7.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.7.0). В [инструкции по установке](docs/how-to.ru.md#установка) есть команды для проверки SHA-256. Для готовых программ Go не нужен.
+Скачайте [файл для своей системы и контрольные суммы v2.8.1](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.8.1). В [инструкции по установке](docs/how-to.ru.md#установка) есть команды для проверки SHA-256. Для готовых программ Go не нужен.
 
 | Платформа | Скачать |
 |---|---|
-| Windows | [x64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.7.0/opendevops-windows-amd64.exe) |
-| macOS | [Apple silicon](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.7.0/opendevops-darwin-arm64) · [Intel](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.7.0/opendevops-darwin-amd64) |
-| Debian / Ubuntu | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.7.0/opendevops_2.7.0_amd64.deb) · [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.7.0/opendevops_2.7.0_arm64.deb) |
-| Linux без установки пакета | [x86-64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.7.0/opendevops-linux-amd64) · [ARM64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.7.0/opendevops-linux-arm64) |
+| Windows | [x64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.8.1/opendevops-windows-amd64.exe) |
+| macOS | [Apple silicon](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.8.1/opendevops-darwin-arm64) · [Intel](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.8.1/opendevops-darwin-amd64) |
+| Debian / Ubuntu | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.8.1/opendevops_2.8.1_amd64.deb) · [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.8.1/opendevops_2.8.1_arm64.deb) |
+| Linux без установки пакета | [x86-64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.8.1/opendevops-linux-amd64) · [ARM64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.8.1/opendevops-linux-arm64) |
 
 Если у вас есть **Go 1.26 или новее** и каталог исполняемых файлов Go добавлен в `PATH`, вместо скачивания выполните:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.7.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.8.1
 ```
 
 Проверьте версию командой `opendevops version`. См. также: [сборка из исходников и запуск в Docker](docs/how-to.ru.md#как-получить-примеры) · [обновление и откат (EN)](docs/migration.md).
 
 ## Создать кластер с нуля
 
-Начиная с v2.4.0 напишите в чате: `Разверни кластер Kubernetes`. Выберите Managed Kubernetes в Yandex Cloud или K3s на виртуальных машинах. Перед созданием вы увидите список ресурсов, правила доступа и оценку ежемесячных расходов. [Инструкция для обоих вариантов](docs/provision.ru.md) объясняет, как проверить результат, продолжить после сбоя и удалить созданную инфраструктуру.
+Запустите `opendevops chat --provider offline`. Выберите облако и тип кластера: управляемый Kubernetes или K3s на виртуальных машинах. До подтверждения вы увидите правила доступа и оценку расходов.
+
+| Облако | Что написать в чате | Что произойдёт после подтверждения |
+|---|---|---|
+| [Yandex Cloud](docs/provision.ru.md) | `Разверни кластер в Яндекс Облаке` | OpenDevOps создаст платные ресурсы и проверит готовность кластера. Сохраните локальный журнал для восстановления и удаления. |
+| [AWS, Google Cloud, Azure, Selectel или VK Cloud](docs/infra.ru.md) | `Разверни инфраструктуру в облаке` | OpenDevOps сохранит проект Terraform в новом локальном каталоге. Проверьте и примените план отдельно. Для K3s затем запустите приложенный сценарий Ansible. |
+
+После развёртывания через Terraform напишите `Проверь готовность кластера`. OpenDevOps проверит версию API, готовность узлов и конечные точки DNS. [Пример диалога](docs/workflows.ru.md#начать-с-пустого-облачного-проекта).
 
 Попробуйте предварительный просмотр на условных данных. Учётные данные не нужны:
 
@@ -44,11 +51,9 @@ opendevops provision --mode managed --profile lab --folder b1g0123456789abcdef0 
 
 Напишите `Настрой мониторинг`, чтобы развернуть тестовый стек с дашбордом Grafana. Запрос `Спланируй обслуживание кластера` поможет проверить ресурсы узлов, оценить расходы и выявить ограничения для обновления. [Инструкция по мониторингу и эксплуатации](docs/observe.ru.md).
 
-Напишите `Разверни инфраструктуру в облаке` для [AWS, Google Cloud, Azure, Selectel или VK Cloud](docs/infra.ru.md). Выберите управляемый Kubernetes или K3s на ВМ, проверьте оценку расходов и сохраните проект Terraform. Примените план отдельно, затем проверьте готовность кластера через `ops`.
-
 ## Попробовать без подключения к кластеру
 
-Распакуйте [архив с исходниками v2.7.0](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.7.0.zip) или откройте свою копию репозитория. В каталоге, где лежит папка [examples/](examples/), выполните:
+Распакуйте [архив с исходниками v2.8.1](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.8.1.zip) или откройте свою копию репозитория. В каталоге, где лежит папка [examples/](examples/), выполните:
 
 ```sh
 opendevops plan --snapshots examples/rollout --namespace staging --run "Почему упал деплой?"

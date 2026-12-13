@@ -50,19 +50,19 @@ jobs:
           opendevops review --file examples/deployment.diff | grep -F K8S001
           sudo dpkg --purge opendevops
           test ! -e /usr/bin/opendevops
-      - name: Upgrade from v2.7.0 in place
+      - name: Upgrade from v2.8.0 in place
         if: startsWith(inputs.tag, 'v2.')
         run: |
           set -euo pipefail
-          previous="opendevops_2.7.0_${ARCH}.deb"
+          previous="opendevops_2.8.0_${ARCH}.deb"
           case "$ARCH" in
-            amd64) sha=46450d983ff7ed12a02238106ff447ba554574ae9a34fc1756e3b5e844771d4a ;;
-            arm64) sha=f5acad292631732ab34c729c79d2d3172de7262ceae91e57bef31d336b630d12 ;;
+            amd64) sha=d7297c32cbd9f12279cd3ea954798522cce943cd5f158ec96cab22ddc66f2c6f ;;
+            arm64) sha=ae6cdbfdeccb18e297535723159384870c4c4128ffaebfa9a86cac787a3a2c68 ;;
           esac
-          curl --max-time 90 -fsSLo "$previous" "https://github.com/sugarisbad/OpenDevOps/releases/download/v2.7.0/$previous"
+          curl --max-time 90 -fsSLo "$previous" "https://github.com/sugarisbad/OpenDevOps/releases/download/v2.8.0/$previous"
           echo "$sha  $previous" | sha256sum --check
           sudo dpkg -i "$previous"
-          test "$(opendevops version)" = 'opendevops 2.7.0'
+          test "$(opendevops version)" = 'opendevops 2.8.0'
           sudo dpkg -i "dist/opendevops_${TAG#v}_${ARCH}.deb"
           test "$(dpkg-query -W -f='${Version}' opendevops)" = "${TAG#v}"
           cmp "opendevops-linux-$ARCH" /usr/bin/opendevops

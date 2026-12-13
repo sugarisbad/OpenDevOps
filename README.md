@@ -1,6 +1,6 @@
 # OpenDevOps
 
-**English** · [Русский](README.ru.md) · [Knowledge base](docs/README.md) · [CLI reference](docs/manual.md) · [Download v2.7.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.7.0)
+**English** · [Русский](README.ru.md) · [Knowledge base](docs/README.md) · [CLI reference](docs/manual.md) · [Download v2.8.1](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.8.1)
 
 [![CI](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml/badge.svg)](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
@@ -11,26 +11,33 @@ Ask in English or Russian, review the proposed checks, then collect evidence fro
 
 ## Install
 
-Choose a [v2.7.0 download and checksum](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.7.0). The platform guides include SHA-256 verification. No Go installation is needed for these downloads.
+Choose a [v2.8.1 download and checksum](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.8.1). The platform guides include SHA-256 verification. No Go installation is needed for these downloads.
 
 | Installation guide | Downloads |
 |---|---|
-| [Windows](docs/support.md#windows-amd64) | [x64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.7.0/opendevops-windows-amd64.exe) |
-| [macOS](docs/support.md#macos) | [Apple silicon](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.7.0/opendevops-darwin-arm64) · [Intel](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.7.0/opendevops-darwin-amd64) |
-| [Debian / Ubuntu](docs/linux.md#debian-and-ubuntu) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.7.0/opendevops_2.7.0_amd64.deb) · [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.7.0/opendevops_2.7.0_arm64.deb) |
-| [Standalone Linux](docs/linux.md#standalone-binary-no-root-required) | [x86-64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.7.0/opendevops-linux-amd64) · [ARM64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.7.0/opendevops-linux-arm64) |
+| [Windows](docs/support.md#windows-amd64) | [x64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.8.1/opendevops-windows-amd64.exe) |
+| [macOS](docs/support.md#macos) | [Apple silicon](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.8.1/opendevops-darwin-arm64) · [Intel](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.8.1/opendevops-darwin-amd64) |
+| [Debian / Ubuntu](docs/linux.md#debian-and-ubuntu) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.8.1/opendevops_2.8.1_amd64.deb) · [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.8.1/opendevops_2.8.1_arm64.deb) |
+| [Standalone Linux](docs/linux.md#standalone-binary-no-root-required) | [x86-64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.8.1/opendevops-linux-amd64) · [ARM64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.8.1/opendevops-linux-arm64) |
 
 With **Go 1.26+** and your Go binary directory on `PATH`, you can instead run:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.7.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.8.1
 ```
 
 Check `opendevops version`. See [build from source or run in Docker](docs/how-to.md#get-the-examples) and [upgrade or roll back](docs/migration.md).
 
 ## Start with an empty cloud folder
 
-In v2.4.0 or newer, ask `Create a Kubernetes cluster` in chat. Choose Yandex Managed Service for Kubernetes or K3s on virtual machines. Review the proposed resources, access rules and monthly cost assumptions. [Walk through both options](docs/provision.md), including verification, resuming after interruption and removing the stack.
+Run `opendevops chat --provider offline`. Choose a cloud and either managed Kubernetes or K3s on virtual machines. Both dialogs show access rules and estimated costs before approval.
+
+| Cloud | Ask in chat | What approval does |
+|---|---|---|
+| [Yandex Cloud](docs/provision.md) | `Create a cluster in Yandex Cloud` | Creates billable resources and checks readiness. Keep the local journal for recovery and teardown. |
+| [AWS, Google Cloud, Azure, Selectel or VK Cloud](docs/infra.md) | `Create cloud infrastructure` | Writes a new local Terraform project. Review and apply the plan separately, then run the included Ansible playbook for K3s. |
+
+After applying a Terraform project, ask `Verify cluster readiness` to check the API version, Ready nodes and DNS endpoints. See the [chat walkthrough](docs/workflows.md#start-with-an-empty-cloud-project).
 
 Try a preview with example values. It needs no credentials:
 
@@ -44,11 +51,9 @@ To prepare a repository for delivery, ask `Set up CI/CD`. Review the Dockerfile,
 
 Ask `Set up monitoring` for a test stack with a Grafana dashboard, or `Plan cluster maintenance` to inspect node capacity, project compute charges and review upgrade constraints. [Monitoring and maintenance guide](docs/observe.md).
 
-Ask `Create cloud infrastructure` to prepare [AWS, Google Cloud, Azure, Selectel or VK Cloud](docs/infra.md) projects. Choose managed Kubernetes or K3s on VMs, review the estimated cost and export a Terraform project. Apply it separately, then use `ops` to verify readiness.
-
 ## Try it offline
 
-Extract the [v2.7.0 source ZIP](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.7.0.zip) or use your checkout. In the directory containing [examples/](examples/), run:
+Extract the [v2.8.1 source ZIP](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.8.1.zip) or use your checkout. In the directory containing [examples/](examples/), run:
 
 ```sh
 opendevops plan --snapshots examples/rollout --namespace staging --run "Why did my deployment fail?"

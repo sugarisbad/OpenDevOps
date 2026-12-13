@@ -66,6 +66,55 @@ func TestOpsClusterCheck(t *testing.T) {
 	}
 }
 
+func TestOpsClusterControlPlaneRoles(t *testing.T) {
+	for _, role := range []string{"control-plane", "master"} {
+		key := "node-role.kubernetes.io/" + role
+		for marker, server := range map[string]string{
+			"label": strings.Replace(opsTestWorker, `"extra"`, `"`+key+`"`, 1),
+			"taint": strings.Replace(opsTestWorker, `"spec":{}`, `"spec":{"taints":[{"key":"`+key+`","effect":"NoSchedule"}]}`, 1),
+		} {
+			t.Run(role+"/"+marker, func(t *testing.T) {
+				if clusterTopologyReady(0, 1, []byte(opsTestNodes(server))) {
+					t.Fatal("control plane counted as a managed worker")
+				}
+				if !clusterTopologyReady(1, 1, []byte(opsTestNodes(server, opsTestWorker))) {
+					t.Fatal("control plane not recognized in K3s topology")
+				}
+			})
+		}
+	}
+}
+
+func TestOpsEmptyNodeList(t *testing.T) {
+	s := OpsSpec{ExpectWorkers: 1, ExpectVersion: "1.32"}
+	for _, kind := range []string{"NodeList", "List"} {
+		nodes := `{"apiVersion":"v1","kind":"` + kind + `","items":[]}`
+		c := &opsStub{version: opsTestVersion, nodes: nodes, dns: fixtureDNS}
+		r, err := inspectOps(t.Context(), s, c)
+		if err != nil || r.ClusterCheck != "not_ready" || r.ServerVersion != "1.32" ||
+			r.Nodes != 0 || r.Ready != 0 || r.Schedulable != 0 || !strings.Contains(strings.Join(r.Warnings, " "), "No nodes") {
+			t.Fatalf("empty %s: %+v, %v", kind, r, err)
+		}
+		if _, err := opsSummary(OpsSpec{}, "1.32", []byte(nodes)); err == nil {
+			t.Fatalf("ordinary ops accepted empty %s", kind)
+		}
+	}
+	for _, nodes := range []string{
+		`{"apiVersion":"v1","kind":"NodeList"}`,
+		`{"apiVersion":"v1","kind":"NodeList","items":null}`,
+		`{"apiVersion":"v1","kind":"NodeList","items":{}}`,
+		`{"apiVersion":"v1","kind":"NodeList","metadata":{"continue":"private-page"},"items":[]}`,
+		`{"apiVersion":"v1","kind":"PodList","items":[]}`,
+		`{"apiVersion":"v2","kind":"NodeList","items":[]}`,
+	} {
+		c := &opsStub{version: opsTestVersion, nodes: nodes, dns: fixtureDNS}
+		r, err := inspectOps(t.Context(), s, c)
+		if err == nil || strings.Contains(err.Error(), "private-") || r.ClusterCheck != "" {
+			t.Fatalf("expected sanitized read failure for %s: %+v, %v", nodes, r, err)
+		}
+	}
+}
+
 func (c *opsStub) Recheck(context.Context) error {
 	c.calls = append(c.calls, "recheck")
 	if c.failAt == len(c.calls) {

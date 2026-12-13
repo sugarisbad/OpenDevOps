@@ -54,6 +54,16 @@ func bootstrapTool(name string) (string, error) {
 	return path, nil
 }
 
+func bootstrapEnv(name string) []string {
+	if name == "ssh" {
+		return sshEnv()
+	}
+	if name == "kubectl" {
+		return inventoryEnv("kubectl")
+	}
+	return inventoryEnv("yandex")
+}
+
 // Credentials can be present in either stream, including on failure. Only
 // return stdout to the parser; never propagate diagnostics or command lines.
 func bootstrapRun(ctx context.Context, timeout time.Duration, name string, input []byte, args ...string) ([]byte, error) {
@@ -64,11 +74,7 @@ func bootstrapRun(ctx context.Context, timeout time.Duration, name string, input
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, args...)
-	if name == "ssh" {
-		cmd.Env = sshEnv()
-	} else {
-		cmd.Env = inventoryEnv("yandex")
-	}
+	cmd.Env = bootstrapEnv(name)
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Stdin = bytes.NewReader(input)
 	var out buffer

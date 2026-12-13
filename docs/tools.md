@@ -1,4 +1,4 @@
-# Finding local CLI tools · OpenDevOps v2.7.0
+# Finding local CLI tools · OpenDevOps v2.8.1
 
 **English** · [Русский](tools.ru.md) · [Knowledge base](README.md) · [Feature inventory](features.md) · [Manual](manual.md) · [How-to](how-to.md)
 

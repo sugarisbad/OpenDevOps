@@ -160,6 +160,12 @@ func opsQuantity(text string, units map[string]int64) (int64, bool) {
 	return q.Num().Int64(), true
 }
 
+type opsNodeList struct {
+	APIVersion, Kind string
+	Metadata         struct{ Continue string }
+	Items            []opsNode
+}
+
 type opsNode struct {
 	APIVersion, Kind string
 	Metadata         struct {
@@ -181,16 +187,29 @@ type opsState struct {
 	ready, healthy, cordoned, tainted, controlPlane bool
 }
 
+func (n *opsNode) isControlPlane() bool {
+	const control, master = "node-role.kubernetes.io/control-plane", "node-role.kubernetes.io/master"
+	_, cp := n.Metadata.Labels[control]
+	_, legacy := n.Metadata.Labels[master]
+	if cp || legacy {
+		return true
+	}
+	if n.Spec != nil {
+		for _, t := range n.Spec.Taints {
+			if t.Key == control || t.Key == master {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (n *opsNode) state() (opsState, error) {
 	if n.Kind != "Node" || n.APIVersion != "v1" || !platformDNS(n.Metadata.Name) || n.Spec == nil {
 		return opsState{}, errPlatformDrift
 	}
-	const control, master = "node-role.kubernetes.io/control-plane", "node-role.kubernetes.io/master"
-	_, cp := n.Metadata.Labels[control]
-	_, legacy := n.Metadata.Labels[master]
-	st := opsState{cordoned: n.Spec.Unschedulable, controlPlane: cp || legacy}
+	st := opsState{cordoned: n.Spec.Unschedulable, controlPlane: n.isControlPlane()}
 	for _, t := range n.Spec.Taints {
-		st.controlPlane = st.controlPlane || t.Key == control || t.Key == master
 		switch t.Effect {
 		case "NoSchedule", "NoExecute":
 			st.tainted = true
@@ -218,13 +237,12 @@ func (n *opsNode) state() (opsState, error) {
 }
 
 func opsSummary(s OpsSpec, server string, raw []byte) (OpsReport, error) {
-	var list struct {
-		APIVersion, Kind string
-		Metadata         struct{ Continue string }
-		Items            []opsNode
-	}
+	var list opsNodeList
 	if json.Unmarshal(raw, &list) != nil || list.APIVersion != "v1" || list.Kind != "List" && list.Kind != "NodeList" ||
-		list.Metadata.Continue != "" || len(list.Items) == 0 {
+		list.Metadata.Continue != "" || list.Items == nil {
+		return OpsReport{}, errors.New("expected a complete Kubernetes node list with an items array")
+	}
+	if len(list.Items) == 0 && s.ExpectWorkers == 0 {
 		return OpsReport{}, errors.New("expected a complete, nonempty Kubernetes node list")
 	}
 	r := OpsReport{ServerVersion: server, Nodes: len(list.Items), TargetVersion: s.TargetVersion}
@@ -278,7 +296,9 @@ func opsSummary(s OpsSpec, server string, raw []byte) (OpsReport, error) {
 	if unhealthy {
 		r.Warnings = append(r.Warnings, "Restore node health before changes: check Ready, pressure, network and terminating nodes.")
 	}
-	if r.Schedulable == 0 {
+	if r.Nodes == 0 {
+		r.Warnings = append(r.Warnings, "No nodes are registered; check the cluster context and node registration.")
+	} else if r.Schedulable == 0 {
 		r.Warnings = append(r.Warnings, "No schedulable nodes for ordinary pods; check health, cordons and taints.")
 	}
 	if s.TargetVersion != "" {

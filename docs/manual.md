@@ -1,4 +1,4 @@
-# OpenDevOps CLI reference · v2.7.0
+# OpenDevOps CLI reference · v2.8.1
 
 **English** · [Русский](manual.ru.md) · [Knowledge base](README.md) · [Feature inventory](features.md) · [How-to guides](how-to.md) · [Chat walkthroughs](workflows.md) · [External tools](tools.md)
 
@@ -29,7 +29,7 @@ In syntax blocks, `UPPERCASE` denotes a value to replace, `[ ]` optional input, 
 
 With no arguments and all three streams connected to a terminal, OpenDevOps starts chat after any first-run setup. With redirection or nonempty `CI`, it prints help instead. The shortcut takes one multiword argument that does not start with `-`. Use `chat "REQUEST"` for a single word, flags or an explicit chat invocation.
 
-See [installation and checksums](how-to.md#install). For Go 1.26+, install with `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.7.0`. Run commands using `examples/` from the [v2.7.0 checkout](how-to.md#get-the-examples). Use the installed executable for exit codes. The minimal Docker image supports file/stdin analysis; external CLIs are separate installations.
+See [installation and checksums](how-to.md#install). For Go 1.26+, install with `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.8.1`. Run commands using `examples/` from the [v2.8.1 checkout](how-to.md#get-the-examples). Use the installed executable for exit codes. The minimal Docker image supports file/stdin analysis; external CLIs are separate installations.
 
 ## Confirmation and access
 

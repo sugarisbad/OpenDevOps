@@ -6,6 +6,8 @@ func TestWorkflowRequests(t *testing.T) {
 	for _, tc := range []struct{ name, en, ru string }{
 		{"infra", "Create cloud infrastructure", "Разверни инфраструктуру в облаке"},
 		{"infra", "Create a cluster in AWS", "Разверни кластер в Selectel"},
+		{"infra", "Create an EKS cluster", "Подними кластер с нуля в AWS"},
+		{"infra", "Build a Kubernetes cluster from scratch on Azure", "Создай кластер GKE"},
 		{"infra", "Please deploy a managed Kubernetes cluster on Google Cloud", "Подними мне кластер Kubernetes в VK Cloud"},
 		{"infra", "Provision a k3s cluster in Azure", "Создайте кластер в GCP"},
 		{"infra", "Set up an AWS cluster", "Разверните облачную инфраструктуру"},
@@ -42,6 +44,7 @@ func TestWorkflowRequests(t *testing.T) {
 		{"", "Do not deploy the application", "Не разворачивай приложение"},
 		{"", "Deploy an application?", "Разверни приложение?"},
 		{"destroy", "Destroy the Yandex Cloud cluster", "Удали кластер Kubernetes"},
+		{"destroy", "Destroy a cluster in Yandex Cloud", "Удали кластер в Яндекс Облаке"},
 		{"destroy", "Please tear down my cluster", "Уничтожь кластер k3s"},
 		{"", "Do not destroy my cluster", "Не удаляй кластер"},
 		{"", "Check Kubernetes", "Проверь кластер"},
@@ -86,6 +89,32 @@ func TestWorkflowRequests(t *testing.T) {
 			if got := MatchWorkflow(q); got != tc.name {
 				t.Errorf("%q matched %q; want %q", q, got, tc.name)
 			}
+		}
+	}
+}
+
+func TestTerraformDestroyRequests(t *testing.T) {
+	for _, q := range []string{
+		"Destroy a cluster in AWS", "Удали кластер в Selectel",
+		"Remove the AKS cluster", "Удали кластер GKE",
+		"Please tear down my managed Kubernetes cluster on Google Cloud",
+		"Delete the Microsoft Azure cluster", "Снеси кластер Kubernetes в ВК",
+		"Уничтожь кластер lab в Селектеле", "Remove VK Cloud infrastructure",
+		"УДАЛИТЕ  k3s в GCP",
+	} {
+		if name, destroy := MatchChatRequest(q); name != "" || !destroy {
+			t.Errorf("%q matched %q, terraformDestroy=%v", q, name, destroy)
+		}
+	}
+	for _, q := range []string{
+		"Check the AWS cluster", "Проверь кластер в Selectel",
+		"Review the Terraform destroy plan for AWS", "Почему удалили кластер в GCP?",
+		"Do not destroy the AWS cluster", "Удали кластер в Selectel?",
+		"Delete a Kubernetes cluster role in AWS", "Remove Azure cluster nodes",
+		"Delete a Kubernetes pod in AWS", "Удали под в кластере в Selectel",
+	} {
+		if name, destroy := MatchChatRequest(q); name != "" || destroy {
+			t.Errorf("%q matched %q, terraformDestroy=%v", q, name, destroy)
 		}
 	}
 }

@@ -66,7 +66,7 @@ export TF_VAR_ssh_public_key="$(cat "$HOME/.ssh/lab.pub")"
 
 These three projects need no other Terraform variables. Their managed variants require none.
 
-- **[AWS](../internal/source/infra_aws.go):** Use a scoped role or profile. Match `aws sts get-caller-identity` to `--account`. Check VPC, gateway, route, subnet and EC2 permissions in a region with two eligible zones. EKS creates cluster and worker roles: allow their lifecycle, policy attachments and `iam:PassRole` on those roles. Review private API access for nodes and public access from your `/32`. Both modes use `t3.medium`; K3s imports a key pair and looks up a Canonical AMI.
+- **[AWS](../internal/source/infra_aws.go):** Use a scoped role or profile. Match `aws sts get-caller-identity` to `--account`. Check VPC, gateway, route, subnet and EC2 permissions in a region with two eligible zones. EKS creates cluster and worker roles: allow their lifecycle, policy attachments and `iam:PassRole` on those roles. Review private API access for nodes and public access from your `/32`. Both modes use `t3.medium`. K3s imports a key pair and looks up a Canonical AMI in the commercial AWS partition only.
 - **[GCP](../internal/source/infra_gcp.go):** Use Application Default Credentials. Check Compute Engine, network and firewall access. GKE also needs the Kubernetes Engine and IAM APIs, cluster and pool management, node service account creation and use (`iam.serviceAccounts.actAs`), and project IAM policy access to grant and revoke `roles/container.defaultNodeServiceAccount`. Verify the minor version in the zone's `REGULAR` channel. Both modes use `e2-standard-2`; K3s needs instance metadata SSH keys to be effective.
 - **[Azure](../internal/source/infra_azure.go):** Check the tenant and subscription with `az account show`, provider registration and permission to create and delete `NAME-rg`, network and compute resources. AKS uses `Standard_D4s_v5`. Allow managed cluster operations, user-assigned identity management and role assignment creation and deletion for `Network Contributor` on the subnet. Contributor alone cannot grant roles. K3s uses `Standard_D2s_v5` with static public IPs.
 
@@ -131,7 +131,7 @@ umask 077
 terraform output -json k3s_nodes > nodes.json
 ```
 
-Match the public and private IP pairs in `nodes.json` to the console, server first. Check SSH (TCP 22) to the VMs and API access (TCP 6443) to the server from your `/32`. Verify **each SSH host key independently**, for example via the authenticated VM serial console. Pin the verified keys for the public addresses in `~/.ssh/known_hosts`. A scan alone does not establish trust. Keep host key checking enabled. Load the private key matching the deployed public key into your SSH agent, check `ssh-add -l`, review `bootstrap.yml` and run:
+Match the public and private IP pairs in `nodes.json` to the console, server first. Check that the firewall allows your `/32` to reach SSH (TCP 22) on the VMs and the future API (TCP 6443) on the server. The API starts during bootstrap. Verify **each SSH host key independently**, for example via the authenticated VM serial console. Pin the verified keys for the public addresses in `~/.ssh/known_hosts`. A scan alone does not establish trust. Keep host key checking enabled. Load the private key matching the deployed public key into your SSH agent, check `ssh-add -l`, review `bootstrap.yml` and run:
 
 ```sh
 ansible-playbook -i localhost, bootstrap.yml
@@ -158,6 +158,8 @@ opendevops ops --kubeconfig "$PWD/lab.kubeconfig" --context CONTEXT \
 For K3s use `--kubeconfig "$PWD/kubeconfig" --context k3s` and the exact `--expect-version v1.34.3+k3s1`. After `yes`, `ops` reads the `kube-system` namespace, server version, nodes and kube-dns EndpointSlices. `report.cluster_check` is `verified` only for the expected API version, exact Ready topology and a ready UDP 53 backend. A mismatch returns `not_ready` and a nonzero exit code. This check does not query DNS or verify cloud billing.
 
 ## 6. Review a separate destroy plan
+
+In chat, `Destroy a cluster in AWS` shows the review commands without contacting a provider. `/do destroy` is for Yandex Cloud stacks only. Terraform projects always require a separate operator-run plan.
 
 Back up data and remove workload-created load balancers and storage you no longer need while the cluster controllers are running. For Selectel, disconnect separately managed VPN attachments before deleting their network. Use the original directory, Terraform state, workspace, inputs and cloud scope. After a partial apply, reconcile state with actual resource IDs before proceeding.
 
