@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
@@ -51,20 +52,24 @@ const routing = `Classify the request. Return ONLY a JSON array of check names, 
 Available checks: git (tracked changes), docker (container health), pods, events, releases (Helm), terraform, opentofu, ansible, argocd, flux, helmrelease, prometheus (scrape health), loki (log errors), grafana (annotations).
 Cloud VM inventory checks: aws, gcp (Google Cloud), azure, yandex, selectel, vk (VK Cloud).
 Linux host checks: service (one systemd unit), disk (root filesystem), pressure (CPU, memory and I/O stalls).
-For a question asking for advice, a follow-up about results, an unsupported request or a request to change something, return [].
+For an explicit request to start a supported local dialog return exactly one string in an array, e.g. ["workflow:scale"].
+Never include arguments, targets, commands or approval. For advice, negation, follow-ups and unsupported operations return [].
 Examples:
 Check my containers => ["docker"]
 Review the diff => ["git"]
 Investigate the failed rollout => ["pods","events","releases"]
 Check Kubernetes => ["pods","events"]
-What should I check first? => []`
+What should I check first? => []
+Increase the replica count => ["workflow:scale"]
+Review failed GitHub Actions jobs => ["workflow:ci"]
+Workflow names (prefix with workflow:): `
 
 // Route proposes check names only. planner.Select validates every name and
 // obtains all arguments from the user's separately supplied options.
-func (complete Complete) Route(ctx context.Context, question string) ([]planner.Kind, error) {
-	reply, err := complete(ctx, routing, "Request: "+question+"\nJSON array:")
+func (complete Complete) Route(ctx context.Context, question string) (Decision, error) {
+	reply, err := complete(ctx, routing+strings.Join(planner.Workflows(), ", "), "Request: "+question+"\nJSON array:")
 	if err != nil {
-		return nil, err
+		return Decision{}, err
 	}
 	text := strings.TrimSpace(reply.Text)
 	if strings.HasPrefix(text, "```json\n") && strings.HasSuffix(text, "\n```") {
@@ -72,7 +77,17 @@ func (complete Complete) Route(ctx context.Context, question string) ([]planner.
 	}
 	var kinds []planner.Kind
 	if len(text) > 1024 || json.Unmarshal([]byte(text), &kinds) != nil || kinds == nil || len(kinds) > len(planner.Kinds()) {
-		return nil, errors.New("invalid model selection; no checks ran. Try /ask for advice or --provider offline for keyword checks")
+		return Decision{}, errors.New("invalid model selection; no checks ran. Try /ask for advice or --provider offline for keyword checks")
 	}
-	return kinds, nil
+	if len(kinds) == 1 {
+		if name, ok := strings.CutPrefix(string(kinds[0]), "workflow:"); ok && slices.Contains(planner.Workflows(), name) {
+			return Decision{Workflow: name}, nil
+		}
+	}
+	if len(kinds) > 0 {
+		if err := planner.ValidateKinds(kinds); err != nil {
+			return Decision{}, err
+		}
+	}
+	return Decision{Checks: kinds}, nil
 }

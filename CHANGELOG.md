@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.0
+
+- Start 24 guided dialogs from English or Russian chat, including team investigations, incidents, CI reports, release checklists, Deployment scaling, Dockerfile fixes and session management. See [English](docs/workflows.md) or [Русский](docs/workflows.ru.md).
+- Accept a single workflow name from normal model routing or a first-turn `start_workflow` call. Ask for inputs locally. `/do` lists dialogs and `/do NAME` bypasses model selection.
+- Reuse existing exact approvals, version guards, audit and recovery. Keep snapshot chats separate from live changes. Credential entry and MCP server startup remain separate terminal operations.
+
 ## 2.0.0
 
 - Add [`incident`](docs/incidents.md) for a Deployment capacity investigation, optional model explanations, separately approved scaling, conditional recovery and repeat diagnostics. Replay the bundled Kubernetes, Helm and telemetry snapshots offline.

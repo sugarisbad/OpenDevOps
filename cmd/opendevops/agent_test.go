@@ -38,7 +38,7 @@ func TestAgentInvestigation(t *testing.T) {
 		}
 		var args string
 		n := calls.Add(1)
-		if (n < 3 && len(request.Tools) != 1) || (n == 3 && len(request.Tools) != 0) {
+		if len(request.Tools) != 3-int(n) {
 			t.Error("expected tools only while uncollected checks remain in scope")
 		}
 		switch n {
@@ -116,7 +116,7 @@ func TestAgentBounds(t *testing.T) {
 			c := chat{out: io.Discard, prompts: &prompts, reader: bufio.NewReader(strings.NewReader(tc.input)),
 				opts: planner.Options{Snapshots: "../../examples/rollout", Namespace: "staging", TerraformFile: "../../examples/terraform.json", AnsibleFile: "missing.json"}}
 			calls := 0
-			c.decide = func(_ context.Context, _ string, available []planner.Kind) (advisor.Decision, error) {
+			c.decide = func(_ context.Context, _ string, available []planner.Kind, _ bool) (advisor.Decision, error) {
 				if calls >= len(tc.batches) || (len(available) == 0) != (calls == 3) {
 					return advisor.Decision{}, errors.New("unexpected decision")
 				}

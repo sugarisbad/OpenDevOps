@@ -79,12 +79,12 @@ func TestLocalToolsTurns(t *testing.T) {
 	defer server.Close()
 
 	decide := LocalTools(server.URL+"/v1/", "org/model:7b")
-	got, err := decide(t.Context(), question, []planner.Kind{planner.Pods, planner.Events})
+	got, err := decide(t.Context(), question, []planner.Kind{planner.Pods, planner.Events}, false)
 	if err != nil || !slices.Equal(got.Checks, []planner.Kind{planner.Pods, planner.Events}) ||
 		got.Advice != (Advice{Model: "served:7b", InputTokens: 125, OutputTokens: 12}) {
 		t.Fatalf("inspect: %+v, %v", got, err)
 	}
-	got, err = decide(t.Context(), observed, nil)
+	got, err = decide(t.Context(), observed, nil, false)
 	if err != nil || len(got.Checks) != 0 ||
 		got.Advice != (Advice{Model: "org/model:7b", Text: "Check pod readiness.", InputTokens: 152, OutputTokens: 6}) {
 		t.Fatalf("answer: %+v, %v", got, err)
@@ -106,7 +106,7 @@ func TestLocalToolsStop(t *testing.T) {
 				io.WriteString(w, `{"choices":[{"finish_reason":"stop","message":`+tc.message+`}],"usage":{"prompt_tokens":-1}}`)
 			}))
 			defer server.Close()
-			got, err := LocalTools(server.URL+"/v1", "local")(t.Context(), "input", planner.Kinds())
+			got, err := LocalTools(server.URL+"/v1", "local")(t.Context(), "input", planner.Kinds(), false)
 			if err != nil || !reflect.DeepEqual(got, tc.want) {
 				t.Fatalf("decision: %+v, %v", got, err)
 			}
@@ -151,7 +151,7 @@ func TestLocalToolsRejectsInvalidDecisions(t *testing.T) {
 			if tc.final {
 				available = nil
 			}
-			got, err := LocalTools(server.URL+"/v1", "local")(t.Context(), "private", available)
+			got, err := LocalTools(server.URL+"/v1", "local")(t.Context(), "private", available, false)
 			if err == nil || strings.Contains(err.Error(), "private") || !reflect.DeepEqual(got, Decision{}) {
 				t.Fatalf("unexpected result: %+v, %v", got, err)
 			}
@@ -165,12 +165,12 @@ func TestLocalToolsBeforeRequest(t *testing.T) {
 	}))
 	defer server.Close()
 	root := server.URL + "/v1"
-	if _, err := LocalTools(root, "sk-private")(t.Context(), "input", planner.Kinds()); err == nil || strings.Contains(err.Error(), "private") {
+	if _, err := LocalTools(root, "sk-private")(t.Context(), "input", planner.Kinds(), false); err == nil || strings.Contains(err.Error(), "private") {
 		t.Fatalf("invalid model: %v", err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := LocalTools(root, "local")(ctx, "input", planner.Kinds()); !errors.Is(err, context.Canceled) {
+	if _, err := LocalTools(root, "local")(ctx, "input", planner.Kinds(), false); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancellation: %v", err)
 	}
 }

@@ -20,7 +20,7 @@ func OpenAITools(key, model string) Decide {
 	if model == "" {
 		model = DefaultModel
 	}
-	return func(ctx context.Context, input string, available []planner.Kind) (Decision, error) {
+	return func(ctx context.Context, input string, available []planner.Kind, workflows bool) (Decision, error) {
 		payload := map[string]any{
 			"model":             model,
 			"store":             false,
@@ -29,15 +29,13 @@ func OpenAITools(key, model string) Decide {
 			"instructions":      toolInstructions,
 			"input":             input,
 		}
-		if len(available) > 0 {
+		tools := functions(available, workflows)
+		if len(tools) > 0 {
 			payload["parallel_tool_calls"] = false
-			payload["tools"] = []map[string]any{{
-				"type":        "function",
-				"name":        "inspect",
-				"description": inspectDescription,
-				"parameters":  inspectParameters(available),
-				"strict":      true,
-			}}
+			for _, fn := range tools {
+				fn["type"] = "function"
+			}
+			payload["tools"] = tools
 		}
 		body, err := json.Marshal(payload)
 		if err != nil {
@@ -68,11 +66,11 @@ func OpenAITools(key, model string) Decide {
 		if len(data) > limit || !utf8.Valid(data) {
 			return Decision{}, errors.New("invalid or oversized OpenAI tool response")
 		}
-		return decodeOpenAIDecision(data, len(available) == 0)
+		return decodeOpenAIDecision(data, len(tools) == 0, workflows)
 	}
 }
 
-func decodeOpenAIDecision(data []byte, final bool) (Decision, error) {
+func decodeOpenAIDecision(data []byte, final, workflows bool) (Decision, error) {
 	var response struct {
 		Status string
 		Model  string
@@ -100,16 +98,14 @@ func decodeOpenAIDecision(data []byte, final bool) (Decision, error) {
 		case "reasoning":
 			continue
 		case "function_call":
-			if final || len(decision.Checks) != 0 || len(parts) != 0 || len(item.Content) != 0 {
+			if final || decision.Workflow != "" || len(decision.Checks) != 0 || len(parts) != 0 || len(item.Content) != 0 {
 				return Decision{}, invalid
 			}
-			checks, err := parseInspect(item.Name, item.Arguments)
-			if err != nil || len(checks) == 0 {
+			if decision.parseCall(item.Name, item.Arguments, workflows) != nil {
 				return Decision{}, invalid
 			}
-			decision.Checks = checks
 		case "message":
-			if len(decision.Checks) != 0 || len(item.Content) == 0 {
+			if decision.Workflow != "" || len(decision.Checks) != 0 || len(item.Content) == 0 {
 				return Decision{}, invalid
 			}
 			for _, part := range item.Content {
@@ -123,7 +119,7 @@ func decodeOpenAIDecision(data []byte, final bool) (Decision, error) {
 		}
 	}
 	decision.Text = strings.TrimSpace(strings.Join(parts, "\n"))
-	if len(decision.Checks) == 0 && decision.Text == "" {
+	if decision.Workflow == "" && len(decision.Checks) == 0 && decision.Text == "" {
 		return Decision{}, invalid
 	}
 	decision.Model = response.Model

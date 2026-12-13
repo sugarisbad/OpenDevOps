@@ -1,6 +1,6 @@
 # Controlled Deployment scaling
 
-`change scale` changes **one Deployment's desired replica count**. It accepts a kubeconfig context, namespace, Deployment name, expected count and new count. Both counts must be between 1 and 100 and must differ. This is the entire write allowlist. No natural-language request, plan file, patch or model response can select an operation.
+`change scale` changes **one Deployment's desired replica count**. It accepts a kubeconfig context, namespace, Deployment name, expected count and new count. Both counts must be between 1 and 100 and must differ. A [chat request](workflows.md#change-the-desired-replica-count) can open the same review. Only explicit flags or local field responses set the parameters; no model response authorizes a change.
 
 ## 1. Preview offline
 

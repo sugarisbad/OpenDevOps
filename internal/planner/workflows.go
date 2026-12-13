@@ -1,0 +1,66 @@
+package planner
+
+import (
+	"regexp"
+	"strings"
+)
+
+// Workflow names select local dialogs, never command lines or check kinds.
+// The same catalog drives offline matching, /do and both provider schemas.
+var workflows = []struct {
+	name   string
+	intent *regexp.Regexp
+}{
+	{"incident", words(`incidents?|инцидент(а|ом|ы)?`)},
+	{"team", words(`team|specialists?|командой|команду (специалистов|агентов)|специалист(ы|ов|ам|ами)`)},
+	{"scale", words(`scale|rescale|replicas?|масштабируй|измени масштаб|реплик(а|и|у|ами)?`)},
+	{"fix", words(`dockerfile|image digest|img001`)},
+	{"checklist", words(`check[ -]?list|чек[ -]?лист(а)?`)},
+	{"ci", words(`ci|github actions|ci/cd|пайплайн(а|ы)?|pipeline`)},
+	{"diagnose", words(`log file|saved logs?|файл(а)? (с логами|логов|лога)|сохран[её]нны(й лог|е логи)`)},
+	{"review", words(`staged|cached diff|saved (patch|diff)|patch file|base branch|индекс(е|а)?|подготовленные изменения|файл патча|сохран[её]нный (патч|дифф)`)},
+	{"check-api", words(`check-api|model api|api access|check api|проверь api|api модели|доступ к api|подключение к модели`)},
+	{"provider", words(`provider|switch models?|configure (a )?(local )?model|провайдер(а)?|смени модель|настрой (локальную )?модель`)},
+	{"models", words(`models|модел(и|ей)`)},
+	{"mcp", words(`mcp`)},
+	{"settings", words(`setup|settings|cli configuration|настройк(и|у|ах)|конфигураци(ю|я) opendevops`)},
+	{"delete-session", words(`delete (a |the |saved )?session|удали (сохран[её]нную )?сессию`)},
+	{"prune-sessions", words(`prune|expired sessions|просроченные сессии|ист[её]кшие сессии`)},
+	{"resume", words(`resume|продолжи (работу|сессию)|возобнови сессию|загрузи сессию`)},
+	{"rerun", words(`rerun|repeat (the )?(last )?checks?|повтори (последнюю )?проверку|повтори проверки`)},
+	{"save", words(`save (the |this |my )?(session|history)|сохрани (историю|сессию)`)},
+	{"clear", words(`clear (the |my )?(chat|history)|очисти (историю|чат)`)},
+	{"history", words(`chat history|investigation history|show history|историю (чата|проверок)|покажи историю`)},
+	{"sessions", words(`sessions|сессий|сессии`)},
+	{"show-session", words(`session|сессию`)},
+	{"version", words(`cli version|opendevops version|version of opendevops|show version|версию (программы|cli|opendevops)|покажи версию`)},
+	{"help", words(`help|справк(у|а)|помощь`)},
+}
+
+func Workflows() []string {
+	names := make([]string, len(workflows))
+	for i, w := range workflows {
+		names[i] = w.name
+	}
+	return names
+}
+
+var workflowVerb = regexp.MustCompile(`^(please |пожалуйста,? )?(scale|rescale|increase|decrease|set|restore|run|start|launch|ask|investigate|check|review|inspect|diagnose|analyze|analyse|prepare|generate|create|make|fix|pin|publish|open|list|show|display|switch|change|configure|test|delete|prune|save|resume|repeat|rerun|clear|увеличь|уменьши|измени|установи|восстанови|масштабируй|запусти|начни|попроси|проверь|проверьте|посмотри|исследуй|разбери|проанализируй|подготовь|составь|создай|исправь|закрепи|опубликуй|открой|покажи|выведи|смени|настрой|удали|сохрани|возобнови|загрузи|продолжи|повтори|очисти)\s`)
+var scaleVerb = words(`scale|rescale|increase|decrease|set|restore|change|масштабируй|увеличь|уменьши|измени|установи|восстанови`)
+var fixVerb = words(`fix|pin|publish|исправь|закрепи|опубликуй`)
+
+func MatchWorkflow(request string) string {
+	text := strings.ToLower(strings.Join(strings.Fields(request), " "))
+	if !workflowVerb.MatchString(text) || qualifier.MatchString(text) || strings.Contains(text, "?") {
+		return ""
+	}
+	for _, w := range workflows {
+		if w.name == "scale" && !scaleVerb.MatchString(text) || w.name == "fix" && !fixVerb.MatchString(text) {
+			continue
+		}
+		if w.intent.MatchString(text) {
+			return w.name
+		}
+	}
+	return ""
+}

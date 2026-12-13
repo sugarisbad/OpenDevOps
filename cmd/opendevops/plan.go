@@ -200,15 +200,31 @@ func printSteps(w io.Writer, steps []planner.Step) {
 }
 
 func confirmed(ctx context.Context, in io.Reader) bool {
-	answer := make(chan bool, 1)
+	return strings.TrimSpace(confirmationLine(ctx, in, 64)) == "yes" && ctx.Err() == nil
+}
+
+// Nested dialogs share chat's bounded reader. Never discard the next prompt's
+// input by adding a second buffering layer, even on a piped conversation.
+func confirmationLine(ctx context.Context, in io.Reader, limit int64) string {
+	if input, ok := in.(chatInput); ok {
+		line, err := input.chat.rawLine(ctx)
+		if err != nil || int64(len(line)) > limit {
+			return ""
+		}
+		return line
+	}
+	answer := make(chan string, 1)
 	go func() {
-		line, err := bufio.NewReader(io.LimitReader(in, 64)).ReadString('\n')
-		answer <- err == nil && strings.TrimSpace(line) == "yes"
+		line, err := bufio.NewReader(io.LimitReader(in, limit)).ReadString('\n')
+		if err != nil {
+			line = ""
+		}
+		answer <- line
 	}()
 	select {
 	case <-ctx.Done():
-		return false
-	case yes := <-answer:
-		return yes && ctx.Err() == nil
+		return ""
+	case line := <-answer:
+		return line
 	}
 }

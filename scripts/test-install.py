@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test a native standalone release and an in-place upgrade from v1.9.0."""
+"""Test a native standalone release and an in-place upgrade from v2.0.0."""
 
 import argparse
 import hashlib
@@ -17,15 +17,15 @@ import urllib.request
 from fix_fixture import fix_fixture
 
 
-BASE_VERSION = "1.9.0"
+BASE_VERSION = "2.0.0"
 BASE_URL = f"https://github.com/sugarisbad/OpenDevOps/releases/download/v{BASE_VERSION}"
-# Pinned from the published v1.9.0/SHA256SUMS, independent of the candidate.
+# Pinned from the published v2.0.0/SHA256SUMS, independent of the candidate.
 BASE_HASHES = {
-    "linux-amd64": "e048c723d76252d26e9c3c55cb4afd7accb7c65461f325985faef79aa0950414",
-    "linux-arm64": "6fe46e3f58aa7170c95df3b8318edeca54f908c598bb5c2fef52c99cec09f918",
-    "darwin-amd64": "a25cc3cd3dd24b1705824a968675df9d57af2f34d4c088b5943876ad1256c7d5",
-    "darwin-arm64": "4d48bccf3c0db2ec6bbdd37cf1b3cca7d6280bfb6a443405ca8b1551fa2c41c6",
-    "windows-amd64": "7ad13b5b623fa3ff8ad39e393a8db1df2d90a9794036377e49d095921ae61285",
+    "linux-amd64": "d04e90c57e1ae83cfb3119b8761fa43def247f8d3e1c599e4d4ec5b830825729",
+    "linux-arm64": "8feafa9f48a53329d8f1c06663cd67b90369bdf4a0bb674308a18736da2ea859",
+    "darwin-amd64": "dda71e0090710b38dff8026fdf055893edb9d6d408659537f5e07cd671ff1061",
+    "darwin-arm64": "1998fe8082c611f7df62e93a921e96fbd10029b561a2a263d5fc19133d3b8e9d",
+    "windows-amd64": "3a2a8c2cd421cca0cc15497c07f34331895de17a8677b42fa4805012fb228d51",
 }
 FIXTURE = Path(__file__).resolve().parents[1] / "examples" / "rollout.log"
 
@@ -172,6 +172,15 @@ def check_history_upgrade(cli, candidate, version):
 
 
 def check_commands(cli):
+    chat = ("chat", "--provider", "offline", "--snapshots", str(FIXTURE.parent / "rollout"),
+            "--namespace", "staging")
+    dialogue = ("Разбери инцидент\ncheckout\n2\n3\npods,events,releases\nyes\n"
+                "Run a team investigation\npods,events\nyes\nShow CLI version\n/exit\n")
+    result = cli.run(*chat, input_text=dialogue, expected_prompt="Collect this evidence?")
+    if "Incident | diagnosed" not in result or result.count("Team | complete") != 2 or "opendevops 2." not in result:
+        raise AssertionError("Bilingual workflows lost input or did not complete")
+    cli.run(*chat, "Увеличь число реплик до трёх", input_text="yes\n", exit_code=2,
+            expected_prompt="changes are disabled")
     incident = ("incident", "--snapshots", str(FIXTURE.parent / "rollout"), "--namespace", "staging",
                 "--deployment", "checkout", "--from", "2", "--to", "3", "--until", "2026-01-15T12:15:00Z",
                 "--allow", "pods,events,releases,prometheus,loki", "--json")
@@ -303,6 +312,11 @@ def main():
         verify_fix(fix)
         if clean.run(*fix_args, "--patch") != fix["diff"].strip():
             raise AssertionError("Patch and JSON reports disagree")
+        dialog = "\n".join(fix_args[2::2]) + "\n\nyes\n"
+        result = clean.run("chat", "--provider", "offline", "Исправь Dockerfile", input_text=dialog)
+        if "OpenDevOps fix | tested" not in result or fix["diff"].strip() not in result:
+            raise AssertionError("Chat did not test the same change against the committed Dockerfile")
+        verify_fix(fix)
         if clean.settings.exists() or clean.audit.exists():
             raise AssertionError("Clean install unexpectedly created settings or audit data")
         previous = previous_binary(native, name)
@@ -318,7 +332,7 @@ def main():
         "rollout POD002 + HELM001 (exit 0, gated 1); direct, Terraform and Ansible scale previews; "
         "tested a Dockerfile pin without editing the index or working tree; "
         "verified team refusal, three specialist assignments, cross-role correlation, "
-        "Russian incident replay and snapshot remediation denial."
+        "bilingual incident and team dialogs, a chat Dockerfile fix and snapshot remediation denial."
     )
     print(evidence)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):

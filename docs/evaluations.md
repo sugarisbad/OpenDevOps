@@ -84,6 +84,14 @@ The [native installation test](../scripts/test-install.py) checks that a default
 
 A Windows smoke test used v1.2.0 to configure the local server above in a temporary profile. The v1.3.0 candidate saved an offline investigation of `Почему упал деплой?` and resumed it in a separate process. Qwen answered `Which historical findings should I recheck?` with only `Prioritize read-only verification.` (136 input and 7 output tokens). This verified the connection but gave no finding-specific advice. A confirmed offline `/rerun` showed `HELM001`, `POD001` and `POD003` each at `1 -> 1`. The saved provider configuration remained byte-identical.
 
+## Conversational workflows
+
+Run `go test -count=1 -run 'Workflow|ChatScale|ChatReport|ChatFix|ChatSettings' ./internal/planner ./internal/advisor ./cmd/opendevops`. [Bilingual cases](../internal/planner/workflows_test.go) exercise 24 dialog names and unrelated or negated phrases. The [CLI tests](../cmd/opendevops/chat_workflows_test.go) check that explicit fields override prose, snapshot chats block scaling, and an inspection cannot escalate to a dialog on a later turn. The provider tests reject mixed, duplicate and parameter-bearing proposals.
+
+The [native acceptance suite](../scripts/test-install.py) runs Russian and English dialogs in one process, verifies a Dockerfile proposal against committed content and checks upgrades from v2.0.0. The [kind driver](../scripts/test-scale.py) traces three chat paths: decline before any live read, decline the exact review after one read, and approve a verified conditional scale from two to three desired replicas. These test operator controls, not pod readiness.
+
+On Windows, a local llama.cpp server with Qwen2.5 0.5B Instruct Q4_K_M (4,096 context, temperature zero) proposed the scale dialog from an English `/agent` request and the CI dialog from a Russian one. The operator declined the live read and supplied `examples/ci/failed.json` for the CI report. Normal model routing also proposed scaling. Both walkthrough tables were replayed offline. These are smoke tests, not estimates of accuracy on arbitrary requests. No live OpenAI generation was tested.
+
 ## Incident workflow
 
 The v2 evaluation separates **desired capacity** from **application health**. It tests a known target of three desired replicas against a Deployment initially requesting two. It does not evaluate whether scaling would fix an arbitrary outage.

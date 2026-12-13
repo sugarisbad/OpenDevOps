@@ -46,7 +46,7 @@ exit "$code"
 
 The [19 initial rule IDs](evaluations.md) retain their meaning. Consumers should route by `id`, not by the human-readable issue or action. Detection can improve, so a new release can report a different number or order of findings. Locations refer to the new file or input log; aggregate findings can have `line: 0`. Handle new IDs explicitly in gates.
 
-`plan` is read-only. `change scale` defaults to an offline preview and requires fresh approval for a live operation. A `rolled_back` result still exits `2`. An uncertain outcome requires a state check before any new attempt. See [controlled changes](changes.md) and [fix publication](fixes.md) for terminal states. `fix` tests a patch locally; only `fix --publish OWNER/REPO` asks for approval to write to GitHub.
+`plan` is read-only. `change scale` defaults to an offline preview and requires fresh approval for a live operation. A `rolled_back` result still exits `2`. An uncertain outcome requires a state check before any new attempt. See [controlled changes](changes.md) and [fix publication](fixes.md) for terminal states. `fix` tests a patch locally; an explicit `OWNER/REPO` destination requests publication review. The v2.1 [chat dialogs](workflows.md) use the same approval paths. Use the standalone commands for machine-readable output.
 
 [`incident`](incidents.md) exits `0` for `preview`, `diagnosed` or `verified`. By default it previews offline. `--run` asks for confirmation to read the live desired replica count and run scoped team diagnostics. `--run --remediate` asks separately for approval to scale the named Deployment to `--to` with conditional recovery, then repeats the checks. Errors exit `2` even when rollback succeeds.
 

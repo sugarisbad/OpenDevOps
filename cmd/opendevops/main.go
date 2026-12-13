@@ -17,13 +17,14 @@ import (
 	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
 
-const version = "2.0.0"
+const version = "2.1.0"
 
 const usage = `OpenDevOps — review changes and diagnose deployment failures
 
 Usage:
   opendevops                              Start chat in a terminal
   opendevops "Check the health of my containers"
+  opendevops "Scale the deployment to three replicas"
   opendevops chat [--provider offline|local|openai] [--agent] [--save] [--resume ID] [flags] ["REQUEST"]
   opendevops sessions list | show ID | delete ID | prune
   opendevops models [--url http://127.0.0.1:11434/v1]

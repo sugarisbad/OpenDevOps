@@ -98,6 +98,11 @@ Preview by default. Collection and a live scale change require separate confirma
 	if fs.NArg() != 1 || len(fs.Arg(0)) > 4096 {
 		return empty, errors.New("quote one investigation request of up to 4096 bytes")
 	}
+	return o.build(o.opts.Match(fs.Arg(0)))
+}
+
+func (o *incidentOptions) build(checks []planner.Kind) (team.Plan, error) {
+	var empty team.Plan
 	if o.remediate && (!o.run || o.opts.Snapshots != "") {
 		return empty, errors.New("--remediate requires --run with a live --context")
 	}
@@ -129,7 +134,6 @@ Preview by default. Collection and a live scale change require separate confirma
 			return empty, errors.New("incident supports rollout and telemetry checks only")
 		}
 	}
-	checks := o.opts.Match(fs.Arg(0))
 	if !slices.Contains(checks, planner.Pods) || !slices.Contains(checks, planner.Events) {
 		return empty, errors.New("include Kubernetes or a rollout in the investigation request")
 	}
@@ -149,10 +153,16 @@ func runIncident(ctx context.Context, args []string, in io.Reader, out, stderr i
 	if errors.Is(err, flag.ErrHelp) {
 		return 0
 	}
-	fail := func(err error) int { fmt.Fprintln(stderr, "opendevops:", printable(err.Error())); return 2 }
 	if err != nil {
-		return fail(err)
+		fmt.Fprintln(stderr, "opendevops:", printable(err.Error()))
+		return 2
 	}
+	return o.execute(ctx, p, in, out, stderr, cluster)
+}
+
+func (o incidentOptions) execute(ctx context.Context, p team.Plan, in io.Reader, out, stderr io.Writer, cluster change.Scaler) int {
+	fail := func(err error) int { fmt.Fprintln(stderr, "opendevops:", printable(err.Error())); return 2 }
+	var err error
 	if err := p.ValidateRun(); err != nil {
 		return fail(err)
 	}

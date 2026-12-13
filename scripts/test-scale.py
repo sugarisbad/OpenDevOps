@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise scale changes and incidents only in the disposable Linux kind job."""
+"""Exercise scale changes, chat and incidents only in the disposable Linux kind job."""
 
 from contextlib import contextmanager
 import json
@@ -19,6 +19,10 @@ CONTEXT = "kind-opendevops-test"
 COMMAND = [
     "./opendevops", "change", "scale", "--context", CONTEXT,
     "--namespace", "staging", "--name", "checkout", "--from", "2", "--to", "3", "--json",
+]
+CHAT = [
+    "./opendevops", "chat", "--provider", "offline", "--context", CONTEXT,
+    "--namespace", "staging", "Scale the deployment to three replicas",
 ]
 INCIDENT = [
     "./opendevops", "incident", "--context", CONTEXT, "--namespace", "staging",
@@ -262,7 +266,7 @@ def kubectl_wrapper():
         sys.exit("Expected the test Deployment scale subresource")
     if args[0] == "get":
         verbs = [call["verb"] for call in trace_calls(trace)]
-        if incident in (None, "rolled_back") and "patch" in verbs and "failed-get" not in verbs:
+        if os.environ.get("FAIL_VERIFICATION") and "patch" in verbs and "failed-get" not in verbs:
             record_call(trace, verb="failed-get")
             sys.exit("Injected verification read failure")
         # Change only the version, either between diagnosis and review or after durable approval.
@@ -303,16 +307,19 @@ def check_patch(before, after, replicas):
 
 
 @contextmanager
-def traced_kubectl(env, name):
+def traced_kubectl(env, name, *, fail_verification=False):
     wrapper = Path.cwd() / f"shim-{name}" / "kubectl"
     wrapper.parent.mkdir()
     shutil.copyfile(__file__, wrapper)
     wrapper.chmod(0o700)
     trace = wrapper.with_suffix(".jsonl")
     trace.touch()
+    wrapped = {**env, "REAL_KUBECTL": shutil.which("kubectl", path=env["PATH"]),
+               "PATH": f"{wrapper.parent}:{env['PATH']}"}
+    if fail_verification:
+        wrapped["FAIL_VERIFICATION"] = "1"
     try:
-        yield {**env, "REAL_KUBECTL": shutil.which("kubectl", path=env["PATH"]),
-               "PATH": f"{wrapper.parent}:{env['PATH']}"}, trace
+        yield wrapped, trace
     except Exception:
         for path in (wrapper.with_suffix(".error"), trace):
             if path.exists():
@@ -331,7 +338,7 @@ def check_rollback(calls):
 
 
 def rollback(env, engine):
-    with traced_kubectl(env, engine or "native") as (wrapped, trace):
+    with traced_kubectl(env, engine or "native", fail_verification=True) as (wrapped, trace):
         change(wrapped, engine, "rolled_back")
         check_rollback(trace_calls(trace))
     deployment(env, 2)
@@ -366,6 +373,64 @@ def exercise(env, engine):
     deployment(env, 3)
 
 
+def check_verified(calls, version):
+    if [c["verb"] for c in calls] != ["get", "get", "patch", "get"]:
+        raise AssertionError(f"Unexpected scale sequence: {calls}")
+    review, current, applied, verified = calls
+    if (review != current or current["replicas"] != 2 or applied["version"] != version
+            or verified["version"] != version or verified["replicas"] != 3 or verified["uid"] != review["uid"]):
+        raise AssertionError("Expected a recheck, conditional write and live verification")
+    check_patch(current, applied, 3)
+
+
+def chat_scale(env, status):
+    original = deployment(env, 2)
+    log, offset = audit_position(env)
+    with traced_kubectl(env, f"chat-{status}") as (wrapped, trace):
+        with cli(wrapped, CHAT) as proc:
+            proc.stdin.write(b"checkout\n2\n3\n\n")
+            proc.stdin.flush()
+            _, preview = read_prompt(proc.stderr, COLLECT)
+            if not all(text in preview for text in (b"Offline preview", CONTEXT.encode(), b"staging/checkout", b"2 -> 3")):
+                raise AssertionError("Expected the target and replica counts before chat consent")
+            if trace_calls(trace) or audit_position(env) != (log, offset):
+                raise AssertionError("Chat accessed the cluster or audited a change before consent")
+            answer = b"no\n"
+            if status != "cancelled":
+                proc.stdin.write(b"yes\n")
+                proc.stdin.flush()
+                match, review = read_prompt(proc.stderr, PROMPT)
+                plan = match.group(1)
+                reviewed = trace_calls(trace)
+                if (len(reviewed) != 1 or reviewed[0]["verb"] != "get"
+                        or reviewed[0]["version"] != original or reviewed[0]["replicas"] != 2):
+                    raise AssertionError("Expected one live Scale read before chat approval")
+                if reviewed[0]["uid"].encode() not in review or f'resourceVersion "{original}"'.encode() not in review:
+                    raise AssertionError("Chat approval must identify the live Scale and its version")
+                if status == "verified":
+                    answer = b"approve " + plan + b"\n"
+            out, err = proc.communicate(answer, timeout=60)
+        calls = trace_calls(trace)
+
+    exit_code = 0 if status == "verified" else 2
+    if proc.returncode != exit_code or b"Type approve " in err:
+        raise AssertionError(f"Unexpected chat exit or prompt for {status}: {proc.returncode}, {err!r}")
+    final = 3 if status == "verified" else 2
+    version = deployment(env, final)
+    if status == "cancelled":
+        if calls or version != original or audit_position(env) != (log, offset):
+            raise AssertionError("Refusing chat live access must leave the cluster and audit untouched")
+    else:
+        if status.encode() not in out or b"Plan ID: " + plan not in out:
+            raise AssertionError("Expected a chat result for the exact reviewed plan")
+        check_audit(log, offset, plan.decode(), "", status)
+        if status == "verified":
+            check_verified(calls, version)
+        elif calls != reviewed or version != original:
+            raise AssertionError("Declining chat approval allowed additional reads or a write")
+    print(f"chat scale {status} (exit {exit_code}, desired replicas {final})")
+
+
 def check_diagnostics(section, calls):
     results = section["results"]
     if (section["status"] != "complete" or len(results) != 1 or results[0]["role"] != "rollout"
@@ -382,7 +447,7 @@ def incident(env, case):
     status = "stale" if before_review else case
     remediate = status != "diagnosed"
     args = [*INCIDENT, "--remediate"] if remediate else INCIDENT
-    with traced_kubectl(env, f"incident-{case}") as (wrapped, trace):
+    with traced_kubectl(env, f"incident-{case}", fail_verification=case == "rolled_back") as (wrapped, trace):
         with cli({**wrapped, "INCIDENT_CASE": case}, [*args, "--json", "Check Kubernetes"]) as proc:
             read_prompt(proc.stderr, COLLECT)
             if trace_calls(trace):
@@ -440,11 +505,7 @@ def incident(env, case):
     if status == "rolled_back":
         check_rollback(calls[3:])
     elif status == "verified":
-        review, current, applied, verified = calls[3:]
-        if (review != current or applied["verb"] != "patch" or verified["verb"] != "get"
-                or verified["version"] != version or verified["replicas"] != 3):
-            raise AssertionError("Expected a recheck, conditional write and live verification")
-        check_patch(current, applied, 3)
+        check_verified(calls[3:], version)
     elif status == "stale":
         annotation, recheck = calls[3:] if before_review else calls[4:]
         if (annotation["verb"] != "annotate" or recheck["verb"] != "get" or version == original
@@ -492,6 +553,9 @@ def main():
     for engine in TOOLS:
         kubectl(env, "scale", "deployment", "checkout", "--current-replicas=3", "--replicas=2")
         exercise(env, engine)
+    kubectl(env, "scale", "deployment", "checkout", "--current-replicas=3", "--replicas=2")
+    for status in ("cancelled", "declined", "verified"):
+        chat_scale(env, status)
     kubectl(env, "scale", "deployment", "checkout", "--current-replicas=3", "--replicas=2")
     incident_suite(env)
     print("Verified redacted audit trail and named deployments/scale permissions")

@@ -14,7 +14,7 @@ import (
 
 // LocalTools asks a loopback Chat Completions server for one decision per turn.
 func LocalTools(baseURL, model string) Decide {
-	return func(ctx context.Context, input string, available []planner.Kind) (Decision, error) {
+	return func(ctx context.Context, input string, available []planner.Kind, workflows bool) (Decision, error) {
 		if !safeLocalModel(model) {
 			return Decision{}, errors.New("invalid local model name")
 		}
@@ -29,17 +29,13 @@ func LocalTools(baseURL, model string) Decide {
 				{"role": "user", "content": input},
 			},
 		}
-		if len(available) > 0 {
+		tools := functions(available, workflows)
+		if len(tools) > 0 {
 			request["parallel_tool_calls"] = false
-			request["tools"] = []map[string]any{{
-				"type": "function",
-				"function": map[string]any{
-					"name":        "inspect",
-					"description": inspectDescription,
-					"parameters":  inspectParameters(available),
-					"strict":      true,
-				},
-			}}
+			for i, fn := range tools {
+				tools[i] = map[string]any{"type": "function", "function": fn}
+			}
+			request["tools"] = tools
 		}
 		body, err := json.Marshal(request)
 		if err != nil {
@@ -49,7 +45,7 @@ func LocalTools(baseURL, model string) Decide {
 		if err := localRequest(ctx, baseURL, http.MethodPost, "/chat/completions", bytes.NewReader(body), &response); err != nil {
 			return Decision{}, err
 		}
-		return response.decision(model, len(available) == 0)
+		return response.decision(model, len(tools) == 0, workflows)
 	}
 }
 
@@ -76,7 +72,7 @@ type localToolResponse struct {
 	}
 }
 
-func (r *localToolResponse) decision(model string, final bool) (Decision, error) {
+func (r *localToolResponse) decision(model string, final, workflows bool) (Decision, error) {
 	invalid := errors.New("local model did not return a single complete answer or inspect call")
 	if r.Error != nil || len(r.Choices) != 1 {
 		return Decision{}, invalid
@@ -118,10 +114,8 @@ func (r *localToolResponse) decision(model string, final bool) (Decision, error)
 			return Decision{}, invalid
 		}
 	}
-	checks, err := parseInspect(call.Function.Name, args)
-	if err != nil {
+	if err := d.parseCall(call.Function.Name, args, workflows); err != nil {
 		return Decision{}, err
 	}
-	d.Checks = checks
 	return d, nil
 }
