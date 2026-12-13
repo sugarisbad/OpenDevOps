@@ -1,4 +1,4 @@
-# OpenDevOps v2.3.0 capabilities
+# OpenDevOps v2.4.0 capabilities
 
 **English** · [Русский](features.ru.md) · [Knowledge base](README.md) · [Home](../README.md)
 

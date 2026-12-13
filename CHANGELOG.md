@@ -8,7 +8,7 @@
 
 - Preview and provision [Managed Kubernetes or K3s on Yandex Cloud](docs/provision.md) in a guided terminal dialog. Review the network, access, capacity and cost assumptions first. Resume a partial creation or review a separate reverse-order teardown. [Инструкция на русском](docs/provision.ru.md).
 
-[Disposable K3s readiness](https://github.com/sugarisbad/OpenDevOps/actions/runs/49138122085) and [five native upgrade checks](https://github.com/sugarisbad/OpenDevOps/actions/runs/49138121964) passed. Yandex Cloud lifecycle tests use simulated responses; [live acceptance is pending](https://github.com/sugarisbad/OpenDevOps/issues/34).
+[v2.4.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.4.0) passed [disposable K3s readiness](https://github.com/sugarisbad/OpenDevOps/actions/runs/49138453949), [five native upgrades](https://github.com/sugarisbad/OpenDevOps/actions/runs/49139159384) and [both Debian upgrades](https://github.com/sugarisbad/OpenDevOps/actions/runs/49139705705). Yandex Cloud lifecycle tests use simulated responses; [live acceptance is pending](https://github.com/sugarisbad/OpenDevOps/issues/34).
 
 ## 2.3.0
 
