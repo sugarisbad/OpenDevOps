@@ -88,6 +88,7 @@ func (s CloudScope) command(provider string) (string, []string, error) {
 }
 
 // Pass through runtime essentials and only the selected CLI's config paths.
+// kubectl may use any of the cloud credential plugins via its explicit context.
 // In particular, OS_* can override clouds.yaml credentials, endpoints and scope.
 func inventoryEnv(provider string) []string {
 	return slices.DeleteFunc(cloudEnv(config.Settings{}), func(entry string) bool {
@@ -100,11 +101,11 @@ func inventoryEnv(provider string) []string {
 			"PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "HOMEDRIVE", "HOMEPATH", "USERNAME":
 			return false
 		case "AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE", "AWS_CA_BUNDLE":
-			return provider != "aws"
+			return provider != "aws" && provider != "kubectl"
 		case "CLOUDSDK_CONFIG", "CLOUDSDK_PYTHON":
-			return provider != "gcp"
+			return provider != "gcp" && provider != "kubectl"
 		case "AZURE_CONFIG_DIR":
-			return provider != "azure"
+			return provider != "azure" && provider != "kubectl"
 		}
 		return true
 	})
