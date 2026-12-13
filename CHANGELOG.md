@@ -6,6 +6,8 @@
 - Select providers in English or Russian in `plan` and chat, including scoped agent investigations. Preview the targets and confirm before collection.
 - Report VM state counts in `inventory`, with `CLOUD001` for failures and `CLOUD002` for unknown states. Keep raw resources out of model requests and saved sessions. See [upgrade and rollback](docs/migration.md).
 
+[v1.5.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.5.0) passed [CI](https://github.com/sugarisbad/OpenDevOps/actions/runs/49108175046), [JSON validation and five native install, upgrade and cloud replay checks](https://github.com/sugarisbad/OpenDevOps/actions/runs/49108222872), [AMD64 and ARM64 Debian packaging](https://github.com/sugarisbad/OpenDevOps/actions/runs/49108503481) and [isolated Kubernetes integration](https://github.com/sugarisbad/OpenDevOps/actions/runs/49108175037). The [regression set](docs/evaluations.md) covers 40 scenarios and 24 rule IDs. Cloud acceptance uses synthetic data.
+
 ## 1.4.0
 
 - Add read-only [Prometheus, Loki and Grafana checks](docs/observability.md) to `plan`, chat and agent investigations. Preview the scope and confirm each batch. Replay saved responses with `--snapshots` and `--until`.
