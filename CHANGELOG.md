@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 2.8.1
+
+- Route requests to remove clusters on the five Terraform clouds to a separate destroy plan. The Yandex Cloud teardown dialog remains available through `/do destroy`.
+- Recognize control-plane labels and taints, including the legacy `master` role. With expected workers and version, an empty node list now reports `not_ready`. Malformed or incomplete responses still fail inspection.
+- Preserve cloud CLI configuration paths for `kubectl` credential plugins. Restrict AWS K3s projects to commercial regions for the pinned Ubuntu publisher.
+
+## 2.8.0
+
 - [Prepare Terraform projects](docs/infra.md) for managed Kubernetes or K3s on AWS, Google Cloud, Azure, Selectel and VK Cloud. Export after review, apply separately and verify server version, node topology and DNS endpoints with `ops`. [Инструкция на русском](docs/infra.ru.md).
 
 ## 2.7.0
