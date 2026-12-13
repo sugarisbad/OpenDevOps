@@ -13,6 +13,8 @@ import subprocess
 import tempfile
 import urllib.request
 
+from fix_fixture import fix_fixture
+
 
 BASE_VERSION = "0.5.0"
 BASE_URL = f"https://github.com/sugarisbad/OpenDevOps/releases/download/v{BASE_VERSION}"
@@ -260,6 +262,12 @@ def main():
         clean = Installation(root / "clean")
         clean.install(candidate, args.version)
         clean.check_status()
+        fix_args, verify_fix = fix_fixture(clean.home)
+        clean.env["PATH"] = str(Path(shutil.which("git")).parent)
+        fix = json.loads(clean.run(*fix_args, "--json"))
+        verify_fix(fix)
+        if clean.run(*fix_args, "--patch") != fix["diff"].strip():
+            raise AssertionError("Patch and JSON reports disagree")
         if clean.settings.exists() or clean.audit.exists():
             raise AssertionError("Clean install unexpectedly created settings or audit data")
         previous = previous_binary(native, name)
@@ -272,7 +280,8 @@ def main():
         "Prometheus, Loki and Grafana replay correlated with pod evidence; "
         "six cloud inventories replayed with redaction and finding gate; "
         "Linux service, root disk and pressure replay verified; "
-        "rollout POD002 + HELM001 (exit 0, gated 1); direct, Terraform and Ansible scale previews."
+        "rollout POD002 + HELM001 (exit 0, gated 1); direct, Terraform and Ansible scale previews; "
+        "tested a Dockerfile pin without editing the index or working tree."
     )
     print(evidence)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):

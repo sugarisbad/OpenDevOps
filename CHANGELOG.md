@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+
+- Add [`fix`](docs/fixes.md) for `IMG001` on a Dockerfile `FROM …:latest` line. Select a local branch, file, line and verified SHA-256 digest. Test the proposal on a private copy and export the unified diff with `--patch` or the report with `--json`.
+- Add optional `--publish OWNER/REPO` for a new GitHub branch, guarded commit and draft pull request. Require a fresh approval, recheck both refs before each write and audit publication stages.
+- Document [partial publication and recovery](docs/fixes.md#interrupted-or-failed-attempts), [installation](docs/support.md) and [upgrading](docs/migration.md).
+
 ## 1.7.0
 
 - Add [Terraform and Ansible execution](docs/changes.md#terraform-and-ansible-execution) to `change scale`. Choose an optional engine to generate the conditional patch for a single Kubernetes Deployment. Both use built-in local templates.

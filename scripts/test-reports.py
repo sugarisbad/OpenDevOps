@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 from jsonschema import Draft202012Validator
+from fix_fixture import fix_fixture
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,6 +94,8 @@ def check(executable, sandbox):
     if RULES - seen:
         raise ValueError(f"Missing v1 rule coverage: {sorted(RULES - seen)}")
 
+    args, verify_fix = fix_fixture(sandbox)
+    verify_fix(report(args))
     report(["terraform", "--file", "examples/terraform.json"])
     report(["opentofu", "--file", "examples/iac/opentofu.json"])
     scale = ["change", "scale", "--context", "lab", "--namespace", "staging",

@@ -1,5 +1,6 @@
 /bin/
 /dist/
+/scripts/__pycache__/
 /.local/
 *.tfplan
 *.tfstate
