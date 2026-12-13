@@ -104,7 +104,14 @@ def check(executable, sandbox):
     rollout = report(["rollout", "--kubeconfig", str(Path(sandbox) / "missing-config"),
                       "--context", "lab", "--namespace", "staging", "--name", "shop", "--container", "shop",
                       "--from", image + "a" * 64, "--to", image + "b" * 64])
-    for data in (delivery, rollout):
+    observe = report(["observe", "--kubeconfig", str(Path(sandbox) / "missing-config"),
+                      "--context", "lab", "--namespace", "staging", "--name", "demo", "--admin-secret", "admin-auth",
+                      "--slack-secret", "slack-hook", "--telegram-secret", "bot-auth", "--telegram-chat-id", "-1234"])
+    ops = report(["ops", "--kubeconfig", str(Path(sandbox) / "missing-config"),
+                  "--context", "lab", "--node", "node-1", "--target-version", "1.34", "--node-hourly-cents", "10"])
+    if "report" in ops or any(o["kind"] == "Secret" for o in observe["objects"]):
+        raise ValueError("Unexpected live data or credential object")
+    for data in (delivery, rollout, observe, ops):
         if data["status"] != "preview" or "plan_id" in data or {"kubeconfig", "repo", "output"} & data["spec"].keys():
             raise ValueError("Unexpected delivery approval or private path")
     platform = report(["platform", "--kubeconfig", str(Path(sandbox) / "private-config"),

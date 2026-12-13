@@ -44,17 +44,30 @@ type platformRunner struct {
 // Platform is entered only after the user has reviewed the preview and
 // authorized live reads. Each new object uses Kubernetes create, never apply.
 func Platform(ctx context.Context, s source.PlatformSpec, confirm func(context.Context, string) string, progress func(string)) (result PlatformResult, err error) {
+	return applyStack(ctx, s, source.OpenPlatform, confirm, progress)
+}
+
+func Observe(ctx context.Context, s source.ObserveSpec, confirm func(context.Context, string) string, progress func(string)) (result PlatformResult, err error) {
+	return applyStack(ctx, s, source.OpenObserve, confirm, progress)
+}
+
+type namespaceStack interface {
+	source.PlatformSpec | source.ObserveSpec
+	Objects() ([]source.PlatformObject, error)
+}
+
+func applyStack[S namespaceStack](ctx context.Context, s S, open func(context.Context, S) (*source.PlatformClient, error), confirm func(context.Context, string) string, progress func(string)) (result PlatformResult, err error) {
 	result.Status = "read_failed"
 	path, err := config.Path()
 	if err != nil {
 		return result, err
 	}
-	client, err := source.OpenPlatform(ctx, s)
+	client, err := open(ctx, s)
 	if err != nil {
 		return result, err
 	}
 	defer func() { err = errors.Join(err, client.Close()) }()
-	return (platformRunner{client, confirm, progress}).run(ctx, filepath.Dir(path), s)
+	return runStack(ctx, filepath.Dir(path), platformRunner{client, confirm, progress}, s)
 }
 
 // reconcile requires a prefix of exactly recorded UIDs and admitted specs.
@@ -85,7 +98,7 @@ func (r platformRunner) reconcile(ctx context.Context, state *platformState, n i
 	return nil
 }
 
-func (r platformRunner) run(ctx context.Context, dir string, s source.PlatformSpec) (result PlatformResult, err error) {
+func runStack[S namespaceStack](ctx context.Context, dir string, r platformRunner, s S) (result PlatformResult, err error) {
 	result.Status = "invalid"
 	objects, err := s.Objects()
 	if err != nil {
@@ -97,8 +110,15 @@ func (r platformRunner) run(ctx context.Context, dir string, s source.PlatformSp
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 	defer cancel()
 	scope := r.driver.Scope()
-	key := digest([]string{scope, s.Name})
-	store, err := openJournal(dir, "platforms", key)
+	var name, operation, category string
+	switch spec := any(s).(type) {
+	case source.PlatformSpec:
+		name, operation, category = spec.Name, "platform", "platforms"
+	case source.ObserveSpec:
+		name, operation, category = spec.Name, "observe", "observability"
+	}
+	key := digest([]string{scope, name})
+	store, err := openJournal(dir, category, key)
 	if err != nil {
 		return result, err
 	}
@@ -139,14 +159,14 @@ func (r platformRunner) run(ctx context.Context, dir string, s source.PlatformSp
 	}
 	defer func() { err = errors.Join(err, audit.Close()) }()
 	expires := time.Now().UTC().Add(approvalWindow)
-	result.PlanID = digest([]any{"platform", rand.Text(), state, r.driver.Evidence(), expires})
+	result.PlanID = digest([]any{operation, rand.Text(), state, r.driver.Evidence(), expires})
 	record := func(stage string) error {
 		result.Status = stage
 		return audit.appendEvent(struct {
 			FixEvent
 			Operation string `json:"operation"`
 			Completed int    `json:"completed"`
-		}{FixEvent{Time: time.Now().UTC(), PlanID: result.PlanID, Stage: stage}, "platform", result.Completed})
+		}{FixEvent{Time: time.Now().UTC(), PlanID: result.PlanID, Stage: stage}, operation, result.Completed})
 	}
 	stop := func(stage string, cause error) (PlatformResult, error) {
 		err := record(stage)

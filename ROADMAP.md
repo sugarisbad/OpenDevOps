@@ -1,6 +1,6 @@
 # OpenDevOps roadmap
 
-**Current release: [v2.3.0 — Guided setup and documentation hub](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.3.0).** See [acceptance results](CHANGELOG.md), [supported platforms](docs/support.md), [upgrade instructions](docs/migration.md) and the [v2 compatibility contract](docs/compatibility.md).
+**[Latest published release](https://github.com/sugarisbad/OpenDevOps/releases/latest)** · [Acceptance results](CHANGELOG.md) · [Supported platforms](docs/support.md) · [Upgrade instructions](docs/migration.md) · [v2 compatibility contract](docs/compatibility.md)
 
 Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones) to find a release. Each tracking issue has an editable task list. Check off work there as it merges and update this list at release time. Versions indicate intended order, not deadlines.
 
@@ -21,9 +21,9 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 | 2.1.0 | [Shipped: guided chat workflows](docs/workflows.md) | [#28](https://github.com/sugarisbad/OpenDevOps/issues/28) · Bilingual selection, 24 dialogs, local parameters, reviewed changes and [Kubernetes acceptance](docs/evaluations.md#conversational-workflows) |
 | 2.2.0 | [Shipped: local tool discovery](docs/tools.md) | [#30](https://github.com/sugarisbad/OpenDevOps/issues/30) · First-run checks, absolute paths and [bilingual operator documentation](docs/features.md) |
 | 2.3.0 | [Shipped: Guided setup and documentation hub](docs/README.md) | [#32](https://github.com/sugarisbad/OpenDevOps/issues/32) · [Selective installation](docs/install-tools.md), [connections](docs/connections.md) and [MCP client guides](docs/mcp.md) |
-| 2.4.0 | [Provision Kubernetes from scratch](https://github.com/sugarisbad/OpenDevOps/milestone/20) | [#34](https://github.com/sugarisbad/OpenDevOps/issues/34) · Yandex Cloud managed clusters and K3s on VMs, cost preview, verification, recovery and teardown |
-| 2.5.0 | [Application platform](https://github.com/sugarisbad/OpenDevOps/milestone/21) | [#35](https://github.com/sugarisbad/OpenDevOps/issues/35) · Ingress, DNS, TLS, databases, storage, backups and scaling |
-| 2.6.0 | [Application delivery](https://github.com/sugarisbad/OpenDevOps/milestone/22) | [#36](https://github.com/sugarisbad/OpenDevOps/issues/36) · From a Git checkout to CI/CD, GitOps, verification and rollback |
+| 2.4.0 | [Yandex Cloud provisioning](docs/provision.md) | [#34](https://github.com/sugarisbad/OpenDevOps/issues/34) · Managed clusters and K3s on VMs, cost preview, verification, recovery and teardown. Live cloud acceptance remains open. |
+| 2.5.0 | [Application platform](docs/platform.md) | [#35](https://github.com/sugarisbad/OpenDevOps/issues/35) · Application and database deployment, ingress, DNS, TLS, snapshot requests and scaling. External integrations and restore with real data remain open. |
+| 2.6.0 | [Application delivery](docs/delivery.md) | [#36](https://github.com/sugarisbad/OpenDevOps/issues/36) · Reviewed CI/CD and GitOps files, image rollout verification and conditional rollback. Registry publication and controller activation are operator actions. |
 | 2.7.0 | [Ongoing operations](https://github.com/sugarisbad/OpenDevOps/milestone/23) | [#37](https://github.com/sugarisbad/OpenDevOps/issues/37) · Observability, alerts, cost analysis and maintenance |
 | 2.8.0 | [More clouds](https://github.com/sugarisbad/OpenDevOps/milestone/24) | [#38](https://github.com/sugarisbad/OpenDevOps/issues/38) · Provisioning on AWS, Google Cloud, Azure, Selectel and VK Cloud |
 

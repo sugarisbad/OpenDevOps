@@ -76,7 +76,7 @@ jobs:
           - {runner: ubuntu-24.04, target: linux-amd64}
           - {runner: ubuntu-24.04-arm, target: linux-arm64}
           - {runner: macos-15-intel, target: darwin-amd64}
-          - {runner: macos-15, target: darwin-arm64}
+          - {runner: macos-26, target: darwin-arm64}
           - {runner: windows-2025, target: windows-amd64}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
@@ -91,7 +91,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - name: Test a fresh install and an upgrade from v2.5.0
+      - name: Test a fresh install and an upgrade from v2.6.0
         env:
           VERSION: ${{ needs.build.outputs.version }}
           TARGET: ${{ matrix.target }}

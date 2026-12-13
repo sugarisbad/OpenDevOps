@@ -1,4 +1,4 @@
-# Upgrade to v2.5.0
+# Upgrade to v2.6.0
 
 [Knowledge base](README.md) · [Установка на русском](how-to.ru.md#установка)
 
@@ -6,7 +6,7 @@ Replace the previous v2 binary as below. The Go path stays on `/v2`. Live [clust
 
 **No configuration migration is required.** v2 preserves existing CLI flags, exit codes and JSON report fields. Use the same OS account and leave your preferences (`config.json`), audit log (`changes.jsonl`) and [session snapshots](sessions.md) (`sessions/`) in their [existing directory](setup.md#cloud-authentication). Saved keys stay in the OS credential store. You can skip the setup wizard.
 
-For Go installs, add `/v2` to the module path. The executable is still named `opendevops`. The new [incident command](incidents.md) extends [report-v1.json](schema/report-v1.json) with another command variant. Existing reports still validate against the same schema.
+For Go installs, add `/v2` to the module path. The executable is still named `opendevops`. [Delivery and rollout](delivery.md) add command variants to [report-v1.json](schema/report-v1.json). Consumers should select reports by `command`. Existing reports still validate against the same schema.
 
 ## Before replacing the CLI
 
@@ -20,10 +20,10 @@ Starting with v1.1, a bare terminal launch opens [chat](chat.md); run `opendevop
 
 | Current installation | Action |
 |---|---|
-| Debian / Ubuntu package | Follow the [Linux package instructions](linux.md#debian-and-ubuntu) for `opendevops_2.5.0_ARCH.deb`. Verify against `SHA256SUMS-deb` and install over the existing package with APT. |
-| Standalone Linux | Repeat the [standalone install](linux.md#standalone-binary-no-root-required) for v2.5.0 in the original directory. |
+| Debian / Ubuntu package | Follow the [Linux package instructions](linux.md#debian-and-ubuntu) for `opendevops_2.6.0_ARCH.deb`. Verify against `SHA256SUMS-deb` and install over the existing package with APT. |
+| Standalone Linux | Repeat the [standalone install](linux.md#standalone-binary-no-root-required) for v2.6.0 in the original directory. |
 | Standalone macOS or Windows | Run the [macOS](support.md#macos) or [Windows](support.md#windows-amd64) block. Adjust the destination if your old copy is elsewhere. Both blocks verify `SHA256SUMS` before replacement. |
-| Go | With Go 1.26.0+, run `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.5.0` using the same `GOBIN`. |
+| Go | With Go 1.26.0+, run `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.6.0` using the same `GOBIN`. |
 
 ## Verify offline
 
@@ -35,7 +35,7 @@ opendevops setup --status
 echo 'Warning: ImagePullBackOff' | opendevops diagnose --file - --json --fail-on-finding
 ```
 
-Expect `opendevops 2.5.0` and the same configuration path, saved defaults and key source as before. Status does not check the key. The last command deliberately returns **1** with `POD002` in `findings`. Check `$?` in Bash/zsh or `$LASTEXITCODE` in PowerShell immediately afterward. Omit `--fail-on-finding` for exit `0` with the same finding.
+Expect `opendevops 2.6.0` and the same configuration path, saved defaults and key source as before. Status does not check the key. The last command deliberately returns **1** with `POD002` in `findings`. Check `$?` in Bash/zsh or `$LASTEXITCODE` in PowerShell immediately afterward. Omit `--fail-on-finding` for exit `0` with the same finding.
 
 To check the new command without credentials, try the [offline incident preview](automation.md#preview-an-incident). Expect `command: incident`, `status: preview` and exit `0`.
 

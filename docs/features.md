@@ -1,4 +1,4 @@
-# OpenDevOps v2.5.0 capabilities
+# OpenDevOps v2.6.0 capabilities
 
 **English** · [Русский](features.ru.md) · [Knowledge base](README.md) · [Home](../README.md)
 
@@ -12,7 +12,7 @@
 | Accounts and live targets | [Connections](connections.md) | [Подключения](connections.ru.md) |
 | External assistants | [MCP guide](mcp.md) | [Руководство по MCP](mcp.ru.md) |
 
-OpenDevOps reviews changes, provisions clusters, deploys applications and diagnoses failures. A model is optional. **29 chat dialogs** guide tasks, **23 read-only checks** collect evidence, and **27 deterministic rules** identify symptoms. These are separate catalogs: a single rollout request can run three checks and produce several findings.
+OpenDevOps reviews changes, provisions clusters, deploys applications and diagnoses failures. A model is optional. **31 chat dialogs** guide tasks, **23 read-only planner checks** collect evidence, and **27 deterministic rules** identify symptoms. These are separate catalogs: a single rollout request can run three checks and produce several findings.
 
 ## Platforms, setup and providers
 
@@ -46,6 +46,8 @@ Type `/do` to list dialogs. Use `/do NAME` to bypass language matching. The CLI 
 | `/do platform` | `platform` | [Deploy a pinned image](platform.md) with optional ingress, autoscaling, a database and a storage snapshot. |
 | `/do delivery` | `delivery` | [Export Docker, CI and GitOps files](delivery.md) from a local Git project for review. |
 | `/do rollout` | `rollout` | Change one Deployment container image; verify readiness and conditionally restore the previous image. |
+| `/do observe` | `observe` | [Install monitoring](observe.md) with a dashboard and optional Slack and Telegram alerts. |
+| `/do ops` | `ops` | Inspect node capacity and estimate costs. Plan a minor upgrade or node maintenance. |
 | `/do settings` | `setup --status` | Show effective settings, key source, saved cloud defaults and current chat provider. |
 | `/do provider` | `setup --provider` | Save provider and, for local use, URL and model ID. The current chat keeps its provider. |
 | `/do models` | `models` | List model IDs on the configured local server. Use the CLI for a one-off URL. |

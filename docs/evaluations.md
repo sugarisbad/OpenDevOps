@@ -2,6 +2,10 @@
 
 [Knowledge base](README.md) · [Каталог правил на русском](features.ru.md#каталог-правил-27-id)
 
+## Monitoring and maintenance
+
+`go test -run 'Observe|Ops' ./...` exercises the [monitoring workflow](observe.md), including immutable configuration, notification references, interrupted creation, readiness failures and changed receiver IDs. `ops` estimates node charges at an operator-provided flat rate. A maintenance preview cannot verify eviction safety or future workload placement. No external notification is required for offline testing.
+
 ## Delivery and rollout
 
 `go test -run 'Delivery|Rollout' ./...` covers Git tree selection, deterministic rendering, output collisions, changed versions, lost responses and rollback guarded by the original Deployment UID and admitted spec. The [operator guide](delivery.md) distinguishes local export, manual image publication and deployment. Generated configuration alone cannot establish that an external registry, hosted CI runner or GitOps controller works.

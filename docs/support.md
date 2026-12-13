@@ -1,15 +1,15 @@
-# OpenDevOps v2.5.0 support matrix
+# OpenDevOps v2.6.0 support matrix
 
 [Knowledge base](README.md) · [Установка на русском](how-to.ru.md#установка)
 
-Choose the release for your **operating system and CPU**. The standalone binaries and Debian packages need no Go installation. The runners below are targets for native clean-install and v2.3.0 upgrade checks. See the [changelog](../CHANGELOG.md) for release results.
+Choose the release for your **operating system and CPU**. The standalone binaries and Debian packages need no Go installation. The runners below are targets for native clean-install and v2.5.0 upgrade checks. See the [changelog](../CHANGELOG.md) for release results.
 
 | Platform | Standalone asset | Native check target | Optional key storage |
 |---|---|---|---|
 | Linux x86-64 | `opendevops-linux-amd64` | `ubuntu-24.04` | Secret Service |
 | Linux ARM64 | `opendevops-linux-arm64` | `ubuntu-24.04-arm` | Secret Service |
 | macOS Intel | `opendevops-darwin-amd64` | `macos-15-intel` | Keychain |
-| macOS Apple silicon | `opendevops-darwin-arm64` | `macos-15` | Keychain |
+| macOS Apple silicon | `opendevops-darwin-arm64` | `macos-26` (previously `macos-15`) | Keychain |
 | Windows x64 | `opendevops-windows-amd64.exe` | `windows-2025` | Credential Manager |
 
 The [Linux guide](linux.md) covers standalone binaries and `amd64` / `arm64` Debian packages. Native `.deb` checks target both Ubuntu runners. Other distributions and OS versions are outside this matrix. There is no native Windows ARM64 or 32-bit release.
@@ -29,7 +29,7 @@ Run in a native Terminal session (not under Rosetta) so `uname -m` selects the r
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   cd "$tmp"
-  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0
+  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v2.6.0
   file="opendevops-darwin-$arch"
   curl -fsSLo "$file" "$url/$file"
   curl -fsSLo SHA256SUMS "$url/SHA256SUMS"
@@ -52,7 +52,7 @@ Close running OpenDevOps processes before upgrading. Run in PowerShell as your u
 ```powershell
 & {
     $ErrorActionPreference = 'Stop'
-    $url = 'https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0'
+    $url = 'https://github.com/sugarisbad/OpenDevOps/releases/download/v2.6.0'
     $file = 'opendevops-windows-amd64.exe'
     $bin = "$env:LOCALAPPDATA\OpenDevOps\bin"
     $tmp = New-Item -ItemType Directory -Path "$env:TEMP\$([guid]::NewGuid())"
@@ -77,12 +77,12 @@ For future sessions, add `%LOCALAPPDATA%\OpenDevOps\bin` to your **user** `Path`
 
 ## Verify or upgrade
 
-Run `opendevops version` and expect `opendevops 2.5.0`. To upgrade a standalone install, rerun the matching block with the new release tag. Keep the same install directory so an older copy cannot take precedence. See [migration and rollback](migration.md) for an offline check.
+Run `opendevops version` and expect `opendevops 2.6.0`. To upgrade a standalone install, rerun the matching block with the new release tag. Keep the same install directory so an older copy cannot take precedence. See [migration and rollback](migration.md) for an offline check.
 
 For a source install, use **Go 1.26.0 or newer** and put `GOBIN` (by default `GOPATH/bin`) on `PATH`:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.5.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.6.0
 ```
 
 ## Provider requirements
