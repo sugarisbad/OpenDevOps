@@ -8,6 +8,8 @@
 
 - [Set up monitoring and preview maintenance](docs/observe.md) with Prometheus, Alertmanager, Loki, a Grafana dashboard and optional Slack or Telegram receivers. Inspect node capacity and estimate compute charges. [Инструкция на русском](docs/observe.ru.md).
 
+[v2.7.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.7.0) passed [disposable monitoring and recovery checks](https://github.com/sugarisbad/OpenDevOps/actions/runs/49149485270) after a registry download retry, including service API checks before and after replacing four pods. [Downloads, package checks and remaining live acceptance](https://github.com/sugarisbad/OpenDevOps/issues/37#issuecomment-7678422814).
+
 ## 2.6.0
 
 - [Prepare delivery from Git](docs/delivery.md) with a Dockerfile, GitHub Actions or GitLab CI, Helm or Kustomize, and Argo CD or Flux. Review a separate [image rollout](docs/delivery.md#4-roll-out-one-image-directly) with guarded recovery. [Инструкция на русском](docs/delivery.ru.md).
