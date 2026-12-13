@@ -6,7 +6,7 @@ Replace the previous v2 binary as below. The Go path stays on `/v2`. Live [clust
 
 **No configuration migration is required.** v2 preserves existing CLI flags, exit codes and JSON report fields. Use the same OS account and leave your preferences (`config.json`), audit log (`changes.jsonl`) and [session snapshots](sessions.md) (`sessions/`) in their [existing directory](setup.md#cloud-authentication). Saved keys stay in the OS credential store. You can skip the setup wizard.
 
-For Go installs, add `/v2` to the module path. The executable is still named `opendevops`. The new [incident command](incidents.md) extends [report-v1.json](schema/report-v1.json) with another command variant. Existing reports still validate against the same schema.
+For Go installs, add `/v2` to the module path. The executable is still named `opendevops`. [Delivery and rollout](delivery.md) add command variants to [report-v1.json](schema/report-v1.json). Consumers should select reports by `command`. Existing reports still validate against the same schema.
 
 ## Before replacing the CLI
 
