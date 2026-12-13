@@ -1,6 +1,6 @@
-# База знаний OpenDevOps · v2.8.0
+# База знаний OpenDevOps · v2.8.1
 
-[English](README.md) · **Русский** · [На главную](../README.ru.md) · [Скачать](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.8.0)
+[English](README.md) · **Русский** · [На главную](../README.ru.md) · [Скачать](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.8.1)
 
 [Выбор задачи](#выбор-задачи) · [Настройка](#настройка) · [Диагностика](#диагностика) · [Системы](#системы) · [Изменения и CI](#изменения-и-ci) · [Справочники](#справочники) · [Проект](#проект)
 

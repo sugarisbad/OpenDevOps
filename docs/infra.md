@@ -159,6 +159,8 @@ For K3s use `--kubeconfig "$PWD/kubeconfig" --context k3s` and the exact `--expe
 
 ## 6. Review a separate destroy plan
 
+In chat, `Destroy a cluster in AWS` shows the review commands without contacting a provider. `/do destroy` is for Yandex Cloud stacks only. Terraform projects always require a separate operator-run plan.
+
 Back up data and remove workload-created load balancers and storage you no longer need while the cluster controllers are running. For Selectel, disconnect separately managed VPN attachments before deleting their network. Use the original directory, Terraform state, workspace, inputs and cloud scope. After a partial apply, reconcile state with actual resource IDs before proceeding.
 
 ```sh
