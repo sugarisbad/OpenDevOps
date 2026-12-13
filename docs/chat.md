@@ -1,8 +1,10 @@
 # Terminal chat and local models
 
+[Knowledge base](README.md) · [Сценарии чата на русском](workflows.ru.md)
+
 **Guided dialogs in v2.1:** [English examples](workflows.md) · [Примеры на русском](workflows.ru.md). Type `/do` to list dialogs or `/do NAME` to open one directly. For example, `/do scale` requests the target, expected count and new count locally, then offers a live review. The separate exact approval still applies.
 
-Run `opendevops` in a terminal to start chat after optional first-run setup. `opendevops chat` offers [tool discovery](tools.md) once and skips provider setup. With no arguments, CI and redirected streams still get help. For a single turn, quote the request as one argument:
+Run `opendevops` or `opendevops chat` in a terminal to start chat after [first-run setup](setup.md). Both attach [saved connections](connections.md); use `chat --saved=false` to omit the targets. With flags or a request, add `--saved` to attach them. `opendevops` without arguments prints help in CI or with redirected streams. For a single turn, quote the request as one argument:
 
 ```sh
 opendevops "Check my containers"
@@ -94,7 +96,7 @@ Models can answer immediately or group checks differently. Only a printed `[ok]`
 
 ### Scope and limits
 
-- `--snapshots` excludes live Git and Docker. Otherwise these checks use the current repository and Docker context. Cluster access requires `--context` or an explicit response to the context prompt. The context applies to the current investigation. Choose `--namespace` explicitly if it is not `default`.
+- Snapshot directories exclude saved live targets, Git and Docker. Otherwise you can select a Docker engine with `--docker-context NAME`. Cluster access needs a saved context, `--context` or a response to the context prompt. Check the namespace before confirming.
 - Attach infrastructure files with `--terraform`, `--opentofu` and `--ansible`. GitOps checks require `--name`. The available function schema names the attached check types, never their paths or targets. Request Terraform and OpenTofu together for a comparison. Request events with pods so they can be correlated within a batch.
 - Attach [telemetry](observability.md) with `--prometheus URL`, `--loki URL` and `--grafana URL`, or use `--snapshots DIR --until RFC3339` for offline replay. To match metrics, logs and annotations to symptomatic pods, request them together. Only the CLI supplies queries, time windows and result limits.
 - Attach [VM inventories](cloud.md) with the provider's two scope flags or `--cloud-snapshots DIR`. In offline chat, `Check VMs` selects attached providers. `Check Yandex Cloud and VK Cloud` selects just those two. When resuming a session, supply the scope again before `/rerun`.

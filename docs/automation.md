@@ -1,5 +1,7 @@
 # Maintainer automation
 
+[Knowledge base](README.md) · [Git, PR и CI на русском](how-to.ru.md#git-pr-и-ci)
+
 ## Annotate a pull request
 
 To turn a Dockerfile `IMG001` finding into a tested local diff or an approved draft PR, see [proposed fixes](fixes.md).
@@ -23,7 +25,7 @@ jobs:
         with:
           go-version: '1.26.x'
           cache: false
-      - run: go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.2.0
+      - run: go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.3.0
       - env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: opendevops review --base "$BASE_SHA" --github
@@ -74,8 +76,8 @@ Expect `command` to be `incident` and `status` to be `preview`. The report inclu
 ## Prepare a release
 
 ```sh
-opendevops checklist --version v2.2.0 --base v2.1.0 > release.md
-opendevops checklist --version v2.2.0 --file examples/deployment.diff --json
+opendevops checklist --version v2.3.0 --base v2.2.0 > release.md
+opendevops checklist --version v2.3.0 --file examples/deployment.diff --json
 ```
 
 Use a stable `vMAJOR.MINOR.PATCH` tag. The default compares tracked changes against `HEAD`; `--base` compares committed changes since the merge base with the specified revision. Alternatively, supply a unified diff with `--file` or `--file -`.

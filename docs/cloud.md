@@ -1,6 +1,8 @@
 # Cloud VM inventory
 
-OpenDevOps v1.5 summarizes VM lifecycle states for one scope per provider. Inventory is **read-only**. A running VM can still have an unhealthy application.
+[Knowledge base](README.md) · [Облачные ВМ на русском](how-to.ru.md#облачные-вм)
+
+OpenDevOps summarizes VM lifecycle states for one scope per provider. Inventory is **read-only**. A running VM can still have an unhealthy application.
 
 ## Try it offline
 
@@ -24,6 +26,8 @@ Review the six checks and type `yes`. Expect `CLOUD001` for AWS, Azure, Yandex C
 | VK Cloud | `vk.json` | `--vk-cloud PROFILE --vk-region REGION` | [openstack server list -f json -c Status](https://docs.openstack.org/python-openstackclient/latest/cli/command-objects/server.html#server-list) |
 
 ## Live access and permissions
+
+To reuse a scope, run [`opendevops setup --connections`](connections.md), select your providers and enter both fields for each. Preview `opendevops plan --saved "Check VMs"` to see all configured VM scopes, or name just one provider. An explicit provider flag replaces its entire pair.
 
 Install the selected CLI, check its [resolved path](tools.md) and sign in through that CLI. Replace `--cloud-snapshots` and its directory with both scope flags for each requested provider. For example, with an AWS profile named `inventory`:
 
@@ -92,4 +96,4 @@ Every write would need an approved target, an atomic server-side check of the re
 | [Selectel stop](https://docs.openstack.org/api-ref/compute/#stop-server-os-stop-action) | Nova checks eligible states, not the revision reviewed by the operator. | An accepted request (`202`) does not establish completion or a version for conditional restart. |
 | [VK Cloud stop](https://docs.openstack.org/api-ref/compute/#stop-server-os-stop-action) | A server can return to `ACTIVE` after another operator's change and still qualify for stop. | A later `SHUTOFF` observation cannot identify which request caused it. Starting could override another operator's intent. |
 
-The only supported write is [Kubernetes Deployment scaling](changes.md).
+For supported changes outside VM inventory, see [Deployment scaling](changes.md) and [draft pull requests](fixes.md).

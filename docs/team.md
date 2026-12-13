@@ -1,8 +1,12 @@
 # Specialist teams and MCP
 
+[Knowledge base](README.md) · [Команда специалистов на русском](how-to.ru.md#команда-специалистов-и-mcp) · [Подключение MCP](mcp.ru.md)
+
 Use `team` for one read-only investigation spanning several systems. Use `mcp` to let a local client call selected snapshot checks. Neither command can publish fixes, change infrastructure or execute a model's instructions.
 
 ## Run a team
+
+For a live investigation, `team --saved` can load [configured targets](connections.md). You still choose `--allow` explicitly. MCP cannot use saved connections.
 
 From the repository root, preview a rollout and Linux disk check:
 
@@ -47,7 +51,9 @@ By default the specialists use deterministic rules, even if a model is configure
 
 ## Connect an MCP client
 
-Configure an MCP host to start the installed CLI as a stdio subprocess. Replace the three paths with absolute paths on the host. For clients using `mcpServers`:
+Follow the [step-by-step MCP guide](mcp.md) ([на русском](mcp.ru.md)) for OpenCode, VS Code, Claude Desktop and Codex, including Windows paths, fresh snapshots and an offline connection test. The client starts `opendevops mcp --serve` in a separate process with its own stdin and stdout.
+
+For clients using `mcpServers`, replace the three paths below with absolute paths on the host:
 
 ```json
 {

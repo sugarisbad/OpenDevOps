@@ -10,7 +10,7 @@ import (
 	"github.com/sugarisbad/OpenDevOps/v2/internal/session"
 )
 
-const terminalSetup = "For credentials or cloud sign-in, run opendevops setup in a separate terminal. Never enter secrets in chat."
+const terminalSetup = "For credentials or cloud sign-in, run opendevops setup --connections in a separate terminal. Never enter secrets in chat."
 
 func (c *chat) settingsAction(ctx context.Context, action string) error {
 	switch action {

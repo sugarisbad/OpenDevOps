@@ -130,6 +130,9 @@ func cloudEnv(s config.Settings) []string {
 	if s.GCPProject != "" && os.Getenv("CLOUDSDK_CORE_PROJECT") == "" {
 		env = append(env, "CLOUDSDK_CORE_PROJECT="+s.GCPProject)
 	}
+	if s.Connections.Kubeconfig != "" && os.Getenv("KUBECONFIG") == "" {
+		env = append(env, "KUBECONFIG="+s.Connections.Kubeconfig)
+	}
 	return env
 }
 
@@ -203,6 +206,17 @@ func Cluster(ctx context.Context, kind, kubeContext, namespace string) (string, 
 	}
 }
 
+func Docker(ctx context.Context, name string) (string, error) {
+	var args []string
+	if name != "" {
+		if err := ValidateDockerContext(name); err != nil {
+			return "", err
+		}
+		args = []string{"--context", name}
+	}
+	return run(ctx, "docker", append(args, "ps", "--all", "--format", "{{.Names}}\t{{.Status}}")...)
+}
+
 func Snapshot(ctx context.Context, tool, namespace string) (string, error) {
 	if namespace != "" && !namespacePattern.MatchString(namespace) {
 		return "", errors.New("invalid Kubernetes namespace")
@@ -216,7 +230,7 @@ func Snapshot(ctx context.Context, tool, namespace string) (string, error) {
 		if namespace != "" {
 			return "", errors.New("docker does not take a namespace")
 		}
-		return run(ctx, "docker", "ps", "--all", "--format", "{{.Names}}\t{{.Status}}")
+		return Docker(ctx, "")
 	case "kubernetes":
 		return run(ctx, "kubectl", append([]string{"get", "pods", "--no-headers"}, ns...)...)
 	case "helm":

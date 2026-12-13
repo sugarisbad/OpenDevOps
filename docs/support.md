@@ -1,6 +1,8 @@
-# OpenDevOps v2.2.0 support matrix
+# OpenDevOps v2.3.0 support matrix
 
-Choose the release for your **operating system and CPU**. The standalone binaries and Debian packages need no Go installation. The runners below are targets for native clean-install and v2.1.0 upgrade checks. See the [changelog](../CHANGELOG.md) for release results.
+[Knowledge base](README.md) · [Установка на русском](how-to.ru.md#установка)
+
+Choose the release for your **operating system and CPU**. The standalone binaries and Debian packages need no Go installation. The runners below are targets for native clean-install and v2.2.0 upgrade checks. See the [changelog](../CHANGELOG.md) for release results.
 
 | Platform | Standalone asset | Native check target | Optional key storage |
 |---|---|---|---|
@@ -27,7 +29,7 @@ Run in a native Terminal session (not under Rosetta) so `uname -m` selects the r
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   cd "$tmp"
-  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v2.2.0
+  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v2.3.0
   file="opendevops-darwin-$arch"
   curl -fsSLo "$file" "$url/$file"
   curl -fsSLo SHA256SUMS "$url/SHA256SUMS"
@@ -50,7 +52,7 @@ Close running OpenDevOps processes before upgrading. Run in PowerShell as your u
 ```powershell
 & {
     $ErrorActionPreference = 'Stop'
-    $url = 'https://github.com/sugarisbad/OpenDevOps/releases/download/v2.2.0'
+    $url = 'https://github.com/sugarisbad/OpenDevOps/releases/download/v2.3.0'
     $file = 'opendevops-windows-amd64.exe'
     $bin = "$env:LOCALAPPDATA\OpenDevOps\bin"
     $tmp = New-Item -ItemType Directory -Path "$env:TEMP\$([guid]::NewGuid())"
@@ -75,12 +77,12 @@ For future sessions, add `%LOCALAPPDATA%\OpenDevOps\bin` to your **user** `Path`
 
 ## Verify or upgrade
 
-Run `opendevops version` and expect `opendevops 2.2.0`. To upgrade a standalone install, rerun the matching block with the new release tag. Keep the same install directory so an older copy cannot take precedence. See [migration and rollback](migration.md) for an offline check.
+Run `opendevops version` and expect `opendevops 2.3.0`. To upgrade a standalone install, rerun the matching block with the new release tag. Keep the same install directory so an older copy cannot take precedence. See [migration and rollback](migration.md) for an offline check.
 
 For a source install, use **Go 1.26.0 or newer** and put `GOBIN` (by default `GOPATH/bin`) on `PATH`:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.2.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.3.0
 ```
 
 ## Provider requirements
@@ -91,8 +93,9 @@ Saved inputs and offline previews need no provider CLI or API key. Run `opendevo
 |---|---|
 | Git review or checklist | `git` and a repository with the relevant history, or a saved unified diff. |
 | [Team and MCP](team.md) | Explicit `--allow` list. Teams use the selected checks' normal requirements. MCP needs a stdio client and local snapshots only. |
-| [Proposed fixes](fixes.md) | Local Git, a committed Dockerfile and a verified digest. Optional publication uses GitHub.com and `GH_TOKEN` with contents and pull requests write access. |
-| Docker diagnosis | `docker` with access to the daemon in the current context. |
+| [Proposed fixes](fixes.md) | Local Git, a committed Dockerfile and a verified digest. Publication needs a GitHub.com token (`GH_TOKEN` or keyring) with contents and pull requests write access. |
+| Docker diagnosis | `docker` with access to the daemon in the selected context. |
+| [Telemetry](observability.md) | Prometheus, Loki or Grafana origin with read access; optional bearer token via environment or keyring. |
 | [Linux over SSH](ssh.md) | OpenSSH client, trusted host key and non-root identity. The remote checks use systemd, GNU `df`, `grep` and Linux PSI. Each SSH command has a 15-second deadline. |
 | Kubernetes and Helm | `kubectl` for pods and events; `helm` supporting `list --deployed --failed --pending -o json` for releases. A live rollout plan needs both, kubeconfig and namespace read access. Helm checks cover the first page of results. |
 | [Kubernetes incidents](incidents.md) | `--run` needs `kubectl`, access to the named context and namespace, `get` on the Deployment's scale subresource and read access for the allowed team checks. `--run --remediate` also needs [scale patch permission](changes.md#namespace-permissions). |
@@ -100,7 +103,7 @@ Saved inputs and offline previews need no provider CLI or API key. Run `opendevo
 | Deployment scaling | For `--run`, `kubectl` supporting `get` and `patch` with `--subresource=scale` and [scoped permissions](changes.md#namespace-permissions). |
 | [Optional scale engines](changes.md#terraform-and-ansible-execution) | For `--run --engine`, also install Terraform 1.x or `ansible-playbook` (ansible-core 2.20+ on Unix). The Ubuntu integration pins Terraform 1.17.3 and ansible-core 2.20.12. Windows supports native Terraform and offline previews for both engines. |
 | Terraform, OpenTofu, Ansible, GitHub Actions | Supply [saved infrastructure JSON](infrastructure.md) or [job results](automation.md#find-failed-jobs). The producing tools are only needed to collect the inputs. |
-| Cloud authentication | Install the credential plugins your kubeconfig references. Optional [setup](setup.md) sign-in uses AWS CLI with SSO support or Google Cloud CLI (`gcloud`). |
+| Cloud authentication | Install the credential plugins your kubeconfig references. [Setup](connections.md) supports AWS SSO, Google Cloud, Azure and Yandex Cloud login and named OpenStack profiles. |
 | [Cloud VM inventory](cloud.md) | For live checks, use AWS CLI v2, `gcloud`, `az`, `yc` or OpenStackClient 10.1+ with explicit scope and read access. Selectel and VK Cloud need distinct project profiles in `clouds.yaml`. |
 | OpenAI | HTTPS access to `api.openai.com` and a key. On headless systems without a keyring session, inject `OPENAI_API_KEY` from a secret manager. |
 | Local models | A running [OpenAI-compatible loopback server](chat.md) with an installed instruction model. No OpenAI key required. |

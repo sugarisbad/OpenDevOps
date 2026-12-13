@@ -16,12 +16,15 @@ const service = "OpenDevOps"
 const account = "openai-api-key"
 
 type Settings struct {
-	AWSProfile string `json:"aws_profile,omitempty"`
-	GCPProject string `json:"gcp_project,omitempty"`
-	KeyStored  bool   `json:"openai_key_stored,omitempty"`
-	Provider   string `json:"provider,omitempty"`
-	LocalURL   string `json:"local_url,omitempty"`
-	LocalModel string `json:"local_model,omitempty"`
+	AWSProfile    string      `json:"aws_profile,omitempty"`
+	GCPProject    string      `json:"gcp_project,omitempty"`
+	KeyStored     bool        `json:"openai_key_stored,omitempty"`
+	Provider      string      `json:"provider,omitempty"`
+	LocalURL      string      `json:"local_url,omitempty"`
+	LocalModel    string      `json:"local_model,omitempty"`
+	OpenAIModel   string      `json:"openai_model,omitempty"`
+	Connections   Connections `json:"connections,omitzero"`
+	SetupComplete bool        `json:"guided_setup,omitempty"`
 }
 
 func Path() (string, error) {
@@ -41,6 +44,9 @@ func (s Settings) Validate() error {
 	}
 	if s.GCPProject != "" && (!projectPattern.MatchString(s.GCPProject) || strings.HasPrefix(s.GCPProject, "sk-")) {
 		return errors.New("expected a Google Cloud project ID (6–30 lowercase letters, digits or hyphens)")
+	}
+	if s.OpenAIModel != "" && (!localModelPattern.MatchString(s.OpenAIModel) || len(s.OpenAIModel) > 128 || modelCredential.MatchString(s.OpenAIModel) || strings.Contains(s.OpenAIModel, "/")) {
+		return errors.New("expected an OpenAI model ID, not a key or URL")
 	}
 	return s.validateModel()
 }

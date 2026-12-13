@@ -1,23 +1,33 @@
-# Using OpenDevOps in chat
+# Using OpenDevOps in chat · v2.3.0
 
-English · [Русский](workflows.ru.md) · [Manual](manual.md) · [Local tools](tools.md) · [Home](../README.md)
+**English** · [Русский](workflows.ru.md) · [Knowledge base](README.md) · [Manual](manual.md) · [Local tools](tools.md) · [Home](../README.md)
 
 ## Install and try it
 
-Use the [Windows or macOS instructions](support.md), [Linux packages or binaries](linux.md), or Go 1.26+:
+Download the [v2.3.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.3.0) and follow the [installation and checksum instructions](how-to.md#install), or use Go 1.26+:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.2.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.3.0
 opendevops version
-opendevops chat --provider offline
+opendevops chat
 ```
 
-Expect `opendevops 2.2.0`. At `>` type `Show CLI version`, then `/do` to list dialogs. Type `/exit` to leave. If using the Windows binary directly, replace `opendevops` with `.\opendevops-windows-amd64.exe`.
+Expect `opendevops 2.3.0`. If using the Windows binary directly, replace `opendevops` with `.\opendevops-windows-amd64.exe`.
 
-**Offline** means no model. Live checks can still contact services after confirmation. To try the examples below without a cluster or credentials, download the [sample repository](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.2.0.zip), extract it and open a terminal in the folder containing `examples`. Or use Git:
+On first use, including upgrades from older settings, `opendevops` and `opendevops chat` without arguments open the full wizard in a terminal:
+
+1. Review executable paths. Press Enter at the tool list to save.
+2. Select missing clients by name or number, separated by commas. Review the package commands and type exactly `yes` to install, or press Enter to skip. Reopen this step with [`opendevops setup --install`](install-tools.md).
+3. Choose [connections](connections.md) by name, e.g. `docker,kubernetes`, or press Enter to finish. Each connection saves before the optional login or access check. Review the destination at `[y/N]`; Enter skips the check. To disable model requests, select `offline` and check for `OPENDEVOPS_PROVIDER` overrides.
+
+At `>` type `Show CLI version`, then `/do` to list dialogs. Type `/exit` to leave. `opendevops chat --provider offline` skips the wizard and starts without a model or saved targets.
+
+## Try it without a cluster, model or credentials
+
+**Offline** means no model. Live checks can still contact services after confirmation. To try the examples below without a cluster or credentials, download the [sample repository](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.3.0.zip), extract it and open a terminal in the folder containing `examples`. Or use Git:
 
 ```sh
-git clone --branch v2.2.0 --depth 1 https://github.com/sugarisbad/OpenDevOps.git
+git clone --branch v2.3.0 --depth 1 https://github.com/sugarisbad/OpenDevOps.git
 cd OpenDevOps
 opendevops chat --provider offline --snapshots examples/rollout --namespace staging
 ```
@@ -30,11 +40,24 @@ Try each request at `>`. Enter each answer on its own line **when prompted**:
 | `Check CI` | `examples/ci/failed.json` → `yes` | Two failed or timed-out jobs, one cancelled |
 | `Diagnose a saved log` | `examples/rollout.log` → `yes` | `POD002` image pull failure |
 | `Review a saved patch` | `file` → `examples/deployment.diff` → `yes` | Findings for the patch |
-| `Create a release checklist` | `v2.2.0` → `file` → `examples/deployment.diff` → `yes` | Markdown checklist; no release is published |
+| `Create a release checklist` | `v2.3.0` → `file` → `examples/deployment.diff` → `yes` | Markdown checklist; no release is published |
 | `Run a team investigation` | `pods,events,releases` → `yes` | Aggregate rollout report |
 | `Investigate an incident` | `checkout` → `2` → `3` → `pods,events,releases` → `yes` | `diagnosed`: two desired replicas, one below target |
 
 Use `/do ci`, `/do diagnose`, `/do review`, `/do checklist`, `/do team` or `/do incident` if a request is misunderstood. Required fields cancel on blank input. The first request above is a regular investigation, so you can also try `Save this session` → `yes`. The separate dialogs do not append operations or approvals to investigation history.
+
+## Use saved live targets
+
+Run `opendevops setup --connections` outside chat. For example, choose `docker`, enter an existing context from `docker context ls`, and optionally allow `docker info`. Press Enter at the menu to finish. Restart chat to reload targets.
+
+```sh
+opendevops setup --status
+opendevops chat --saved --provider offline "Check Docker"
+```
+
+Check the context in the preview. Type `yes` to list containers or `no` to cancel. To use a different context just once, try `opendevops chat --docker-context lab "Check Docker"` with your own context. `opendevops setup --forget docker` removes the saved choice.
+
+Only bare interactive `opendevops` and `opendevops chat` attach saved targets automatically. Add `--saved` with any chat flags or request, or with `plan`, `team` or `incident` (cluster and telemetry only). `--saved` excludes all snapshot directories. `--save` records investigation history; resuming a session does not restore targets or approvals.
 
 ## Choose a model
 
@@ -46,7 +69,7 @@ opendevops setup --provider local --model qwen2.5:7b
 opendevops chat --provider local
 ```
 
-For **LM Studio** or **llama.cpp**, add `--url http://127.0.0.1:1234/v1` or your actual loopback API root to both `models` and `setup`. For **OpenAI**, run `opendevops setup` in a terminal to store the key, then `opendevops chat --provider openai`. Never paste a key into chat. [Provider setup and privacy](chat.md)
+For **LM Studio** or **llama.cpp**, add `--url http://127.0.0.1:1234/v1` or your actual loopback API root to both `models` and `setup`. For **OpenAI**, select `openai` in `opendevops setup --connections`. Enter an optional model ID and decide whether to make OpenAI the default before entering the key at the hidden prompt. `OPENAI_API_KEY` takes precedence. For one chat, run `opendevops chat --provider openai`. Never paste a key into chat. [Provider setup and privacy](chat.md)
 
 Simple phrases open dialogs locally. Other requests may go to the selected model **verbatim**. Keep secrets and private identifiers out of messages. In chat, try `/agent Check the failed GitHub Actions jobs` with a tool-capable model. If the model proposes `ci`, first type `yes` to open the dialog. Then supply the file and approve the read. The model can also reply without running anything. Check the CLI report, not a claim in a reply.
 
@@ -71,7 +94,7 @@ Read live state and prepare a separate approval?
 Type yes to continue: no
 ```
 
-This example stops before contacting Kubernetes. Without the two flags the CLI asks for context and namespace first. The number in the sentence is **not** an argument. Enter the actual desired counts at the prompts. Leave the engine blank for native scaling or use a [built-in template](changes.md#terraform-and-ansible-execution).
+This example stops before contacting Kubernetes. The dialog asks for a missing context and prompts for the namespace unless you passed `--namespace`. The number in the sentence is **not** an argument. Enter the actual desired counts at the prompts. Leave the engine blank for native scaling or use a [built-in template](changes.md#terraform-and-ansible-execution).
 
 For a live review, enter `yes`. Review the UID, version, counts, expiry and rollback terms. Only `approve ` followed by the **full fresh 64-character ID** authorizes the patch. A second `yes` declines. A verified desired count does not establish pod readiness. If the result is uncertain, [inspect the live state before retrying](changes.md#3-verify-or-recover).
 
@@ -79,8 +102,8 @@ Use `/do incident` for diagnosis before the review. Include `pods,events`, leave
 
 ## More tasks
 
-- **Dockerfile:** `Fix the Dockerfile` or `/do fix`. Enter repository root, base branch, relative Dockerfile path, `FROM` line number, and an independently verified `sha256:` digest. Leave the GitHub destination blank for a local test against committed content. A destination `OWNER/REPO` requires `GH_TOKEN` and fresh approval before publishing a [draft PR](fixes.md). No automatic merge.
-- **Infrastructure:** `Compare Terraform and OpenTofu`, `Check Ansible` or `Check Argo CD`. Provide files or the workload name separately. Attach [cloud scopes](cloud.md), [SSH credentials and trusted host keys](ssh.md) or [telemetry origins](observability.md) with chat flags before asking about these sources. Example: `opendevops chat --provider offline --cloud-snapshots examples/cloud "Check Yandex, Selectel and VK Cloud"`.
+- **Dockerfile:** `Fix the Dockerfile` or `/do fix`. Enter repository root, base branch, relative Dockerfile path, `FROM` line number, and an independently verified `sha256:` digest. Leave the GitHub destination blank for a local test against committed content. Publishing a [draft PR](fixes.md) to `OWNER/REPO` requires `GH_TOKEN` or the saved `github` token and fresh approval. The optional GitHub viewer ID check does not verify repository permissions. No automatic merge.
+- **Infrastructure:** `Compare Terraform and OpenTofu`, `Check Ansible` or `Check Argo CD`. Provide files or the workload name separately. Attach [cloud scopes](cloud.md), [SSH settings](ssh.md) or [telemetry origins](observability.md) with `--saved` or explicit chat flags. Replay example: `opendevops chat --provider offline --cloud-snapshots examples/cloud "Check Yandex, Selectel and VK Cloud"`.
 - **Preferences:** `Show settings`, `List local models`, `Check model API`, `Switch provider`. Saving a provider affects future chats. Use a separate terminal for credentials and cloud login.
 - **History:** `Show chat history`, `Save this session`, `List saved sessions`, `Show a saved session`, `Resume my session`, `Repeat the last checks`, `Delete a session`, `Prune expired sessions`, `Clear the history`. [What is stored](sessions.md)
-- **External clients:** `Show MCP setup example` prints instructions. Launch the [MCP server](team.md#connect-an-mcp-client) separately because the client needs its own stdin/stdout. Use explicit CLI commands for JSON, CI exit gates and stdin files. Chat does not run arbitrary shell commands.
+- **External clients:** `Show MCP setup example` or `/do mcp` prints instructions. Follow the [MCP guide](mcp.md) to let your client launch `opendevops mcp --serve` as a separate stdio process. Launch authorizes the listed local snapshot reads within the check budget. No live targets or `--saved`. Use explicit CLI commands for JSON, CI exit gates and stdin files. Chat does not run arbitrary shell commands.

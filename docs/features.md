@@ -1,6 +1,6 @@
-# OpenDevOps v2.2.0 capabilities
+# OpenDevOps v2.3.0 capabilities
 
-English · [Русский](features.ru.md) · [Home](../README.md)
+**English** · [Русский](features.ru.md) · [Knowledge base](README.md) · [Home](../README.md)
 
 | Guide | English | Русский |
 |---|---|---|
@@ -8,15 +8,21 @@ English · [Русский](features.ru.md) · [Home](../README.md)
 | Tasks by goal | [How-to](how-to.md) | [Практические инструкции](how-to.ru.md) |
 | Conversations and prompts | [Chat workflows](workflows.md) | [Сценарии чата](workflows.ru.md) |
 | External programs | [Tools](tools.md) | [Инструменты](tools.ru.md) |
+| Install missing clients | [Installation](install-tools.md) | [Установка](install-tools.ru.md) |
+| Accounts and live targets | [Connections](connections.md) | [Подключения](connections.ru.md) |
+| External assistants | [MCP guide](mcp.md) | [Руководство по MCP](mcp.ru.md) |
 
 OpenDevOps reviews changes, diagnoses failures and compares evidence locally. A model is optional. **24 chat dialogs** guide tasks, **23 read-only checks** collect evidence, and **27 deterministic rules** identify symptoms. These are separate catalogs: a single rollout request can run three checks and produce several findings.
 
 ## Platforms, setup and providers
 
 - **Platforms:** standalone binaries for Linux and macOS on amd64 and arm64, and Windows on amd64. Linux also has Debian packages for both architectures. Source builds require Go 1.26+. The repository's minimal Docker image runs as a non-root user and has no external CLIs; it can analyze input from stdin.
-- **Tools:** the first interactive setup or plain `opendevops chat` shows detected tools: `git`, `docker`, `kubectl`, `helm`, `ssh`, `terraform`, `ansible-playbook`, `aws`, `gcloud`, `az`, `yc` and `openstack`. Configuration is optional; press Enter to continue. Detection checks files without running or installing programs. It cannot verify service access.
+- **First run:** `opendevops` and `opendevops chat` in a terminal offer the full wizard, including on upgrade from an older setup. `opendevops setup` reopens it. Review detected paths, optionally install missing clients, then choose connections. Press Enter at each list to skip.
+- **Installation:** `setup --install` lists missing clients. Select names or numbers separated by commas. Review the package commands and type `yes` to run them. Where no command is available, follow the manual instructions.
 - **Tool paths:** `opendevops setup --tools` shows status. `opendevops setup --tool NAME --path ABSOLUTE_PATH` saves an override in `tools.json`; `opendevops setup --tool NAME --reset` restores lookup in absolute `PATH` entries, then standard locations. An unavailable override blocks that tool until corrected or reset.
-- **Accounts:** terminal `setup` can store or replace an OpenAI key in Secret Service, Keychain or Windows Credential Manager, or remove the saved key. `OPENAI_API_KEY` takes precedence. Optional AWS CLI SSO and Google Cloud CLI sign-in and saved profile/project defaults support Kubernetes and Helm authentication. VM inventory requires its own explicit scope.
+- **Access:** `setup --connections` saves model settings, GitHub access, Docker and Kubernetes contexts, telemetry origins, VM scopes and SSH settings. Each selection saves before any optional sign-in or access check. `setup --status` shows settings and credential sources without verifying access. `setup --forget NAME` removes one connection and its stored secret; vendor logins and environment variables still apply.
+- **Credentials:** hidden prompts store the OpenAI key and GitHub or telemetry tokens in the OS credential store. JSON holds markers, not secrets. Service tokens are bound to the service and origin. `OPENAI_API_KEY`, `GH_TOKEN` and the respective `OPENDEVOPS_*_TOKEN` variables take precedence.
+- **Live targets:** only bare interactive chat attaches saved targets automatically. Use `--saved` for `chat` with options or a request, `plan`, `team` and `incident` (cluster and telemetry only). Explicit flags override saved targets. Snapshot directories exclude `--saved`. Review each proposed check before confirming.
 - **Models:** `offline` (default chat) uses English and Russian keyword matching. It disables model calls; confirmed live checks can still use the network. `local` uses an OpenAI-compatible HTTP server on loopback with an explicit port and `/v1` (e.g. Ollama, LM Studio, llama.cpp or vLLM). `openai` uses the OpenAI Responses API. A key alone can select OpenAI for standalone report advice and `check-api`, but chat requires provider selection. A local failure does not switch to OpenAI.
 
 ## CLI to chat: 24 local dialogs
@@ -63,7 +69,7 @@ Type `/do` to list dialogs. Use `/do NAME` to bypass language matching. The CLI 
 | Role | Check | Evidence and scope |
 |---|---|---|
 | `workspace` | `git` | Tracked changes against HEAD in the current repository. Other diff modes use `review`. |
-| `workspace` | `docker` | Names and statuses of all containers in the current Docker context, including stopped ones. |
+| `workspace` | `docker` | All container names and statuses, including stopped containers. `chat`, `plan` and `team` use `--docker-context NAME`, an attached saved context or the current context. |
 | `rollout` | `pods` | Kubernetes init and regular container states, including previous exits. |
 | `rollout` | `events` | Pod warnings matched by UID. Request together with `pods`. |
 | `rollout` | `releases` | Deployed, failed and pending Helm releases, revisions and status; first page only. Pod association uses `app.kubernetes.io/instance`. |
@@ -89,7 +95,7 @@ Type `/do` to list dialogs. Use `/do NAME` to bypass language matching. The CLI 
 ### Input and coverage limits
 
 - **Git, CI and logs:** review scans added lines in `.yaml`, `.yml`, `Dockerfile*`, `*.dockerfile` and `Containerfile`, reporting new-file line numbers. Checklists use review counts and changed paths to suggest testing, release and rollback tasks. CI accepts a REST jobs response, `gh run view --json jobs` output or a jobs array; it does not fetch jobs or logs. `diagnose` reports each symptom once per log or live resource. Its direct Docker, Kubernetes and Helm sources use current contexts; the latter two read a pod table or failed/pending releases, respectively.
-- **Cluster and GitOps:** live plans require an explicit context and use namespace `default` unless specified. GitOps selects one object by API group, kind, namespace and name through `kubectl` or JSON. Use standalone `gitops` for an arbitrary file or stdin. No sync or reconciliation is triggered.
+- **Cluster and GitOps:** live plans need a supplied or attached context. Namespace falls back to `default`. A saved kubeconfig applies to `kubectl` and Helm even without `--saved`, unless `KUBECONFIG` overrides it. GitOps selects one object by API group, kind, namespace and name through `kubectl` or JSON. Use standalone `gitops` for an arbitrary file or stdin. No sync or reconciliation is triggered.
 - **Telemetry:** fixed queries cover one namespace, 1–60 whole minutes and 1–100 results per source. Live origins use HTTPS, or HTTP on `127.0.0.1` or `[::1]`, with optional per-service bearer tokens. Replay needs an explicit window end. Correlation requires the same batch; name matches do not establish identity or cause.
 - **Cloud and Linux:** each VM inventory accepts up to 100 instances, with aggregate running, stopped, transitional, failed and unknown counts. It cannot assess guest health or manage VMs. Linux uses fixed reads over OpenSSH to one non-root account with an identity file and strict `known_hosts` verification. No arbitrary commands, restarts or disk cleanup.
 - **Replay:** attach cluster/telemetry JSON, cloud JSON and Linux text snapshot directories separately. Infrastructure checks read named files. Attach live telemetry, cloud and SSH scopes when starting chat. Snapshot chat excludes live Git and Docker, requires file-based review/checklists and blocks `scale`, `fix` and incident remediation. Diagnostic inputs are limited to 2 MiB each.
@@ -108,7 +114,7 @@ Type `/do` to list dialogs. Use `/do NAME` to bypass language matching. The CLI 
 
 - **Deployment scaling:** `change scale` previews one Deployment and two distinct desired counts from 1 to 100. `kubectl` submits a Scale patch guarded on the server by UID, resource version and current count. Native code or a built-in Terraform 1.x or Ansible template prepares the patch. Live Ansible requires a Unix controller with ansible-core 2.20+. No arbitrary projects, saved plans or playbooks can be applied. A separate read verifies desired replicas, not readiness. A failed verification read after a confirmed write can trigger one conditional reverse patch using the returned version.
 - **Incidents:** compare one Deployment's desired count with an operator target, using live Scale or `scale.json` and namespace evidence. Only rollout and telemetry checks are available; `pods` and `events` are required. Live remediation is optional and separately approved. After verified scaling or confirmed recovery, repeat the checks and compare rule counts. Namespace symptoms alone do not show that scaling will help.
-- **Dockerfile:** `fix` tests one literal `FROM image:latest` replacement with a supplied, independently verified SHA-256 digest on a private copy of a local branch commit. It leaves the checkout and index intact and does not resolve, pull or build images. Optional GitHub.com publication uses `GH_TOKEN`, checks repository and refs, creates a new branch, commits the tested file and opens a draft PR. No merge or automatic reversal; draft creation is not atomic with ref checks.
+- **Dockerfile:** `fix` tests one literal `FROM image:latest` replacement with a supplied, independently verified SHA-256 digest on a private copy of a local branch commit. It leaves the checkout and index intact and does not resolve, pull or build images. Optional GitHub.com publication uses `GH_TOKEN` or the saved `github` token, checks repository and refs, creates a new branch, commits the tested file and opens a draft PR. No merge or automatic reversal; draft creation is not atomic with ref checks.
 
 ## Automation and CLI-only output
 

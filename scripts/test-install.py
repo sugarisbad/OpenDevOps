@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test a native standalone release and an in-place upgrade from v2.1.0."""
+"""Test a native standalone release and an in-place upgrade from v2.2.0."""
 
 import argparse
 import hashlib
@@ -17,15 +17,15 @@ import urllib.request
 from fix_fixture import fix_fixture
 
 
-BASE_VERSION = "2.1.0"
+BASE_VERSION = "2.2.0"
 BASE_URL = f"https://github.com/sugarisbad/OpenDevOps/releases/download/v{BASE_VERSION}"
-# Pinned from v2.1.0/SHA256SUMS, independent of the candidate.
+# Pinned from v2.2.0/SHA256SUMS, independent of the candidate.
 BASE_HASHES = {
-    "linux-amd64": "e3b039f3db4ed826d11002bb9eccf7cbce865a051369f82117f050149b522319",
-    "linux-arm64": "2b46e2646aa6ac06efbb94a84a5178e219dd95d8c5caba8a3a1c018c8b494b3d",
-    "darwin-amd64": "ecd0771585a21f57c66eacaaa08cb15be31416ca6ef11a84961b974c40ae9967",
-    "darwin-arm64": "b20d5164fb7e4e53cab12c17ed0906b839c131f85a948d2b9121c82b490fdaef",
-    "windows-amd64": "f08dba43b308f0b9b321c0eebe4d81220362f6294e7995808c60e5f365417315",
+    "linux-amd64": "d640e58796fa2589ac59923ab9e5e0179f5757205d02dcd56f87a14c491fef39",
+    "linux-arm64": "52218984c623bd38924d45f9f6ab6eb9ca456be0f6b19b9eab454e2c953a23b6",
+    "darwin-amd64": "1e3d16439e0d6a6ba72b2e92da3736e4b8b287cc902d720e471149b7c1b4a82a",
+    "darwin-arm64": "131a10accf17b0ef83f207816f0797b22a6d65fe43d7a15e00d49daca9265d07",
+    "windows-amd64": "5367b32eddb70f7715e661f62afec2f8b61f4b30a2f36af36b77ca9cd9f55923",
 }
 FIXTURE = Path(__file__).resolve().parents[1] / "examples" / "rollout.log"
 

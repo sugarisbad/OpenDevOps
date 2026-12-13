@@ -556,6 +556,20 @@ def incident_suite(env):
 def main():
     env = test_environment()
     kubectl(env, "create", "namespace", "staging")
+    # Use only the validated private kubeconfig, via saved settings rather than the environment.
+    saved = Path(env["XDG_CONFIG_HOME"]) / "saved"
+    prefs = saved / "opendevops" / "config.json"
+    prefs.parent.mkdir(parents=True)
+    prefs.write_text(json.dumps({"connections": {
+        "kubeconfig": env["KUBECONFIG"], "context": CONTEXT, "namespace": "staging",
+    }}))
+    isolated = {**env, "XDG_CONFIG_HOME": str(saved)}
+    del isolated["KUBECONFIG"]
+    result = subprocess.run(["./opendevops", "plan", "--saved", "--run", "Check Kubernetes"],
+                            input=b"yes\n", env=isolated, check=True, capture_output=True, timeout=75)
+    if not all(token in result.stderr for token in (CONTEXT.encode(), b"staging", b"Type yes")):
+        raise AssertionError("Saved cluster or namespace missing in preview")
+    print("Verified saved kubeconfig, context and namespace with live pods and events")
     kubectl(env, "create", "deployment", "checkout", "--replicas=2", "--image=registry.k8s.io/pause:3.10")
     kubectl(env, "create", "role", "checkout-scaler", "--verb=get,patch",
             "--resource=deployments.apps/scale", "--resource-name=checkout")

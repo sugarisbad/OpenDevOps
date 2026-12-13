@@ -19,6 +19,7 @@ const chatHelp = `Describe a read-only investigation, e.g. "Review my Git change
 Try "Check CI", "Create a release checklist", "Run a team investigation",
 "Investigate an incident", "Scale the deployment" or "Fix the Dockerfile".
 Type /do to list dialogs. Supply targets separately; never put secrets in messages.
+Use setup --connections in a terminal, then chat --saved to attach those live targets.
 For Kubernetes, Helm or GitOps, supply a context or start chat with --snapshots DIR.
 Use --prometheus, --loki and --grafana with explicit URLs or --snapshots DIR --until RFC3339.
 For VM inventory, attach provider scopes or use --cloud-snapshots DIR and ask "Check VMs".
@@ -62,6 +63,7 @@ func runChat(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 	fs.DurationVar(&c.ttl, "ttl", session.DefaultTTL, "lifetime of new snapshots (1h to 720h)")
 	fs.BoolVar(&c.agent, "agent", false, "let the selected model propose up to three batches of checks per request")
 	targetFlags(fs, &c.opts)
+	saved := savedFlag(fs, len(args) == 0 && automaticSetup(nil) && interactive(in, out, stderr))
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -74,6 +76,12 @@ func runChat(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 	}
 	if fs.NArg() > 1 {
 		return fail(errors.New("put flags first and quote one request"))
+	}
+	if err := savedTargets(fs, &c.opts, *saved); err != nil {
+		return fail(err)
+	}
+	if *saved {
+		fmt.Fprintln(stderr, "Using saved live connections where configured. Review each target before confirming.")
 	}
 	fs.Visit(func(f *flag.Flag) {
 		if f.Name == "namespace" {

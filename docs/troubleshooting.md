@@ -1,5 +1,7 @@
 # OpenDevOps troubleshooting
 
+[Knowledge base](README.md) · [Решение проблем на русском](how-to.ru.md#решение-проблем)
+
 Start with `opendevops version`, then run the [offline diagnostic](migration.md#verify-offline). If it finds `POD002`, the CLI can read stdin and run local rules. Check the failing command's input or provider next.
 
 ## Installation
@@ -11,6 +13,9 @@ Start with `opendevops version`, then run the [offline diagnostic](migration.md#
 | `SHA-256 check failed`, missing checksum or HTTP 404 | Stop the install. Check the release tag and exact filename. Download both files again from the [same release](https://github.com/sugarisbad/OpenDevOps/releases). Use `SHA256SUMS-deb` for `.deb` files and `SHA256SUMS` for binaries. If verification still fails, keep the previous version and report the asset name and tag. |
 
 ## Setup and OpenAI
+
+- **A package is unavailable:** check the [package matrix](install-tools.md#package-matrix) and your configured repositories. Run `opendevops setup --install` to retry only missing clients.
+- **Saved address missing or authentication failed:** check `setup --status`, environment overrides and `--saved`. Run [`setup --connections`](connections.md) to correct one entry. Storage and successful login are separate. Restart chat after updating targets.
 
 - **A client is missing or the wrong version runs:** check `opendevops setup --tools`. Set the full path with `opendevops setup --tool NAME --path ABSOLUTE_PATH`. An `unavailable` override blocks fallback until replaced or cleared with `opendevops setup --tool NAME --reset`. [Discovery and troubleshooting](tools.md)
 
@@ -32,7 +37,7 @@ Start with `opendevops version`, then run the [offline diagnostic](migration.md#
 ## Live checks and plans
 
 1. **`executable file not found` or `context deadline exceeded`:** run the [required tool](support.md#provider-requirements) as the same user in the same shell. Try `docker ps --all`, `kubectl get pods -n staging` or `helm list --failed --pending -n staging` as appropriate. Resolve daemon access, authentication or connectivity first. Each collection call has 30 seconds.
-2. **`Forbidden`, missing resources or the wrong cluster:** check `kubectl config current-context` for `diagnose`. Live cluster plans and GitOps need `--context`; specify `--namespace` too. For example, run `kubectl --context lab auth can-i list pods -n staging` and repeat for `events` for a rollout plan. For GitOps use the [controller object's namespace](infrastructure.md#inspect-a-gitops-resource). Renew expired AWS SSO with `aws sso login --profile NAME` or check the active account with `gcloud auth list`.
+2. **`Forbidden`, missing resources or the wrong cluster:** check `setup --status` for the effective kubeconfig and inspect that file's current context for `diagnose`. For plans, verify `--saved` or specify `--context` and `--namespace`. Run `kubectl --context lab auth can-i list pods -n staging` with the same kubeconfig and repeat for `events`. For GitOps use the [controller object's namespace](infrastructure.md#inspect-a-gitops-resource). Renew expired AWS SSO with `aws sso login --profile NAME` or check the active account with `gcloud auth list`.
 3. **`cancelled before collection` or `report is incomplete`:** put flags before one quoted request. Review the [plan](planning.md), then type `yes` and press Enter for `--run`. Use filenames for inputs; stdin is for confirmation. Check `steps` for `failed` or `skipped` entries. A rollout requests both Kubernetes and Helm; ask for pods alone if that's all you need.
 
 ## Deployment scaling

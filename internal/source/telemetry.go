@@ -9,11 +9,12 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
 )
 
 var endpointLabel = regexp.MustCompile(`^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
@@ -80,24 +81,24 @@ func Telemetry(ctx context.Context, kind, base, namespace string, start, end tim
 		return "", errors.New("telemetry result limit must be 1 to 100")
 	}
 
-	var path, tokenEnv string
+	var path string
 	q := url.Values{"limit": {strconv.Itoa(maxResults)}}
 	selector := `{namespace="` + namespace + `",pod!=""}`
 	switch kind {
 	case "prometheus":
-		path, tokenEnv = "/api/v1/query_range", "OPENDEVOPS_PROMETHEUS_TOKEN"
+		path = "/api/v1/query_range"
 		q.Set("query", "up"+selector)
 		q.Set("step", "60")
 		q.Set("start", strconv.FormatInt(start.Unix(), 10))
 		q.Set("end", strconv.FormatInt(end.Unix(), 10))
 	case "loki":
-		path, tokenEnv = "/loki/api/v1/query_range", "OPENDEVOPS_LOKI_TOKEN"
+		path = "/loki/api/v1/query_range"
 		q.Set("query", selector+` |~ "(?i)error|fatal|panic"`)
 		q.Set("direction", "backward")
 		q.Set("start", strconv.FormatInt(start.UnixNano(), 10))
 		q.Set("end", strconv.FormatInt(end.UnixNano(), 10))
 	case "grafana":
-		path, tokenEnv = "/api/annotations", "OPENDEVOPS_GRAFANA_TOKEN"
+		path = "/api/annotations"
 		q.Set("tags", "namespace:"+namespace)
 		q.Set("matchAny", "false")
 		q.Set("from", strconv.FormatInt(start.UnixMilli(), 10))
@@ -112,7 +113,11 @@ func Telemetry(ctx context.Context, kind, base, namespace string, start, end tim
 	if err != nil {
 		return "", errors.New("invalid telemetry request")
 	}
-	if token := os.Getenv(tokenEnv); token != "" {
+	token, err := config.ServiceToken(kind, base)
+	if err != nil {
+		return "", err
+	}
+	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	res, err := telemetryTransport.RoundTrip(req)

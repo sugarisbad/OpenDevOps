@@ -1,5 +1,7 @@
 # Investigate and restore a Deployment's desired capacity
 
+[Knowledge base](README.md) · [Инциденты и масштабирование на русском](how-to.ru.md#инциденты-и-масштабирование)
+
 Use `incident` when you know how many replicas a Deployment **should** request. OpenDevOps compares that target with the live desired count and collects supporting Kubernetes evidence. You can stop at diagnosis or separately approve a conditional scale change and a second diagnostic pass.
 
 The target count comes from you. The CLI does not infer a replica count from pod failures, a model reply or a saved report. A verified desired count does not establish that the pods are ready or that the incident is resolved.
@@ -21,6 +23,8 @@ Review the six checks and enter `yes`. The [sample Scale](../examples/rollout/sc
 `--snapshots` reads a regular `scale.json` (`autoscaling/v1`, kind `Scale`) with matching name and namespace, UID, resource version and `spec.replicas`. The [team checks](team.md#run-a-team) read their corresponding snapshots from the same directory. Replay cannot be combined with a context, live telemetry endpoints, a patch engine or `--remediate`.
 
 ## Preview and diagnose live
+
+Use `--saved` to load a [configured cluster and telemetry origins](connections.md) in place of `--context`, `--namespace` and URL flags. The Deployment, replica counts, permitted checks and approvals are still explicit.
 
 ```sh
 opendevops incident --context lab --namespace staging --deployment checkout \

@@ -54,15 +54,15 @@ jobs:
         if: startsWith(inputs.tag, 'v2.')
         run: |
           set -euo pipefail
-          previous="opendevops_2.1.0_${ARCH}.deb"
+          previous="opendevops_2.2.0_${ARCH}.deb"
           case "$ARCH" in
-            amd64) sha=a91a3b1d40ff20d1d20115af340d6ae3c56dcedbf7b0fa4a010743421e8add9f ;;
-            arm64) sha=827c093b3ac5a377a54d992d0572123aa253097e8b7b7bcc4a15b069ab04f70b ;;
+            amd64) sha=ad47e0ad591db6a398c8520bf2331f981433244301ba1fcbc760860a7aefb7e5 ;;
+            arm64) sha=e924e2c5b713e448efbdf8786e68d922c03b29340d9241d1a660ad58e66cc6fd ;;
           esac
-          curl --max-time 90 -fsSLo "$previous" "https://github.com/sugarisbad/OpenDevOps/releases/download/v2.1.0/$previous"
+          curl --max-time 90 -fsSLo "$previous" "https://github.com/sugarisbad/OpenDevOps/releases/download/v2.2.0/$previous"
           echo "$sha  $previous" | sha256sum --check
           sudo dpkg -i "$previous"
-          test "$(opendevops version)" = 'opendevops 2.1.0'
+          test "$(opendevops version)" = 'opendevops 2.2.0'
           sudo dpkg -i "dist/opendevops_${TAG#v}_${ARCH}.deb"
           test "$(dpkg-query -W -f='${Version}' opendevops)" = "${TAG#v}"
           cmp "opendevops-linux-$ARCH" /usr/bin/opendevops

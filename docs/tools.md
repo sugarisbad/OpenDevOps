@@ -1,12 +1,12 @@
-# Finding local CLI tools
+# Finding local CLI tools · OpenDevOps v2.3.0
 
-English · [Русский](tools.ru.md) · [Feature inventory](features.md) · [Manual](manual.md) · [How-to](how-to.md)
+**English** · [Русский](tools.ru.md) · [Knowledge base](README.md) · [Feature inventory](features.md) · [Manual](manual.md) · [How-to](how-to.md)
 
 **Install only the clients you need.** To analyze a saved diff, log, plan, job list or snapshot you only need OpenDevOps and the files. A live Kubernetes check needs access to a cluster, which can be remote. You do not need to install Kubernetes locally.
 
 ## First launch
 
-Run `opendevops` in a terminal. Before the provider questions you will see a list like this (excerpt):
+Run `opendevops` or `opendevops chat` without arguments in a terminal. Both offer the full wizard on first use, including after an upgrade from an older setup. The first step checks files without running them. Example:
 
 ```text
   git               PATH         /usr/bin/git
@@ -22,7 +22,12 @@ Tool name to configure (Enter to continue):
 2. To select a different installation, type its name from the left column. At the next prompt enter an absolute path **including the filename**. Spaces are fine. Do not enter a command line, flags, aliases, `~` or environment variable names. An invalid path gives you another try.
 3. Configure additional tools if needed. Press **Enter at the tool list** to save. The path prompt also accepts Enter to skip that tool or `-` to clear its override.
 
-The tool list appears once per user on the [first interactive setup](setup.md), including after upgrading if you have no tool preferences. Bare `opendevops chat` offers just the tool step. `chat` with options or a request, plans, automation and redirected input skip the wizard. `opendevops setup` reopens it. A saved override also works in noninteractive commands under the same OS account.
+4. If clients are missing, select **names or numbers separated by commas** from the new list, e.g. `kubectl,helm` if both are listed. Press Enter to skip. Review the package manager commands and type exactly `yes` to install. The manager may request privileges or install dependencies. Follow the manual instructions for clients without a supported command.
+5. In the connections menu choose **service names**, e.g. `kubernetes` for both `kubectl` and Helm, or `gcp` for `gcloud`. Confirm optional logins and access checks separately. Press Enter at the menu to finish. For [MCP snapshot replay](mcp.md), skip installation and connections.
+
+`opendevops setup` reopens the wizard. To repeat one step, use [`opendevops setup --install`](install-tools.md) or [`opendevops setup --connections`](connections.md). Chat with options or a request, plans, CI and redirected streams skip automatic setup. Saved paths also apply to noninteractive commands under the same OS account.
+
+After installation, run `opendevops setup --tools` in a new terminal if needed. An `unavailable` override is excluded from installation: correct or reset it first. `opendevops setup --status` lists connection settings and credential sources without testing access. `opendevops setup --forget docker`, for example, clears the saved context; `opendevops setup --tool docker --reset` clears the executable override.
 
 ## Inspect, set or reset a path
 
@@ -58,7 +63,7 @@ Search includes common Unix binary directories, Homebrew, MacPorts, Snap, `~/.lo
 | Name to enter | Live use | Also required |
 |---|---|---|
 | `git` | Review, checklist, Dockerfile fix | Repository with appropriate history. A saved diff can replace Git for review and checklist. |
-| `docker` | List containers | Docker Engine access in the active context. |
+| `docker` | List containers, optionally check access with `docker info` | Engine access in the current or selected context. `chat`, `plan` and `team` accept `--docker-context NAME`. |
 | `kubectl` | Pods, events, GitOps, incident scale reads, Deployment scaling | Kubeconfig, authentication plugins and RBAC. Scaling requires the `scale` subresource. No Argo CD or Flux CLI is needed. |
 | `helm` | List Helm releases | Kubeconfig and read permission. A full rollout investigation also needs `kubectl`. |
 | `ssh` | Linux service, disk and pressure checks | OpenSSH, a trusted host key, identity file and non-root account. |
@@ -66,9 +71,9 @@ Search includes common Unix binary directories, Homebrew, MacPorts, Snap, `~/.lo
 | `ansible-playbook` | Optional Ansible scale engine | ansible-core 2.20+ on Unix and `kubectl`. On Windows use the Linux CLI inside WSL for this engine. |
 | `aws` | EC2 inventory, optional SSO setup | AWS CLI v2, named profile and region for inventory. |
 | `gcloud` | Compute Engine inventory, optional login | Google Cloud CLI, project and zone for inventory. |
-| `az` | Azure VM inventory | Azure CLI, subscription and resource group. |
-| `yc` | Yandex Cloud VM inventory | Yandex Cloud CLI, profile and folder ID. |
-| `openstack` | Selectel and VK Cloud VM inventory | OpenStackClient 10.1+, separate project profiles in `clouds.yaml` and regions. |
+| `az` | Azure VM inventory, optional `az login` | Azure CLI, subscription UUID and resource group. |
+| `yc` | Yandex Cloud VM inventory, optional `yc init` | Yandex Cloud CLI, profile and folder ID. |
+| `openstack` | Selectel and VK Cloud VM inventory and access checks | OpenStackClient 10.1+, separate project profiles in `clouds.yaml` and regions. |
 
 OpenTofu, Terraform and Ansible **report analysis** reads JSON. The tools that generated it can run on a different machine. Prometheus, Loki, Grafana, GitHub draft publication, local model servers and OpenAI use HTTP APIs directly. `gh`, `curl` and model launchers in examples are not direct dependencies.
 
@@ -76,4 +81,6 @@ OpenTofu, Terraform and Ansible **report analysis** reads JSON. The tools that g
 
 Discovery verifies the file, not its identity, version, login, network or permissions. Check the exact file shown by `--tools`. For example, run `"/opt/team tools/kubectl" version --client` or PowerShell `& 'D:\Dev Tools\Helm\helm.exe' version`. Then verify the target context and access. A tool override applies only to OpenDevOps: it does not change your shell, `PATH`, or how a kubeconfig credential plugin finds its dependencies.
 
-Only explicit overrides are saved in `tools.json` next to [config.json](setup.md#cloud-authentication). `{}` means automatic discovery. Protect this file like your shell configuration. If it is malformed, back it up and move it aside, then run `opendevops setup` to recreate it. [Troubleshooting](troubleshooting.md) · [Permissions](support.md#provider-requirements)
+Only bare interactive chat attaches saved live targets automatically. Use `--saved` with `chat` options or a request, `plan`, `team` or `incident` (cluster and telemetry only). Omit it for snapshot directories. A saved kubeconfig can still affect all `kubectl` and Helm calls; `KUBECONFIG` takes precedence.
+
+Only explicit overrides are saved in `tools.json` next to [config.json](manual.md#files-and-environment). `{}` means automatic discovery. Protect this file like your shell configuration. If it is malformed, back it up and move it aside, then run `opendevops setup` to recreate it. [Troubleshooting](troubleshooting.md) · [Permissions](support.md#provider-requirements)

@@ -109,7 +109,7 @@ func checkProvider(ctx context.Context, cfg config.Settings, out io.Writer) erro
 		if err != nil {
 			return err
 		}
-		model, err := advisor.CheckModel(ctx, key, os.Getenv("OPENDEVOPS_MODEL"))
+		model, err := advisor.CheckModel(ctx, key, cmp.Or(os.Getenv("OPENDEVOPS_MODEL"), cfg.OpenAIModel))
 		if err != nil {
 			return err
 		}
@@ -131,7 +131,7 @@ func clients(cfg config.Settings) (advisor.Complete, advisor.Decide, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		model := os.Getenv("OPENDEVOPS_MODEL")
+		model := cmp.Or(os.Getenv("OPENDEVOPS_MODEL"), cfg.OpenAIModel)
 		return advisor.OpenAI(key, model), advisor.OpenAITools(key, model), nil
 	default:
 		return nil, nil, noModel

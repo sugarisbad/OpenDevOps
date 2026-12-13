@@ -1,0 +1,74 @@
+# OpenDevOps
+
+[English](README.md) · **Русский** · [База знаний](docs/README.ru.md) · [Справочник CLI](docs/manual.ru.md) · [Скачать v2.3.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.3.0)
+
+[![CI](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml/badge.svg)](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml)
+[![Лицензия: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+
+**OpenDevOps помогает прямо в терминале понять, что проверить в первую очередь, если развёртывание не удалось.** Статус `failed` в Helm говорит, что релиз завершился с ошибкой. OpenDevOps сопоставляет релиз с предупреждениями Kubernetes и причиной последней остановки контейнера. Так можно сразу заметить, например, что процессу не хватило памяти.
+
+Опишите проблему на русском или английском, просмотрите план проверок и соберите данные из сохранённых файлов или работающих систем. Правила выполняются локально, без модели и API-ключа. Ещё до релиза можно проверить изменения в Git и использовать результаты в CI.
+
+## Установка
+
+Скачайте [файл для своей системы и контрольные суммы v2.3.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.3.0). В [инструкции по установке](docs/how-to.ru.md#установка) есть команды для проверки SHA-256. Для готовых программ Go не нужен.
+
+| Платформа | Скачать |
+|---|---|
+| Windows | [x64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.3.0/opendevops-windows-amd64.exe) |
+| macOS | [Apple silicon](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.3.0/opendevops-darwin-arm64) · [Intel](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.3.0/opendevops-darwin-amd64) |
+| Debian / Ubuntu | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.3.0/opendevops_2.3.0_amd64.deb) · [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.3.0/opendevops_2.3.0_arm64.deb) |
+| Linux без установки пакета | [x86-64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.3.0/opendevops-linux-amd64) · [ARM64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.3.0/opendevops-linux-arm64) |
+
+Если у вас есть **Go 1.26 или новее** и каталог исполняемых файлов Go добавлен в `PATH`, вместо скачивания выполните:
+
+```sh
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.3.0
+```
+
+Проверьте версию командой `opendevops version`. См. также: [сборка из исходников и запуск в Docker](docs/how-to.ru.md#как-получить-примеры) · [обновление и откат (EN)](docs/migration.md).
+
+## Попробовать без подключения к кластеру
+
+Распакуйте [архив с исходниками v2.3.0](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.3.0.zip) или откройте свою копию репозитория. В каталоге, где лежит папка [examples/](examples/), выполните:
+
+```sh
+opendevops plan --snapshots examples/rollout --namespace staging --run "Почему упал деплой?"
+```
+
+Проверьте пути к трём файлам: в них сохранены данные о подах, событиях и релизах Helm. Введите `yes`, чтобы прочитать файлы. Если нужен только план, уберите `--run`. Для примера не нужны кластер, `kubectl`, Helm и учётные данные. Найдите в отчёте эти строки:
+
+```text
+Pod checkout-76bc6
+  api waiting: CrashLoopBackOff
+  api previous exit: OOMKilled (137)
+  Warnings: BackOff
+  Helm: checkout revision 12 (failed)
+```
+
+**Следующий шаг:** сравните пиковое потребление памяти с лимитом контейнера `api`. `OOMKilled` объясняет, почему процесс завершился в прошлый раз. По одному отчёту нельзя сказать, виновата ли в этом ревизия 12. [Добавить к проверке метрики и логи](docs/how-to.ru.md#prometheus-loki-и-grafana).
+
+## Настройка для своей инфраструктуры
+
+Запустите `opendevops` в терминале. Нажимайте **Enter**, чтобы пропустить необязательные вопросы [мастера настройки](docs/manual.ru.md#setup). В чате введите `/do`, чтобы увидеть список сценариев, или попробуйте запрос `Проверь CI`. Для выхода введите `/exit`.
+
+- **Локальные утилиты.** Команда `opendevops setup --tools` [покажет найденные программы и пути](docs/tools.ru.md). С помощью [`opendevops setup --install`](docs/install-tools.ru.md) можно выбрать недостающие утилиты и проверить команды установки перед запуском.
+- **Подключения.** При желании [сохраните параметры подключения](docs/connections.ru.md) командой `opendevops setup --connections`. Например, указав контекст Kubernetes и пространство имён, посмотрите план: `opendevops plan --saved "Проверь выкатку"`. Для выполнения проверок нужны `kubectl`, Helm и права на чтение.
+- **Помощь модели.** Можно [подключить локальную модель или OpenAI](docs/how-to.ru.md#чат-и-модели). Модель может получить ваше сообщение и сводку результатов. OpenDevOps не включает исходные данные в сводку и не выполняет команды, сгенерированные моделью. Режим `offline` отключает модель, но проверки работающих систем могут обращаться к сети.
+- **MCP.** [Подключите клиент Model Context Protocol](docs/mcp.ru.md) к выбранным проверкам локальных снимков. Клиент получает число срабатываний по правилам без доступа к работающей инфраструктуре.
+
+## Я хочу…
+
+| Задача | С чего начать |
+|---|---|
+| Разобраться в сбое развёртывания | [План проверок](docs/manual.ru.md#plan) · [Kubernetes и Helm](docs/how-to.ru.md#kubernetes-и-helm) · [Prometheus, Loki и Grafana](docs/how-to.ru.md#prometheus-loki-и-grafana) |
+| Провести расследование в чате | [Примеры диалогов](docs/workflows.ru.md) · [Параллельные проверки](docs/manual.ru.md#team) · [Сохранить и продолжить](docs/how-to.ru.md#как-продолжить-расследование) |
+| Проверить PR или найти сбойный шаг CI | [Git и GitHub Actions](docs/how-to.ru.md#git-pr-и-ci) · [Чек-лист релиза](docs/manual.ru.md#checklist) · [JSON и коды возврата](docs/manual.ru.md#отчёты-и-коды-возврата) |
+| Проверить контейнеры, серверы или ВМ | [Docker](docs/how-to.ru.md#docker) · [Linux по SSH](docs/how-to.ru.md#linux-по-ssh) · [Облачные ВМ](docs/how-to.ru.md#облачные-вм) |
+| Сравнить изменения инфраструктуры | [Terraform, OpenTofu и Ansible](docs/how-to.ru.md#terraform-opentofu-и-ansible) · [Argo CD и Flux](docs/how-to.ru.md#argo-cd-и-flux) |
+| Подготовить изменение | [Разбор инцидента](docs/how-to.ru.md#инциденты-и-масштабирование) · [Масштабирование Deployment](docs/manual.ru.md#change-scale) · [Черновик PR с фиксацией образа в Dockerfile](docs/manual.ru.md#fix) |
+| Найти параметр или устранить ошибку | [Справочник CLI](docs/manual.ru.md) · [Решение проблем](docs/how-to.ru.md#решение-проблем) · [Все возможности](docs/features.ru.md) |
+
+Диагностика только читает данные. Ответ `yes` в плане разрешает их сбор. Для изменения числа реплик Deployment или публикации черновика PR на GitHub нужно [отдельно подтвердить конкретное изменение командой `approve ID`](docs/manual.ru.md#подтверждение-и-права-доступа).
+
+[Вся база знаний](docs/README.ru.md) · [История версий](CHANGELOG.md) · [Планы](ROADMAP.md) · [Участие в проекте](CONTRIBUTING.md) · [Безопасность](SECURITY.md) · [Apache 2.0](LICENSE)

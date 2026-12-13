@@ -1,6 +1,8 @@
 # Install OpenDevOps on Linux
 
-The [v2.2.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.2.0) supports 64-bit x86 and ARM Linux. Both installation methods use the same static executable. Run the snippet for your distribution in Bash. It downloads into a temporary directory, verifies the SHA-256 checksum and removes the temporary files on exit.
+[Knowledge base](README.md) · [Установка на русском](how-to.ru.md#установка)
+
+The [v2.3.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.3.0) supports 64-bit x86 and ARM Linux. Both installation methods use the same static executable. Run the snippet for your distribution in Bash. It downloads into a temporary directory, verifies the SHA-256 checksum and removes the temporary files on exit.
 
 ## Debian and Ubuntu
 
@@ -10,8 +12,8 @@ The [v2.2.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.2.
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   cd "$tmp"
-  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v2.2.0
-  file="opendevops_2.2.0_$(dpkg --print-architecture).deb"
+  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v2.3.0
+  file="opendevops_2.3.0_$(dpkg --print-architecture).deb"
   curl -fsSLo "$file" "$url/$file"
   curl -fsSLo SHA256SUMS-deb "$url/SHA256SUMS-deb"
   awk -v file="$file" '$2 == file' SHA256SUMS-deb | sha256sum --check
@@ -34,7 +36,7 @@ This installs `/usr/bin/opendevops`. To remove the package, run `sudo apt remove
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   cd "$tmp"
-  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v2.2.0
+  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v2.3.0
   file="opendevops-linux-$arch"
   curl -fsSLo "$file" "$url/$file"
   curl -fsSLo SHA256SUMS "$url/SHA256SUMS"
@@ -53,6 +55,6 @@ opendevops version
 printf '%s\n' 'Warning: ImagePullBackOff' | opendevops diagnose --file -
 ```
 
-Expect `opendevops 2.2.0` and a `POD002` finding. These checks and the [incident preview](incidents.md) do not require a cluster or an API key. For live checks, install the [required tools](support.md#provider-requirements) and configure their access. See [SSH diagnostics](ssh.md), [cloud VM inventory](cloud.md) and [migration](migration.md).
+Expect `opendevops 2.3.0` and a `POD002` finding. These checks and the [incident preview](incidents.md) do not require a cluster or an API key. For live checks, [install selected clients](install-tools.md) and [configure access](connections.md). See [SSH diagnostics](ssh.md), [cloud VM inventory](cloud.md) and [migration](migration.md).
 
 Run `opendevops setup` for [optional provider configuration](setup.md). On headless systems without a Secret Service session, skip the key prompt and supply `OPENAI_API_KEY` from your environment when using OpenAI.

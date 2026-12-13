@@ -1,5 +1,7 @@
 # Investigate a rollout with Prometheus, Loki and Grafana
 
+[Knowledge base](README.md) · [Телеметрия на русском](how-to.ru.md#prometheus-loki-и-grafana)
+
 Use the same namespace and deployment environment across all sources. The CLI checks Prometheus scrape health, counts matching Loki lines and looks for Grafana annotations. It joins those counts to symptomatic pods locally. It does not retrieve dashboards, run arbitrary queries or change alerting rules.
 
 ## Replay a synthetic outage
@@ -42,7 +44,7 @@ Type `Check the rollout, metrics and logs`. In [agent mode](chat.md#multi-step-i
 
 Use HTTPS origins with an optional port and no embedded credentials, path, query or fragment. HTTP is accepted only on literal `127.0.0.1` and `[::1]`, for example `http://127.0.0.1:9090`. The client bypasses environment proxies and rejects redirects.
 
-If authentication is required, inject a separate read-only bearer token through your environment or secret manager. Each token goes to the corresponding **explicitly supplied origin**, including loopback. Review the destination before confirming.
+To save addresses and optional read-only bearer tokens, select `prometheus,loki,grafana` in [`setup --connections`](connections.md). Preview `opendevops plan --saved "Check Prometheus, Loki and Grafana"`. OS credentials match the exact service and origin. An environment token takes precedence and goes to the selected service URL even when overridden, including loopback. Review the destination before confirming.
 
 | Flag | Optional bearer token | Required read access |
 |---|---|---|
