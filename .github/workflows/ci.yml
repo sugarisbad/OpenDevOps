@@ -32,6 +32,14 @@ jobs:
       - run: go vet ./...
       - run: go test -cover ./...
       - run: go build -trimpath ./cmd/opendevops
+      - name: Verify Debian packaging
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          version=$(./opendevops version | cut -d' ' -f2)
+          bash scripts/package-deb.sh "$version" amd64 ./opendevops
+          dpkg-deb -x "dist/opendevops_${version}_amd64.deb" "$RUNNER_TEMP/package"
+          cmp ./opendevops "$RUNNER_TEMP/package/usr/bin/opendevops"
       - name: Smoke-test the container and Docker adapter
         if: runner.os == 'Linux'
         run: |
