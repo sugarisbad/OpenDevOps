@@ -1,6 +1,6 @@
 # OpenDevOps roadmap
 
-**Current release: [v1.0.0 — Stable CLI and release support](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.0.0).** See [acceptance results](CHANGELOG.md#release-acceptance), [supported platforms](docs/support.md) and the [v1 compatibility contract](docs/compatibility.md).
+**Current release: [v1.1.0 — Terminal chat and local models](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.1.0).** See [acceptance results](CHANGELOG.md), [supported platforms](docs/support.md) and the [v1 compatibility contract](docs/compatibility.md).
 
 Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones) to find a release. Each tracking issue has an editable task list. Check off work there as it merges and update this list at release time. Versions indicate intended order, not deadlines.
 
@@ -8,7 +8,7 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 
 | Version | Milestone | Acceptance checklist |
 |---|---|---|
-| 1.1.0 | Interactive CLI and local models | [#8](https://github.com/sugarisbad/OpenDevOps/issues/8) · Chat, one-shot requests, local inference and confirmed diagnostics |
+| 1.1.0 | [Shipped: interactive CLI and local models](docs/chat.md) | [#8](https://github.com/sugarisbad/OpenDevOps/issues/8) · Chat, one-shot requests, local inference and confirmed diagnostics |
 | 1.2.0 | Tool calling and investigation loop | [#9](https://github.com/sugarisbad/OpenDevOps/issues/9) · Typed tools, bounded follow-up checks and stop conditions |
 | 1.3.0 | Sessions and investigation history | [#10](https://github.com/sugarisbad/OpenDevOps/issues/10) · Opt-in persistence, redaction, expiry and resume |
 | 1.4.0 | Prometheus, Grafana and Loki | [#11](https://github.com/sugarisbad/OpenDevOps/issues/11) · Correlate bounded metrics and logs with deployment evidence |

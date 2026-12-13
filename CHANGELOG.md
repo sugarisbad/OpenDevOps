@@ -1,11 +1,19 @@
 # Changelog
 
+## 1.2.0
+
+- Opt in to [multi-step investigations](docs/chat.md#multi-step-investigations) with `chat --agent` or `/agent QUESTION`. OpenAI Responses and compatible local Chat Completions models can call a single typed `inspect` function.
+- Restrict the available checks to the current scope and remove checks after collection. Require confirmation per batch. Stop after three batches, four model calls or five minutes.
+- Report combined token usage on the final answer and keep tool output local. See the [scripted comparison](docs/evaluations.md#investigation-loop) for the limits of the evaluation.
+
 ## 1.1.0
 
 - Start [interactive chat](docs/chat.md) from a terminal or use `opendevops "Check my containers"` for a single request. CI and redirected no-argument invocations still print help.
 - Match direct requests locally, including common Russian phrases. For free-form questions, opt into a model to select from 11 built-in read-only checks and explain findings. Confirm each plan before collection.
 - Discover and select a loopback OpenAI-compatible server for chat, `--ask` and `check-api`. Existing OpenAI keys do not automatically opt chat into cloud requests.
 - Use `/ask` for follow-up questions about the last report and `/clear` to discard the in-memory counts. No transcript is saved.
+
+[v1.1.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.1.0) passed [CI and terminal setup](https://github.com/sugarisbad/OpenDevOps/actions/runs/49100767680), [native installation, upgrade and chat replay on five targets](https://github.com/sugarisbad/OpenDevOps/actions/runs/49100844762), [Debian packaging](https://github.com/sugarisbad/OpenDevOps/actions/runs/49101091462) and [isolated Kubernetes integration](https://github.com/sugarisbad/OpenDevOps/actions/runs/49100767688).
 
 ## 1.0.0
 

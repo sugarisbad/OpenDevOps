@@ -64,3 +64,31 @@ Local URLs accept HTTP on `127.0.0.1`, `localhost` or `[::1]` with an explicit p
 4. `/ask QUESTION` skips selection and uses the latest successful counts. `/clear` forgets them. The CLI keeps no transcript, and a new collection clears old counts even if it fails.
 
 Keep secrets and identifiers out of messages; typed questions are sent verbatim. Tool output, paths, scope inputs and raw evidence stay outside the generated summary. Advice is displayed as text, never executed. For infrastructure writes use the separate [change command](changes.md). For deterministic automation and JSON use [plan](planning.md).
+
+## Multi-step investigations
+
+Use `/agent QUESTION` for one investigation in chat, or `opendevops chat --agent` to use tool calling for each message. Choose OpenAI or a local server **and model** that support function calling. `check-api` alone cannot verify this capability. Use normal chat if your model cannot reliably produce tool calls.
+
+Try a saved incident without a live cluster:
+
+```sh
+opendevops chat --agent --snapshots examples/rollout --namespace staging \
+  "Inspect Helm releases first. If one failed, check pods and events. What should I verify?"
+```
+
+An example investigation:
+
+1. The model requests `inspect` with `{"checks":["releases"]}`. The CLI shows the target and asks for `yes`. The local report identifies a failed release.
+2. The model sees `HELM001` and its count. It can ask for `pods` and `events`. This requires a **new confirmation**. The report now shows `POD001` and `POD003`.
+3. The next request includes both aggregate observations. The model can suggest comparing memory usage with limits. Neither the failed release nor an out-of-memory event alone establishes causality.
+
+Models can answer immediately or group checks differently. Only a printed `[ok]` step indicates successful collection. The model cannot specify arguments, approve its own checks or issue a write. Each decision is a fresh generation with the original question and the accumulated check names and rule counts. `/ask` after a successful investigation uses combined counts.
+
+### Scope and limits
+
+- `--snapshots` excludes live Git and Docker. Otherwise these checks use the current repository and Docker context. Cluster access requires `--context` or an explicit response to the context prompt. The context applies to the current investigation. Choose `--namespace` explicitly if it is not `default`.
+- Attach infrastructure files with `--terraform`, `--opentofu` and `--ansible`. GitOps checks require `--name`. The available function schema names the attached check types, never their paths or targets. Request Terraform and OpenTofu together for a comparison. Request events with pods so they can be correlated within a batch.
+- Each question allows up to three approved batches, four model calls, five minutes including confirmation, and a requested maximum of 900 output tokens per call. The final answer shows summed reported usage. The last call after three batches, or after all available checks have run, offers no tools.
+- Cancellation, failed collection, out-of-scope requests, repeated checks, parallel tool calls and invalid arguments stop the investigation. There are no automatic retries. Local results already printed remain visible.
+
+See the [offline orchestration evaluation](evaluations.md#investigation-loop) for the scripted comparison and its limitations.

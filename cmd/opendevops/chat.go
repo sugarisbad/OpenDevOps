@@ -17,6 +17,7 @@ import (
 const chatHelp = `Describe a read-only investigation, e.g. "Review my Git changes" or "Check Docker".
 For Kubernetes, Helm or GitOps, supply a context or start chat with --snapshots DIR.
 Use /ask QUESTION for model advice about the last report, /clear to forget it, /exit to quit.
+Use /agent QUESTION for a bounded investigation with a tool-capable model.
 Model setup: opendevops models, then opendevops setup --provider local --model ID.
 For OpenAI, configure a key and select --provider openai. Changes require opendevops change.`
 
@@ -25,6 +26,8 @@ type chat struct {
 	out, prompts io.Writer
 	opts         planner.Options
 	complete     advisor.Complete
+	decide       advisor.Decide
+	agent        bool
 	summary      string
 }
 
@@ -38,6 +41,7 @@ func runChat(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 		fs.PrintDefaults()
 	}
 	provider := fs.String("provider", "", "offline, local or openai (overrides the saved provider)")
+	fs.BoolVar(&c.agent, "agent", false, "let the selected model propose up to three batches of checks per request")
 	targetFlags(fs, &c.opts)
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -64,11 +68,13 @@ func runChat(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 		return fail(err)
 	}
 	if cfg.Provider != "offline" {
-		c.complete, err = completion(cfg)
+		c.complete, c.decide, err = clients(cfg)
 		if err != nil {
 			return fail(err)
 		}
 		fmt.Fprintf(stderr, "Chat | %s: sends your messages and successful finding counts to the model. Keep secrets out of messages.\n", cfg.Provider)
+	} else if c.agent {
+		return fail(noModel)
 	} else {
 		fmt.Fprintln(stderr, "Chat | offline keyword checks. Use /help for model setup.")
 	}
@@ -94,7 +100,7 @@ func runChat(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 		status = 0
 		if err := c.turn(ctx, line); err != nil {
 			status = fail(err)
-			if ctx.Err() != nil || errors.Is(err, bufio.ErrBufferFull) {
+			if ctx.Err() != nil || errors.Is(err, bufio.ErrBufferFull) || errors.Is(err, context.DeadlineExceeded) {
 				return status
 			}
 		}
@@ -135,6 +141,8 @@ func (c *chat) turn(ctx context.Context, line string) error {
 		c.summary = ""
 		fmt.Fprintln(c.out, "Previous findings cleared.")
 		return nil
+	case "/agent":
+		return c.investigate(ctx, rest)
 	case "/ask":
 		if strings.TrimSpace(rest) == "" {
 			return errors.New("usage: /ask QUESTION")
@@ -143,6 +151,9 @@ func (c *chat) turn(ctx context.Context, line string) error {
 	}
 	if strings.HasPrefix(line, "/") {
 		return errors.New("unknown chat command; type /help")
+	}
+	if c.agent {
+		return c.investigate(ctx, line)
 	}
 	var kinds []planner.Kind
 	if c.complete == nil {
@@ -159,22 +170,7 @@ func (c *chat) turn(ctx context.Context, line string) error {
 	} else {
 		fmt.Fprintln(c.prompts, "Matched locally. After successful checks the model will explain the findings.")
 	}
-	p, err := c.plan(ctx, kinds)
-	if err != nil {
-		return err
-	}
-	printSteps(c.prompts, p.Steps)
-	answer, err := c.read(ctx, "Run these checks? Type yes to continue: ")
-	if err != nil && err != io.EOF {
-		return err
-	}
-	if err != nil || answer != "yes" || ctx.Err() != nil {
-		return errors.New("cancelled before collection")
-	}
-	c.summary = ""
-	result, err := p.Run(ctx)
-	printSteps(c.out, result.Steps)
-	taskReport{Command: "plan", Result: result}.printResults(c.out)
+	result, err := c.collect(ctx, kinds)
 	if err != nil {
 		return err
 	}
@@ -183,6 +179,26 @@ func (c *chat) turn(ctx context.Context, line string) error {
 		return c.explain(ctx, line)
 	}
 	return nil
+}
+
+func (c *chat) collect(ctx context.Context, kinds []planner.Kind) (planner.Result, error) {
+	p, err := c.plan(ctx, kinds)
+	if err != nil {
+		return planner.Result{}, err
+	}
+	printSteps(c.prompts, p.Steps)
+	answer, err := c.read(ctx, "Run these checks? Type yes to continue: ")
+	if err != nil && err != io.EOF {
+		return planner.Result{}, err
+	}
+	if err != nil || answer != "yes" || ctx.Err() != nil {
+		return planner.Result{}, errors.New("cancelled before collection")
+	}
+	c.summary = ""
+	result, err := p.Run(ctx)
+	printSteps(c.out, result.Steps)
+	taskReport{Command: "plan", Result: result}.printResults(c.out)
+	return result, err
 }
 
 func (c *chat) explain(ctx context.Context, question string) error {
@@ -230,5 +246,14 @@ func (c *chat) plan(ctx context.Context, kinds []planner.Kind) (planner.Plan, er
 			*field.value = text
 		}
 	}
-	return planner.Select(kinds, opts)
+	p, err := planner.Select(kinds, opts)
+	if err == nil && c.agent {
+		if cluster {
+			c.opts.Context = opts.Context
+		}
+		if gitops {
+			c.opts.Name = opts.Name
+		}
+	}
+	return p, err
 }

@@ -116,20 +116,21 @@ func checkModel(ctx context.Context, out io.Writer) error {
 	return nil
 }
 
-func completion(cfg config.Settings) (advisor.Complete, error) {
+func clients(cfg config.Settings) (advisor.Complete, advisor.Decide, error) {
 	switch cfg.Provider {
 	case "local":
 		return func(ctx context.Context, instructions, input string) (*advisor.Advice, error) {
 			return advisor.LocalComplete(ctx, cfg.LocalURL, cfg.LocalModel, instructions, input)
-		}, nil
+		}, advisor.LocalTools(cfg.LocalURL, cfg.LocalModel), nil
 	case "openai":
 		key, err := cfg.OpenAIKey()
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		return advisor.OpenAI(key, os.Getenv("OPENDEVOPS_MODEL")), nil
+		model := os.Getenv("OPENDEVOPS_MODEL")
+		return advisor.OpenAI(key, model), advisor.OpenAITools(key, model), nil
 	default:
-		return nil, noModel
+		return nil, nil, noModel
 	}
 }
 
@@ -142,7 +143,7 @@ func ask(ctx context.Context, question string, findings []analysis.Finding) (*ad
 	if err != nil {
 		return nil, err
 	}
-	complete, err := completion(cfg)
+	complete, _, err := clients(cfg)
 	if err != nil {
 		return nil, err
 	}
