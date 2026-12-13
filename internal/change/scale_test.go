@@ -60,11 +60,32 @@ func TestApprovalBindsEveryField(t *testing.T) {
 		func(q *Review) { q.Before.ResourceVersion = "11" }, func(q *Review) { q.Before.UID = "replaced" },
 		func(q *Review) { q.Before.Replicas++ }, func(q *Review) { q.Nonce = "two" },
 		func(q *Review) { q.Expires = q.Expires.Add(time.Second) },
+		func(q *Review) { q.Engine = "terraform" },
+		func(q *Review) { q.ToolVersion = "1.17.3" },
+		func(q *Review) { q.KubectlVersion = "v1.35.0" },
+		func(q *Review) { q.InputSHA256 = strings.Repeat("a", 64) },
+		func(q *Review) { q.WorkspaceSHA256 = strings.Repeat("b", 64) },
 	} {
 		q := p
 		modify(&q)
 		if q.ID() == p.ID() {
 			t.Fatalf("unbound review field: %+v", q)
+		}
+	}
+}
+
+func TestMissingEngineNeverFallsBackToDirectScale(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	for _, engine := range []string{"terraform", "ansible"} {
+		s := &fakeScale{state: original}
+		req := example
+		req.Engine = engine
+		var audit []Event
+		r := Runner{Cluster: s, Record: func(e Event) error { audit = append(audit, e); return nil },
+			Confirm: func(context.Context, Review) string { t.Fatal("unreviewable plan reached prompt"); return "" }}
+		got, err := r.Run(t.Context(), req)
+		if err == nil || got.Status != "engine_failed" || len(audit) != 1 || !audit[0].valid() || audit[0].Engine != engine || audit[0].PlanID != got.PlanID || s.writes != 0 {
+			t.Fatalf("unsafe fallback: %+v %v %+v", got, err, audit)
 		}
 	}
 }

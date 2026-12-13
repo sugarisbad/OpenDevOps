@@ -19,11 +19,15 @@ const approvalWindow = 5 * time.Minute
 // Request is a dry run: validation never opens a file or contacts a cluster.
 type Request struct {
 	Target source.ScaleTarget `json:"target"`
+	Engine string             `json:"engine,omitempty"`
 	From   int                `json:"from"`
 	To     int                `json:"to"`
 }
 
 func (r Request) Validate() error {
+	if r.Engine != "" && r.Engine != "terraform" && r.Engine != "ansible" {
+		return errors.New("choose --engine terraform or ansible")
+	}
 	if err := source.ValidateScaleTarget(r.Target); err != nil {
 		return err
 	}
@@ -36,6 +40,7 @@ func (r Request) Validate() error {
 // Review is held in memory for one attempt. The approval callback gets a copy.
 type Review struct {
 	Request
+	source.ScaleEvidence
 	Before  source.ScaleState `json:"before"`
 	Expires time.Time         `json:"expires"`
 	Nonce   string            `json:"nonce"`
@@ -53,6 +58,7 @@ func (p Review) ID() string {
 }
 
 type Result struct {
+	source.ScaleEvidence
 	Status string `json:"status"`
 	PlanID string `json:"plan_id,omitempty"`
 }
@@ -69,9 +75,9 @@ type Runner struct {
 	now     func() time.Time
 }
 
-// Run never loads or executes a saved plan. A new review binds a one-time
+// Run never loads caller-supplied plans. A new review binds a one-time
 // approval to the observed UID, resourceVersion, replicas, target and expiry.
-func (r Runner) Run(ctx context.Context, req Request) (Result, error) {
+func (r Runner) Run(ctx context.Context, req Request) (result Result, runErr error) {
 	if err := req.Validate(); err != nil {
 		return Result{Status: "invalid"}, err
 	}
@@ -82,24 +88,40 @@ func (r Runner) Run(ctx context.Context, req Request) (Result, error) {
 		return Result{Status: "cancelled"}, ctx.Err()
 	}
 	before, readErr := r.Cluster.Get(ctx, req.Target)
-	review := Review{Request: req, Before: before, Expires: r.now().UTC().Add(approvalWindow), Nonce: rand.Text()}
-	result := Result{PlanID: review.ID()}
+	review := Review{Request: req, Before: before, Nonce: rand.Text()}
+	var plan *source.ScalePlan
+	if req.Engine != "" && readErr == nil && before.Replicas == req.From && before.UID != "" && before.ResourceVersion != "" {
+		plan, _ = source.PrepareScale(ctx, req.Engine, req.Target, before, req.To)
+		if plan != nil {
+			defer func() { runErr = errors.Join(runErr, plan.Close()) }()
+			review.ScaleEvidence = plan.Evidence()
+			r.Cluster = plan.Scaler()
+		}
+	}
+	review.Expires = r.now().UTC().Add(approvalWindow)
+	result = Result{PlanID: review.ID(), ScaleEvidence: review.ScaleEvidence}
 	if result.PlanID == "" {
 		return Result{Status: "invalid"}, errors.New("cannot identify change plan")
 	}
 	record := func(stage string) error {
 		result.Status = stage
-		return r.Record(Event{Time: r.now().UTC(), PlanID: result.PlanID, Stage: stage, From: req.From, To: req.To})
+		return r.Record(Event{Time: r.now().UTC(), PlanID: result.PlanID, Stage: stage, From: req.From, To: req.To, Engine: req.Engine})
 	}
 	abort := func(stage, reason string) (Result, error) {
 		err := record(stage)
 		return result, errors.Join(errors.New(reason), err)
+	}
+	if ctx.Err() != nil {
+		return abort("cancelled", "change cancelled before approval")
 	}
 	if readErr != nil || before.UID == "" || before.ResourceVersion == "" {
 		return abort("read_failed", "cannot read Deployment scale; check kubectl, target and access")
 	}
 	if before.Replicas != req.From {
 		return abort("stale", "current replicas do not match --from; review the target again")
+	}
+	if req.Engine != "" && plan == nil {
+		return abort("engine_failed", "cannot prepare "+req.Engine+" scale patch; check the engine and kubectl versions")
 	}
 	if err := record("prepared"); err != nil {
 		return result, err
@@ -120,7 +142,24 @@ func (r Runner) Run(ctx context.Context, req Request) (Result, error) {
 	if err := record("approved"); err != nil {
 		return result, err
 	}
+	if plan != nil {
+		if err := record("engine_started"); err != nil {
+			return result, err
+		}
+		err := plan.Execute(ctx)
+		switch {
+		case ctx.Err() != nil:
+			return abort("cancelled", "change cancelled before write")
+		case errors.Is(err, source.ErrScaleDrift):
+			return abort("stale", "reviewed inputs or tools changed; no write attempted")
+		case err != nil:
+			return abort("engine_failed", "engine execution or patch validation failed; no write attempted")
+		}
+	}
 	current, err := r.Cluster.Get(ctx, req.Target)
+	if errors.Is(err, source.ErrScaleDrift) {
+		return abort("stale", "kubectl changed; no write attempted")
+	}
 	if err != nil {
 		return abort("read_failed", "cannot recheck scale; no write attempted")
 	}
@@ -140,6 +179,9 @@ func (r Runner) Run(ctx context.Context, req Request) (Result, error) {
 	// Set also checks the exact state atomically on the server. An error may
 	// mean a lost response: never retry or compensate an unconfirmed write.
 	applied, err := r.Cluster.Set(ctx, req.Target, before, req.To)
+	if errors.Is(err, source.ErrScaleDrift) {
+		return abort("stale", "kubectl changed; no write attempted")
+	}
 	if err != nil || applied.UID != before.UID || applied.Replicas != req.To || applied.ResourceVersion == "" || applied.ResourceVersion == before.ResourceVersion {
 		return abort("write_uncertain", "scale write not confirmed; inspect the Deployment before any further changes")
 	}
@@ -152,7 +194,7 @@ func (r Runner) Run(ctx context.Context, req Request) (Result, error) {
 	auditErr = errors.Join(auditErr, record("verify_failed"))
 	// A successful read showing different state is evidence of another writer.
 	// Only compensate an unreadable result, with the *returned* version.
-	if err == nil || ctx.Err() != nil || auditErr != nil {
+	if err == nil || errors.Is(err, source.ErrScaleDrift) || ctx.Err() != nil || auditErr != nil {
 		skipped := record("rollback_skipped")
 		return result, errors.Join(errors.New("verification failed; rollback skipped, inspect current scale"), auditErr, skipped)
 	}

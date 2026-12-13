@@ -23,16 +23,22 @@ type Event struct {
 	Time   time.Time `json:"time"`
 	PlanID string    `json:"plan_id"`
 	Stage  string    `json:"stage"`
+	Engine string    `json:"engine,omitempty"`
 	From   int       `json:"from"`
 	To     int       `json:"to"`
 }
 
 func (e Event) valid() bool {
+	if e.Engine != "" && e.Engine != "terraform" && e.Engine != "ansible" {
+		return false
+	}
 	if e.Time.IsZero() || e.Time.Location() != time.UTC || !auditPlanID.MatchString(e.PlanID) ||
 		e.From < 1 || e.From > 100 || e.To < 1 || e.To > 100 {
 		return false
 	}
 	switch e.Stage {
+	case "engine_started", "engine_failed":
+		return e.Engine != ""
 	case "prepared", "declined", "expired", "approved", "stale", "read_failed",
 		"write_started", "write_uncertain", "applied", "verified", "verify_failed",
 		"rollback_started", "rolled_back", "rollback_uncertain", "rollback_skipped", "cancelled":

@@ -1,0 +1,25 @@
+---
+- name: Build a conditional Deployment scale patch
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    scale_patch:
+      - {op: test, path: /metadata/uid, value: "{{ scale_before.uid }}"}
+      - {op: test, path: /metadata/resourceVersion, value: "{{ scale_before.resource_version }}"}
+      - {op: test, path: /spec/replicas, value: "{{ scale_before.replicas }}"}
+      - {op: replace, path: /spec/replicas, value: "{{ scale_to }}"}
+  tasks:
+    - name: Validate scale preconditions
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - scale_before.uid is string and scale_before.uid is match('^[A-Za-z0-9._:-]{1,256}$')
+          - scale_before.resource_version is string and scale_before.resource_version is match('^[A-Za-z0-9._:-]{1,256}$')
+          - scale_before.replicas is integer and 1 <= scale_before.replicas <= 100
+          - scale_to is integer and 1 <= scale_to <= 100
+          - scale_before.replicas != scale_to
+
+    - name: Return the patch for verification
+      ansible.builtin.debug:
+        msg: "OPENDEVOPS_SCALE_PATCH:{{ 'check' if ansible_check_mode else 'execute' }}:{{ scale_patch | ansible.builtin.to_json | ansible.builtin.b64encode }}"

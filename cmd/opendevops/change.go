@@ -18,10 +18,12 @@ import (
 	"github.com/sugarisbad/OpenDevOps/internal/source"
 )
 
-const changeUsage = `Usage: opendevops change scale --context NAME --namespace NS --name DEPLOYMENT --from N --to N [--dry-run | --run] [--json]
+const changeUsage = `Usage: opendevops change scale --context NAME --namespace NS --name DEPLOYMENT --from N --to N [--engine terraform|ansible] [--dry-run | --run] [--json]
 
 Preview only by default. --run reads the live Deployment scale and requires
-approval of the exact change and its conditional rollback before writing.`
+approval of the exact change and its conditional rollback before writing.
+An optional engine runs a built-in local template to produce the scale patch.
+Only kubectl can submit the reviewed patch.`
 
 func runChange(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
@@ -36,6 +38,13 @@ func runChange(ctx context.Context, args []string, in io.Reader, out, stderr io.
 	fs.SetOutput(stderr)
 	fs.Usage = func() { fmt.Fprintln(stderr, changeUsage); fs.PrintDefaults() }
 	var req change.Request
+	fs.Func("engine", "prepare and execute a built-in terraform or ansible scale template", func(v string) error {
+		if req.Engine != "" || (v != "terraform" && v != "ansible") {
+			return errors.New("choose exactly one of terraform or ansible")
+		}
+		req.Engine = v
+		return nil
+	})
 	fs.StringVar(&req.Target.Context, "context", "", "explicit kubeconfig context")
 	fs.StringVar(&req.Target.Namespace, "namespace", "", "explicit namespace")
 	fs.StringVar(&req.Target.Name, "name", "", "Deployment name")
@@ -94,6 +103,9 @@ func runChange(ctx context.Context, args []string, in io.Reader, out, stderr io.
 		runErr = errors.Join(runErr, json.NewEncoder(out).Encode(r))
 	} else {
 		fmt.Fprintf(out, "OpenDevOps change | %s\n%s\n", r.Status, describeScale(req))
+		if r.InputSHA256 != "" {
+			fmt.Fprintln(out, describeEvidence(r.ScaleEvidence))
+		}
 		if r.PlanID != "" {
 			fmt.Fprintln(out, "Plan ID:", r.PlanID)
 		}
@@ -108,14 +120,26 @@ func runChange(ctx context.Context, args []string, in io.Reader, out, stderr io.
 }
 
 func describeScale(req change.Request) string {
-	return fmt.Sprintf("Context %q | Deployment %s/%s | desired replicas: %d -> %d", req.Target.Context, req.Target.Namespace, req.Target.Name, req.From, req.To)
+	desc := fmt.Sprintf("Context %q | Deployment %s/%s | desired replicas: %d -> %d", req.Target.Context, req.Target.Namespace, req.Target.Name, req.From, req.To)
+	if req.Engine != "" {
+		desc += "\nPatch engine: " + req.Engine + " (built-in template, local execution)"
+	}
+	return desc
+}
+
+func describeEvidence(e source.ScaleEvidence) string {
+	return fmt.Sprintf("Engine version %s | kubectl %s\nInputs SHA-256: %s\nWorkspace SHA-256: %s", e.ToolVersion, e.KubectlVersion, e.InputSHA256, e.WorkspaceSHA256)
 }
 
 func approveScale(ctx context.Context, p change.Review, in io.Reader, stderr io.Writer) string {
+	description := describeScale(p.Request)
+	if p.Engine != "" {
+		description += "\n" + describeEvidence(p.ScaleEvidence)
+	}
 	_, err := fmt.Fprintf(stderr, `%s
 UID %q | resourceVersion %q | expires %s
 Verify desired replicas only. If the verification read fails, attempt to restore %d replicas only at the exact post-write version.
-Type approve %s to continue: `, describeScale(p.Request), p.Before.UID, p.Before.ResourceVersion, p.Expires.Format(time.RFC3339), p.From, p.ID())
+Type approve %s to continue: `, description, p.Before.UID, p.Before.ResourceVersion, p.Expires.Format(time.RFC3339), p.From, p.ID())
 	if err != nil {
 		return ""
 	}

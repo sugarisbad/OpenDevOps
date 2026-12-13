@@ -114,6 +114,11 @@
       "properties": {
         "command": { "const": "change" },
         "operation": { "const": "scale-deployment" },
+        "engine": { "enum": ["terraform", "ansible"] },
+        "tool_version": { "type": "string", "pattern": "^[12]\\.[0-9]+\\.[0-9]+$" },
+        "kubectl_version": { "type": "string", "pattern": "^v1\\.[0-9]+\\.[0-9]+([-+][A-Za-z0-9.-]+)?$" },
+        "input_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "workspace_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "target": {
           "type": "object",
           "required": ["context", "namespace", "name"],
@@ -129,7 +134,7 @@
           "description": "Last reported stage. An audit failure can stop execution at an intermediate stage.",
           "enum": [
             "preview", "invalid", "cancelled", "read_failed", "stale", "prepared",
-            "expired", "declined", "approved", "write_started", "write_uncertain",
+            "expired", "declined", "approved", "engine_started", "engine_failed", "write_started", "write_uncertain",
             "verified", "rollback_skipped", "rollback_started", "rollback_uncertain", "rolled_back"
           ]
         },

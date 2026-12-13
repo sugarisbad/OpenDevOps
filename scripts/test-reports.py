@@ -95,8 +95,12 @@ def check(executable, sandbox):
 
     report(["terraform", "--file", "examples/terraform.json"])
     report(["opentofu", "--file", "examples/iac/opentofu.json"])
-    report(["change", "scale", "--context", "lab", "--namespace", "staging",
-            "--name", "checkout", "--from", "2", "--to", "3"])
+    scale = ["change", "scale", "--context", "lab", "--namespace", "staging",
+             "--name", "checkout", "--from", "2", "--to", "3"]
+    preview = report(scale)
+    for engine in ("terraform", "ansible"):
+        if report([*scale, "--engine", engine]) != {**preview, "engine": engine}:
+            raise ValueError("Unexpected engine preview")
     report(["checklist", "--version", "v1.2.3", "--file", "examples/deployment.diff"])
     report(["plan", "--context", "dev", "Check Kubernetes"])
     report(["plan", "--snapshots", "examples/rollout", "--namespace", "staging",

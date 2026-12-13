@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0
+
+- Add [Terraform and Ansible execution](docs/changes.md#terraform-and-ansible-execution) to `change scale`. Choose an optional engine to generate the conditional patch for a single Kubernetes Deployment. Both use built-in local templates.
+- Bind approval to the reviewed target, live state, inputs, workspace and tool versions. Reject drift and unexpected output before submitting the patch. Record the engine in the redacted audit trail and guard recovery with the confirmed post-write version.
+- Preview both engines offline on every supported platform. See [installation](docs/support.md) and [upgrade and rollback](docs/migration.md).
+
 ## 1.6.0
 
 - Add [Linux diagnostics over SSH](docs/ssh.md) to read-only plans, chat and agent investigations. Require an explicit non-root account, identity file and verified host key before remote collection.

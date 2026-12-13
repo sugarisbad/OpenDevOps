@@ -24,7 +24,9 @@ type ScaleState struct {
 }
 
 // Scaler accesses the deployments.apps scale subresource through kubectl.
-type Scaler struct{}
+type Scaler struct {
+	plan *ScalePlan
+}
 
 func validScaleText(s string) bool {
 	return s != "" && utf8.ValidString(s) && strings.TrimSpace(s) == s && strings.IndexFunc(s, unicode.IsControl) < 0
@@ -50,24 +52,58 @@ func ValidateScaleTarget(t ScaleTarget) error {
 }
 
 // Get reads spec.replicas, which can differ from the current status count.
-func (Scaler) Get(ctx context.Context, t ScaleTarget) (ScaleState, error) {
+func (s Scaler) Get(ctx context.Context, t ScaleTarget) (ScaleState, error) {
+	if s.plan != nil && (t != s.plan.target || !s.plan.client.matches("kubectl")) {
+		return ScaleState{}, ErrScaleDrift
+	}
 	return runScale(ctx, t, nil)
 }
 
 // Set sends a single conditional patch. A failed write may have reached the API;
 // callers must check the live state before considering another change.
-func (Scaler) Set(ctx context.Context, t ScaleTarget, before ScaleState, replicas int) (ScaleState, error) {
+func (s Scaler) Set(ctx context.Context, t ScaleTarget, before ScaleState, replicas int) (ScaleState, error) {
+	patch, err := scalePatch(before, replicas)
+	if err != nil {
+		return ScaleState{}, err
+	}
+	if p := s.plan; p != nil {
+		if t != p.target || !p.client.matches("kubectl") {
+			return ScaleState{}, ErrScaleDrift
+		}
+		switch {
+		case before == p.before && replicas == p.to && p.executed:
+			patch = p.patch
+		case before == p.applied && replicas == p.before.Replicas:
+			// Recovery uses a new patch bound to the confirmed response.
+		default:
+			return ScaleState{}, ErrScaleDrift
+		}
+	}
+	after, err := runScale(ctx, t, patch)
+	if err != nil {
+		return ScaleState{}, err
+	}
+	if after.UID != before.UID || after.ResourceVersion == before.ResourceVersion || after.Replicas != replicas {
+		return ScaleState{}, errors.New("unexpected scale result; verify the live deployment before another change")
+	}
+	if p := s.plan; p != nil && before == p.before {
+		p.applied = after
+	}
+	return after, nil
+}
+
+func scalePatch(before ScaleState, replicas int) ([]byte, error) {
 	if !validScaleText(before.UID) || !validScaleText(before.ResourceVersion) {
-		return ScaleState{}, errors.New("read the deployment scale first to obtain its UID and resource version")
+		return nil, errors.New("read the deployment scale first to obtain its UID and resource version")
 	}
 	if before.Replicas < 1 || before.Replicas > 100 || replicas < 1 || replicas > 100 {
-		return ScaleState{}, errors.New("current and requested replica counts must both be between 1 and 100")
+		return nil, errors.New("current and requested replica counts must both be between 1 and 100")
 	}
 	if before.Replicas == replicas {
-		return ScaleState{}, errors.New("choose a replica count different from the current count")
+		return nil, errors.New("choose a replica count different from the current count")
 	}
 
-	patch, err := json.Marshal([]struct {
+	return json.Marshal([]struct {
 		Op    string `json:"op"`
 		Path  string `json:"path"`
 		Value any    `json:"value"`
@@ -77,17 +113,6 @@ func (Scaler) Set(ctx context.Context, t ScaleTarget, before ScaleState, replica
 		{"test", "/spec/replicas", before.Replicas},
 		{"replace", "/spec/replicas", replicas},
 	})
-	if err != nil {
-		return ScaleState{}, errors.New("cannot prepare the scale patch; check the scale inputs")
-	}
-	after, err := runScale(ctx, t, patch)
-	if err != nil {
-		return ScaleState{}, err
-	}
-	if after.UID != before.UID || after.ResourceVersion == before.ResourceVersion || after.Replicas != replicas {
-		return ScaleState{}, errors.New("unexpected scale result; verify the live deployment before another change")
-	}
-	return after, nil
 }
 
 func runScale(ctx context.Context, t ScaleTarget, patch []byte) (ScaleState, error) {

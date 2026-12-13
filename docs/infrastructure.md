@@ -2,6 +2,8 @@
 
 The examples below run from a checkout with `opendevops` on `PATH`. They use synthetic inputs and work offline. Every direct command accepts `--file -` for standard input, `--json` for machine-readable output, and `--fail-on-finding` to return `1` when a rule matches. Invalid input and unavailable tools return `2`. Each input is limited to 2 MiB.
 
+For execution of a built-in scale template, use [controlled changes](changes.md#terraform-and-ansible-execution). The reports below cannot be submitted for execution.
+
 ## Compare Terraform and OpenTofu
 
 ```sh
