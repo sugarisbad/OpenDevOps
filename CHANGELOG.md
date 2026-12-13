@@ -6,6 +6,8 @@
 - Use the same path selection for diagnostics, login, fixes, scaling and engine identity checks. Stale overrides stop that tool instead of switching executables.
 - Publish a [feature inventory](docs/features.md), [CLI reference](docs/manual.md), [task recipes](docs/how-to.md) and [tool guide](docs/tools.md) in English and Russian. [Документация на русском](docs/features.ru.md).
 
+[v2.2.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.2.0) passed [CI and first-run terminal setup](https://github.com/sugarisbad/OpenDevOps/actions/runs/49128898336), [five native upgrades from v2.1.0 and Git path selection](https://github.com/sugarisbad/OpenDevOps/actions/runs/49128917365), [both Debian upgrades](https://github.com/sugarisbad/OpenDevOps/actions/runs/49129725024), [Kubernetes with a kubectl override](https://github.com/sugarisbad/OpenDevOps/actions/runs/49128898454), [MCP](https://github.com/sugarisbad/OpenDevOps/actions/runs/49128898350) and [SSH](https://github.com/sugarisbad/OpenDevOps/actions/runs/49128898505). The Go module and all nine downloads were verified.
+
 ## 2.1.0
 
 - Start 24 guided dialogs from English or Russian chat, including team investigations, incidents, CI reports, release checklists, Deployment scaling, Dockerfile fixes and session management. See [English](docs/workflows.md) or [Русский](docs/workflows.ru.md).

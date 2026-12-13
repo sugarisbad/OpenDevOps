@@ -92,6 +92,8 @@ On Linux, build `go build -o opendevops ./cmd/opendevops` and run `python3 scrip
 
 Discovery only checks files. This is not a compatibility test for every client version or an authentication check for a user's cluster or cloud account.
 
+**v2.2.0 results:** [Linux terminal setup](https://github.com/sugarisbad/OpenDevOps/actions/runs/49128898336), [five native installations and upgrades](https://github.com/sugarisbad/OpenDevOps/actions/runs/49128917365) and [three chat scale scenarios using a kubectl override in kind](https://github.com/sugarisbad/OpenDevOps/actions/runs/49128898454) passed. On Windows, a Helm stand-in under a path containing spaces produced a failed-release finding. Moving the file invalidated the override; resetting the path restored discovery.
+
 ## Conversational workflows
 
 Run `go test -count=1 -run 'Workflow|ChatScale|ChatReport|ChatFix|ChatSettings' ./internal/planner ./internal/advisor ./cmd/opendevops`. [Bilingual cases](../internal/planner/workflows_test.go) exercise 24 dialog names and unrelated or negated phrases. The [CLI tests](../cmd/opendevops/chat_workflows_test.go) check that explicit fields override prose, snapshot chats block scaling, and an inspection cannot escalate to a dialog on a later turn. The provider tests reject mixed, duplicate and parameter-bearing proposals.
