@@ -1,6 +1,6 @@
 # OpenDevOps roadmap
 
-**Current release: [v1.8.0 — Tested Dockerfile fixes and draft pull requests](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.8.0).** See [acceptance results](CHANGELOG.md), [supported platforms](docs/support.md) and the [v1 compatibility contract](docs/compatibility.md). Next: [multi-agent coordination and MCP](https://github.com/sugarisbad/OpenDevOps/issues/16).
+**Current release: [v1.9.0 — Specialist teams and MCP diagnostics](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.9.0).** See [acceptance results](CHANGELOG.md), [supported platforms](docs/support.md) and the [v1 compatibility contract](docs/compatibility.md). Next: [end-to-end AI DevOps workflows](https://github.com/sugarisbad/OpenDevOps/issues/17).
 
 Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones) to find a release. Each tracking issue has an editable task list. Check off work there as it merges and update this list at release time. Versions indicate intended order, not deadlines.
 
@@ -16,7 +16,7 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 | 1.6.0 | [Shipped: Linux diagnostics over SSH](docs/ssh.md) | [#13](https://github.com/sugarisbad/OpenDevOps/issues/13) · Verified hosts and typed service, disk and resource checks |
 | 1.7.0 | [Shipped: Terraform and Ansible execution for Deployment scaling](docs/changes.md#terraform-and-ansible-execution) | [#14](https://github.com/sugarisbad/OpenDevOps/issues/14) · Reviewed inputs, approval, guarded execution and recovery |
 | 1.8.0 | [Shipped: Dockerfile fixes and draft pull requests](docs/fixes.md) | [#15](https://github.com/sugarisbad/OpenDevOps/issues/15) · Test local patches and publish after review |
-| 1.9.0 | Multi-agent coordination and MCP | [#16](https://github.com/sugarisbad/OpenDevOps/issues/16) · Specialist roles, tool permissions and budgets |
+| 1.9.0 | [Shipped: specialist teams and MCP diagnostics](docs/team.md) | [#16](https://github.com/sugarisbad/OpenDevOps/issues/16) · Specialist roles, tool permissions and budgets |
 | 2.0.0 | AI DevOps platform | [#17](https://github.com/sugarisbad/OpenDevOps/issues/17) · End-to-end investigation, reviewed remediation and recovery |
 
 ## Shipped · [v0.1.0 — Local review and diagnostics](https://github.com/sugarisbad/OpenDevOps/releases/tag/v0.1.0)

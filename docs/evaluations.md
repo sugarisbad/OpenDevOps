@@ -84,6 +84,14 @@ The [native installation test](../scripts/test-install.py) checks that a default
 
 A Windows smoke test used v1.2.0 to configure the local server above in a temporary profile. The v1.3.0 candidate saved an offline investigation of `Почему упал деплой?` and resumed it in a separate process. Qwen answered `Which historical findings should I recheck?` with only `Prioritize read-only verification.` (136 input and 7 output tokens). This verified the connection but gave no finding-specific advice. A confirmed offline `/rerun` showed `HELM001`, `POD001` and `POD003` each at `1 -> 1`. The saved provider configuration remained byte-identical.
 
+## Specialist teams and MCP
+
+The [v1.9.0 native suite](https://github.com/sugarisbad/OpenDevOps/actions/runs/49118752765) ran team refusal and replay on five targets using rollout, telemetry and Linux snapshots. The [CLI tests](../cmd/opendevops/team_test.go) pair a `deployed` Helm status with pod failures and check both the conflict count and the OBS003 match. A loopback model stub checks that separate specialist requests do not receive each other's counts, replies or resource identifiers. A missing pod snapshot preserves independent findings and prevents model calls.
+
+The [official Python SDK test](https://github.com/sugarisbad/OpenDevOps/actions/runs/49118679371) uses `mcp==1.30.0` and synthetic snapshots. It checks tool discovery, exact aggregate results, invalid and cross-role requests, and shared budget exhaustion. [Go tests](../internal/mcp/server_test.go) cover protocol negotiation, malformed messages, cancellation and bounds. Reproduce the client check in a Python 3.12 virtual environment with `python -m pip install mcp==1.30.0` and `python scripts/test-mcp.py PATH_TO_OPENDEVOPS`.
+
+Additional Windows release checks exercised 18 snapshot checks across five MCP roles using protocol `2025-11-25`. A local llama.cpp server with Qwen2.5 0.5B Instruct returned two separate explanations for rollout and Linux specialists. This confirms local integration, not the accuracy of generated advice or OpenAI availability.
+
 ## Dockerfile fixes and draft pull requests
 
 The [v1.8.0 native checks](https://github.com/sugarisbad/OpenDevOps/actions/runs/49115566804) used [disposable Git repositories](../scripts/fix_fixture.py) on five targets. Each had different committed, staged and unstaged Dockerfiles. The CLI selected the committed line, tested the patch on a private copy and left the checkout and index intact. These tests use a synthetic digest and do not build or pull an image.

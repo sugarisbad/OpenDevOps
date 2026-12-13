@@ -6,6 +6,8 @@
 - Add [`mcp --serve`](docs/team.md#connect-an-mcp-client) for typed, snapshot-only diagnostics over stdio. Return aggregate counts and enforce per-tool grants, cancellation and session limits.
 - Extend the [v1 report schema](docs/schema/report-v1.json) and native acceptance suite. Add an [official Python MCP client check](.github/workflows/mcp-integration.yml).
 
+[v1.9.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.9.0) passed [CI](https://github.com/sugarisbad/OpenDevOps/actions/runs/49118679290), [MCP client integration](https://github.com/sugarisbad/OpenDevOps/actions/runs/49118679371), [12 report commands and five native install, upgrade and team tests](https://github.com/sugarisbad/OpenDevOps/actions/runs/49118752765), [both Debian targets](https://github.com/sugarisbad/OpenDevOps/actions/runs/49119104804), [SSH](https://github.com/sugarisbad/OpenDevOps/actions/runs/49118679278) and [Terraform, Ansible and Kubernetes integration](https://github.com/sugarisbad/OpenDevOps/actions/runs/49118679351). See [team and MCP evaluation scope](docs/evaluations.md#specialist-teams-and-mcp).
+
 ## 1.8.0
 
 - Add [`fix`](docs/fixes.md) for `IMG001` on a Dockerfile `FROM …:latest` line. Select a local branch, file, line and verified SHA-256 digest. Test the proposal on a private copy and export the unified diff with `--patch` or the report with `--json`.
