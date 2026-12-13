@@ -2,11 +2,11 @@
 
 [Knowledge base](README.md) · [Установка на русском](how-to.ru.md#установка)
 
-Replace the previous v2 binary as below. The Go path stays on `/v2`. Live [cluster provisioning](provision.md) and [application deployment](platform.md) use the `stacks/` and `platforms/` directories respectively. Protect these journals and any kubeconfigs when backing up the configuration.
+Replace the previous v2 binary as below. The Go path stays on `/v2`. Live [cluster provisioning](provision.md), [application deployment](platform.md) and [monitoring setup](observe.md) use `stacks/`, `platforms/` and `observability/` respectively. Protect these journals and any kubeconfigs when backing up the configuration.
 
 **No configuration migration is required.** v2 preserves existing CLI flags, exit codes and JSON report fields. Use the same OS account and leave your preferences (`config.json`), audit log (`changes.jsonl`) and [session snapshots](sessions.md) (`sessions/`) in their [existing directory](setup.md#cloud-authentication). Saved keys stay in the OS credential store. You can skip the setup wizard.
 
-For Go installs, add `/v2` to the module path. The executable is still named `opendevops`. [Delivery and rollout](delivery.md) add command variants to [report-v1.json](schema/report-v1.json). Consumers should select reports by `command`. Existing reports still validate against the same schema.
+For Go installs, add `/v2` to the module path. The executable is still named `opendevops`. [Monitoring and maintenance](observe.md) add `observe` and `ops` variants to [report-v1.json](schema/report-v1.json). Consumers should select reports by `command`. Existing reports still validate against the same schema.
 
 ## Before replacing the CLI
 
@@ -37,13 +37,13 @@ echo 'Warning: ImagePullBackOff' | opendevops diagnose --file - --json --fail-on
 
 Expect `opendevops 2.6.0` and the same configuration path, saved defaults and key source as before. Status does not check the key. The last command deliberately returns **1** with `POD002` in `findings`. Check `$?` in Bash/zsh or `$LASTEXITCODE` in PowerShell immediately afterward. Omit `--fail-on-finding` for exit `0` with the same finding.
 
-To check the new command without credentials, try the [offline incident preview](automation.md#preview-an-incident). Expect `command: incident`, `status: preview` and exit `0`.
+To check maintenance planning without credentials, run `opendevops ops --kubeconfig ABS --context lab --json` with an absolute local path in place of `ABS`. The file need not exist for a preview. Expect `"command":"ops"`, `"status":"preview"` and exit `0`.
 
 For automation, compare a saved sample with the [CLI contract](compatibility.md) and [report schema](schema/report-v1.json). Parse JSON from stdout and keep stderr separate. Treat exit `2` as an error even if stdout contains a report.
 
 ## Roll back to a previous v2 release
 
-Finish any active infrastructure change first. Downgrading does not remove cloud resources or stop charges. Keep a verified copy of the newer executable and your private stack files for recovery or teardown. Versions before v2.4 cannot resume cluster provisioning; versions before v2.5 cannot resume application deployment.
+Finish any active infrastructure change first. Downgrading does not remove cloud resources or stop charges. Keep a verified copy of the newer executable and your private stack files for recovery or teardown. Versions before v2.4 cannot resume cluster provisioning; versions before v2.5 cannot resume application deployment; versions before v2.7 cannot resume monitoring setup.
 
 Use the [checksums for the previous release](https://github.com/sugarisbad/OpenDevOps/releases) and the same installation method with its version in the tag and package filename. For Debian use `sudo apt install --allow-downgrades "./$file"` after verification. Repeat the offline check and confirm that the previous version is active.
 
