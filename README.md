@@ -1,6 +1,6 @@
 # OpenDevOps
 
-**English** · [Русский](README.ru.md) · [Knowledge base](docs/README.md) · [CLI reference](docs/manual.md) · [Download v2.5.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.5.0)
+**English** · [Русский](README.ru.md) · [Knowledge base](docs/README.md) · [CLI reference](docs/manual.md) · [Download v2.6.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.6.0)
 
 [![CI](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml/badge.svg)](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
@@ -11,19 +11,19 @@ Ask in English or Russian, review the proposed checks, then collect evidence fro
 
 ## Install
 
-Choose a [v2.5.0 download and checksum](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.5.0). The platform guides include SHA-256 verification. No Go installation is needed for these downloads.
+Choose a [v2.6.0 download and checksum](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.6.0). The platform guides include SHA-256 verification. No Go installation is needed for these downloads.
 
 | Installation guide | Downloads |
 |---|---|
-| [Windows](docs/support.md#windows-amd64) | [x64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0/opendevops-windows-amd64.exe) |
-| [macOS](docs/support.md#macos) | [Apple silicon](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0/opendevops-darwin-arm64) · [Intel](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0/opendevops-darwin-amd64) |
-| [Debian / Ubuntu](docs/linux.md#debian-and-ubuntu) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0/opendevops_2.5.0_amd64.deb) · [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0/opendevops_2.5.0_arm64.deb) |
-| [Standalone Linux](docs/linux.md#standalone-binary-no-root-required) | [x86-64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0/opendevops-linux-amd64) · [ARM64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.5.0/opendevops-linux-arm64) |
+| [Windows](docs/support.md#windows-amd64) | [x64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.6.0/opendevops-windows-amd64.exe) |
+| [macOS](docs/support.md#macos) | [Apple silicon](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.6.0/opendevops-darwin-arm64) · [Intel](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.6.0/opendevops-darwin-amd64) |
+| [Debian / Ubuntu](docs/linux.md#debian-and-ubuntu) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.6.0/opendevops_2.6.0_amd64.deb) · [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.6.0/opendevops_2.6.0_arm64.deb) |
+| [Standalone Linux](docs/linux.md#standalone-binary-no-root-required) | [x86-64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.6.0/opendevops-linux-amd64) · [ARM64](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.6.0/opendevops-linux-arm64) |
 
 With **Go 1.26+** and your Go binary directory on `PATH`, you can instead run:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.5.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.6.0
 ```
 
 Check `opendevops version`. See [build from source or run in Docker](docs/how-to.md#get-the-examples) and [upgrade or roll back](docs/migration.md).
@@ -46,7 +46,7 @@ Ask `Set up monitoring` for a test stack with a Grafana dashboard, or `Plan clus
 
 ## Try it offline
 
-Extract the [v2.5.0 source ZIP](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.5.0.zip) or use your checkout. In the directory containing [examples/](examples/), run:
+Extract the [v2.6.0 source ZIP](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.6.0.zip) or use your checkout. In the directory containing [examples/](examples/), run:
 
 ```sh
 opendevops plan --snapshots examples/rollout --namespace staging --run "Why did my deployment fail?"

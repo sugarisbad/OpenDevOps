@@ -8,6 +8,8 @@
 
 - [Prepare delivery from Git](docs/delivery.md) with a Dockerfile, GitHub Actions or GitLab CI, Helm or Kustomize, and Argo CD or Flux. Review a separate [image rollout](docs/delivery.md#4-roll-out-one-image-directly) with guarded recovery. [Инструкция на русском](docs/delivery.ru.md).
 
+[v2.6.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.6.0) passed [two disposable Kubernetes jobs](https://github.com/sugarisbad/OpenDevOps/actions/runs/49143187284), including HTTP checks after conditional recovery. [Downloads, package checks and remaining live acceptance](https://github.com/sugarisbad/OpenDevOps/issues/36#issuecomment-7677445791).
+
 ## 2.5.0
 
 - [Deploy a pinned application](docs/platform.md) into a Kubernetes namespace with optional ingress, ExternalDNS, TLS references, autoscaling, a database and a CSI volume snapshot. A local journal supports create-only recovery. [Инструкция на русском](docs/platform.ru.md).

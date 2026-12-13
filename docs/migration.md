@@ -1,4 +1,4 @@
-# Upgrade to v2.5.0
+# Upgrade to v2.6.0
 
 [Knowledge base](README.md) · [Установка на русском](how-to.ru.md#установка)
 
@@ -20,10 +20,10 @@ Starting with v1.1, a bare terminal launch opens [chat](chat.md); run `opendevop
 
 | Current installation | Action |
 |---|---|
-| Debian / Ubuntu package | Follow the [Linux package instructions](linux.md#debian-and-ubuntu) for `opendevops_2.5.0_ARCH.deb`. Verify against `SHA256SUMS-deb` and install over the existing package with APT. |
-| Standalone Linux | Repeat the [standalone install](linux.md#standalone-binary-no-root-required) for v2.5.0 in the original directory. |
+| Debian / Ubuntu package | Follow the [Linux package instructions](linux.md#debian-and-ubuntu) for `opendevops_2.6.0_ARCH.deb`. Verify against `SHA256SUMS-deb` and install over the existing package with APT. |
+| Standalone Linux | Repeat the [standalone install](linux.md#standalone-binary-no-root-required) for v2.6.0 in the original directory. |
 | Standalone macOS or Windows | Run the [macOS](support.md#macos) or [Windows](support.md#windows-amd64) block. Adjust the destination if your old copy is elsewhere. Both blocks verify `SHA256SUMS` before replacement. |
-| Go | With Go 1.26.0+, run `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.5.0` using the same `GOBIN`. |
+| Go | With Go 1.26.0+, run `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.6.0` using the same `GOBIN`. |
 
 ## Verify offline
 
@@ -35,7 +35,7 @@ opendevops setup --status
 echo 'Warning: ImagePullBackOff' | opendevops diagnose --file - --json --fail-on-finding
 ```
 
-Expect `opendevops 2.5.0` and the same configuration path, saved defaults and key source as before. Status does not check the key. The last command deliberately returns **1** with `POD002` in `findings`. Check `$?` in Bash/zsh or `$LASTEXITCODE` in PowerShell immediately afterward. Omit `--fail-on-finding` for exit `0` with the same finding.
+Expect `opendevops 2.6.0` and the same configuration path, saved defaults and key source as before. Status does not check the key. The last command deliberately returns **1** with `POD002` in `findings`. Check `$?` in Bash/zsh or `$LASTEXITCODE` in PowerShell immediately afterward. Omit `--fail-on-finding` for exit `0` with the same finding.
 
 To check the new command without credentials, try the [offline incident preview](automation.md#preview-an-incident). Expect `command: incident`, `status: preview` and exit `0`.
 
