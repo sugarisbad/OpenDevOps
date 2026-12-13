@@ -14,6 +14,8 @@ Local checks need no API key. Press **Enter** to skip an optional prompt or keep
 
 The wizard hides key input and uses `go-keyring` to save the key in Windows Credential Manager, macOS Keychain or Linux Secret Service. `OPENAI_API_KEY` takes priority over the saved key and still applies after `--remove-key`.
 
+To replace a saved key, unset `OPENAI_API_KEY` in the current shell, run `opendevops setup` and enter the new key at the hidden prompt. If the credential store is unavailable, skip this prompt and use the environment variable. There is no plaintext fallback.
+
 Run `opendevops check-api` to verify access to model metadata. It sends no prompt, generates no tokens and **does not test credits** or permission to generate responses.
 
 ## Cloud authentication
@@ -22,6 +24,8 @@ Optionally enter an AWS profile name or Google Cloud project ID. Never enter clo
 
 - AWS: `aws configure sso --profile NAME`
 - Google Cloud: `gcloud auth login --project=ID`
+
+AWS SSO setup can create or update an AWS CLI profile. If your profile already exists, decline configuration. To renew an expired SSO session, run `aws sso login --profile NAME`. For other AWS credential types, configure the profile in the AWS CLI first and select its name here. Google Cloud sign-in opens the provider's normal login flow and may change your active gcloud account.
 
 Saved defaults apply only to authentication plugins used by `kubectl` and Helm. `AWS_PROFILE` or `AWS_DEFAULT_PROFILE` overrides the saved AWS profile; `CLOUDSDK_CORE_PROJECT` overrides the saved Google Cloud project. OpenDevOps adds no cloud management commands.
 

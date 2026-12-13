@@ -19,6 +19,12 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 - [x] Summarize a Terraform plan from JSON.
 - [x] Test cancellation and partial failures offline.
 
+## Shipped · [v0.2.1 — First-run setup](https://github.com/sugarisbad/OpenDevOps/releases/tag/v0.2.1)
+
+- [x] Offer optional OpenAI, AWS and Google Cloud setup on the first interactive launch.
+- [x] Support hidden key entry, OS credential storage and environment overrides.
+- [x] Keep automated workflows noninteractive and test the wizard in a Linux terminal.
+
 ## Next · [v0.3.0 — Infrastructure as code and GitOps](https://github.com/sugarisbad/OpenDevOps/milestone/3) · [Track #2](https://github.com/sugarisbad/OpenDevOps/issues/2)
 
 - [ ] Compare Terraform and OpenTofu actions without exposing sensitive values.
