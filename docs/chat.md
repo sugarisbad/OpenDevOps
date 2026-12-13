@@ -2,7 +2,7 @@
 
 **Guided dialogs in v2.1:** [English examples](workflows.md) · [Примеры на русском](workflows.ru.md). Type `/do` to list dialogs or `/do NAME` to open one directly. For example, `/do scale` requests the target, expected count and new count locally, then offers a live review. The separate exact approval still applies.
 
-Run `opendevops` in a terminal to start chat after optional first-run setup. `opendevops chat` goes straight to the prompt. With no arguments, CI and redirected streams still get help. For a single turn, quote the request as one argument:
+Run `opendevops` in a terminal to start chat after optional first-run setup. `opendevops chat` offers [tool discovery](tools.md) once and skips provider setup. With no arguments, CI and redirected streams still get help. For a single turn, quote the request as one argument:
 
 ```sh
 opendevops "Check my containers"

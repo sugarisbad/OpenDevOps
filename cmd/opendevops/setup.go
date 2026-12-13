@@ -15,10 +15,15 @@ import (
 )
 
 const setupUsage = `Usage: opendevops setup [--status | --remove-key]
+       opendevops setup --tools
+       opendevops setup --tool NAME --path ABSOLUTE_PATH
+       opendevops setup --tool NAME --reset
        opendevops setup --provider local --model ID [--url http://127.0.0.1:11434/v1]
        opendevops setup --provider offline|openai
 
-Run setup in a terminal to change your OpenAI key, AWS profile or Google Cloud project.
+Run setup in a terminal to configure optional tools, OpenAI, AWS and Google Cloud.
+--tools       List local executable paths without running them.
+--tool        Save an absolute executable path or reset to automatic discovery.
 --status      Show settings without revealing credentials or contacting providers.
 --remove-key  Delete the OpenAI key from the OS credential store.`
 
@@ -55,6 +60,9 @@ func interactive(in io.Reader, out, stderr io.Writer) bool {
 }
 
 func setup(ctx context.Context, args []string, auto bool, in io.Reader, out, stderr io.Writer) error {
+	if len(args) > 0 && (args[0] == "--tools" || args[0] == "--tool") {
+		return toolOptions(args, out)
+	}
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 		fmt.Fprintln(out, setupUsage)
 		return nil
@@ -81,9 +89,6 @@ func setup(ctx context.Context, args []string, auto bool, in io.Reader, out, std
 	}
 	if err != nil {
 		return err
-	}
-	if auto && exists {
-		return nil
 	}
 	if len(args) > 0 {
 		if args[0] != "--status" {
@@ -121,7 +126,16 @@ func setup(ctx context.Context, args []string, auto bool, in io.Reader, out, std
 		return nil
 	}
 	if !interactive(in, out, stderr) {
+		if auto {
+			return nil
+		}
 		return errors.New("setup requires an interactive terminal; use environment variables in CI")
+	}
+	if err := setupTools(ctx, in, stderr, auto); err != nil {
+		return err
+	}
+	if auto && exists {
+		return nil
 	}
 	fd := int(in.(*os.File).Fd())
 	w := wizard{

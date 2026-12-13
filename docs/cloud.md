@@ -25,7 +25,7 @@ Review the six checks and type `yes`. Expect `CLOUD001` for AWS, Azure, Yandex C
 
 ## Live access and permissions
 
-Install the selected CLI on `PATH` and sign in through that CLI. Replace `--cloud-snapshots` and its directory with both scope flags for each requested provider. For example, with an AWS profile named `inventory`:
+Install the selected CLI, check its [resolved path](tools.md) and sign in through that CLI. Replace `--cloud-snapshots` and its directory with both scope flags for each requested provider. For example, with an AWS profile named `inventory`:
 
 ```sh
 opendevops plan --aws-profile inventory --aws-region us-east-1 --run "Check AWS"

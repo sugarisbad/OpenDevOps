@@ -61,7 +61,11 @@ func fixGit(ctx context.Context, dir, input string, args ...string) (string, err
 		"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
 		"-c", "core.autocrlf=false", "-c", "core.attributesFile=/dev/null",
 	}
-	cmd := exec.CommandContext(ctx, "git", append(options, args...)...)
+	path, err := executable("git")
+	if err != nil {
+		return "", err
+	}
+	cmd := exec.CommandContext(ctx, path, append(options, args...)...)
 	cmd.Dir = dir
 	cmd.Env = []string{
 		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_ATTR_NOSYSTEM=1",
@@ -73,7 +77,7 @@ func fixGit(ctx context.Context, dir, input string, args ...string) (string, err
 	var out buffer
 	cmd.Stdout = &out
 	// Discard stderr: Git diagnostics may contain paths, source lines or credentials.
-	err := cmd.Run()
+	err = cmd.Run()
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}

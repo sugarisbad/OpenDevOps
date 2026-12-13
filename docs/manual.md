@@ -1,0 +1,451 @@
+# OpenDevOps CLI reference · v2.2.0
+
+**English** · [Русский](manual.ru.md) · [Feature inventory](features.md) · [How-to guides](how-to.md) · [Chat walkthroughs](workflows.md) · [External tools](tools.md)
+
+Use a **direct command** for a known input, **`plan`** to preview a set of checks, or **`chat`** to work interactively. **`team`** runs checks in parallel by specialty. **`incident`** compares a Deployment's desired replica count with an operator-supplied target and can open a separate change review.
+
+## Contents
+
+- [Invocation, help and version](#invocation) · [Confirmation and access](#confirmation-and-access)
+- [Configuration](#configuration): [setup](#setup) · [models](#models) · [check-api](#check-api) · [Files and environment](#files-and-environment)
+- [Conversation](#chat): [chat and slash commands](#chat) · [Agent mode](#agent-mode) · [sessions and history](#sessions)
+- [Direct reports](#direct-reports): [review](#review) · [diagnose](#diagnose) · [ci](#ci) · [checklist](#checklist) · [terraform and opentofu](#terraform-and-opentofu) · [ansible](#ansible) · [gitops](#gitops)
+- [Investigations](#plan): [plan](#plan) · [Check catalog](#check-catalog) · [Target flags and snapshots](#target-flags-and-snapshots) · [Kubernetes and Helm](#kubernetes-and-helm) · [Telemetry](#telemetry) · [Cloud VMs](#cloud-vms) · [Linux and SSH](#linux-and-ssh)
+- [team](#team) · [incident](#incident) · [mcp](#mcp)
+- [change scale](#change-scale) · [fix and GitHub publication](#fix) · [Audit and recovery](#audit-and-recovery)
+- [Reports and exit codes](#reports-and-exit-codes)
+
+## Invocation
+
+```text
+opendevops
+opendevops "REQUEST"
+opendevops COMMAND [OPTIONS] [ARGUMENTS]
+opendevops help | -h | --help
+opendevops version | --version
+```
+
+In syntax blocks, `UPPERCASE` denotes a value to replace, `[ ]` optional input, `( )` a group and `|` alternatives. Put flags **after the command and before the request**. Quote a request or question as one argument. Options belong to the indicated command; switches are off unless supplied. Use `opendevops COMMAND --help` for commands with flags. Top-level `help` prints the overview; `version` prints the installed version.
+
+With no arguments and all three streams connected to a terminal, OpenDevOps starts chat after any first-run setup. With redirection or nonempty `CI`, it prints help instead. The shortcut takes one multiword argument that does not start with `-`. Use `chat "REQUEST"` for a single word, flags or an explicit chat invocation.
+
+See [supported platforms](support.md) and [Linux packages](linux.md). For Go 1.26+, install with `go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.2.0`. Examples using `examples/` assume the [repository root](../examples). Use the installed executable for exit codes. The minimal Docker image supports file/stdin analysis; external CLIs are separate installations.
+
+## Confirmation and access
+
+| Invocation | What it authorizes |
+|---|---|
+| Direct reports, `models`, `check-api` | Read the specified input or contact the selected service immediately. `--ask` requests model generation. |
+| `plan`, `team`, `incident` | Default: validate and preview without opening evidence, executing tools or calling models. `--run` prompts for `yes` before collection, including file replay. |
+| Chat | Review each proposed batch or dialog action. Enter lowercase `yes` and press Enter. Other answers cancel at that prompt. A selected model may receive a message **before** the preview. |
+| `mcp --serve` | Authorize listed local snapshot reads for the server session, without per-call prompts. |
+| `change scale --run`, `incident --run --remediate`, `fix --publish` | Request a live review. Only `approve ID` with the full fresh 64-hex-digit ID shown in that prompt authorizes the reviewed write sequence. The approval window is five minutes. `yes` cannot approve it. |
+
+Confirmation records intent; control of stdin matters. Credentials, filesystem permissions and service policies determine access. `--json` and `CI` never grant approval. A direct `change scale --run` reads live state before the approval prompt; the scale dialog in chat first asks permission to read. A direct `fix --publish` may inspect GitHub before approval.
+
+**Model choice and data source are independent.** `--provider offline` disables model use for that investigation. A confirmed live check can still connect to a cluster, host, cloud or telemetry service. For fully local analysis, use files or the appropriate snapshot directories, select offline chat and omit model questions. Models cannot supply target arguments, execute commands or authorize actions.
+
+## Configuration
+
+### setup
+
+```text
+opendevops setup
+opendevops setup --status
+opendevops setup --remove-key
+opendevops setup --provider (offline | openai)
+opendevops setup --provider local --model ID [--url URL]
+opendevops setup --tools
+opendevops setup --tool NAME --path ABSOLUTE_PATH
+opendevops setup --tool NAME --reset
+```
+
+The wizard requires a terminal. On a bare interactive launch or interactive `review`, `diagnose`, `ci`, `terraform`, `opentofu`, `ansible`, `gitops` or `check-api`, it offers tool and provider setup independently when the corresponding file is missing. `opendevops chat` by itself offers only the tool step. Chat with flags or a request skips the wizard. Nonempty `CI`, redirection, help, `--json`, `--github` and `--fail-on-finding` suppress automatic setup.
+
+- Press Enter to skip or retain an optional value; `-` clears a cloud default. First-run setup offers optional CLI detection and path configuration.
+- Enter an OpenAI key only at the hidden prompt (`sk-`, at least 16 characters, no whitespace). If `OPENAI_API_KEY` is set, unset it before replacing the stored key. Storage uses Windows Credential Manager, macOS Keychain or Linux Secret Service, with no plaintext fallback.
+- AWS profile and Google Cloud project names are defaults for `kubectl` and Helm authentication plugins. If requested, setup delegates login to `aws configure sso --profile NAME` or `gcloud auth login --project=ID` (10 minutes per command). These can change provider settings. VM inventory requires separate explicit scopes.
+- `--status` shows the config path, key source, effective providers and saved settings without contacting providers or verifying the stored key. `--remove-key` deletes the keyring entry; environment variables still apply.
+- `--provider` saves a preference. `--model` and `--url` are local-only; a saved local ID or URL can be reused. No provider switch installs a model.
+- `--tools` checks files without executing them or saving changes. `--tool NAME` takes exactly one of `--path ABSOLUTE_PATH` to select an executable or `--reset` to restore discovery. Use the order shown. In the wizard, `-` resets a path; press Enter at the tool list to save.
+
+Supported `NAME` values: `git`, `docker`, `kubectl`, `helm`, `ssh`, `terraform`, `ansible-playbook`, `aws`, `gcloud`, `az`, `yc`, `openstack`. Lookup order: saved `override`, absolute local `PATH` entries, `standard` locations, then `missing`. An `unavailable` override blocks fallback until corrected or reset. Supply an executable regular file without arguments. On Windows use `.exe` (required for SSH) or a supported `.cmd`/`.bat` launcher. See [tool discovery and overrides](tools.md).
+
+### models
+
+`opendevops models [--url URL]` lists IDs from `GET /v1/models`. URL precedence: flag, `OPENDEVOPS_LOCAL_URL`, saved URL, `http://127.0.0.1:11434/v1`. Use HTTP on `127.0.0.1`, `localhost` or `[::1]`, explicit port 1–65535 and `/v1` (optional final slash). No credentials, proxy or redirects. Examples: Ollama port 11434, LM Studio 1234, llama.cpp 8080, vLLM 8000.
+
+Use an exact model ID up to 512 ASCII characters. Separate components with `/` or `:`; start each with a letter, digit or `_`, then use letters, digits, `_`, `.` or `-`. Credential-like IDs are rejected. The server must support non-streaming `POST /v1/chat/completions`; a normal answer needs text and `finish_reason: "stop"`. Local generation has a two-minute timeout. A local failure does not switch to OpenAI.
+
+### check-api
+
+`opendevops check-api` takes no options. It verifies the configured local ID is listed or reads OpenAI model metadata (`GET /v1/models/ID`); offline selection returns an error. Discovery and metadata requests have a 15-second timeout. Success does not verify generation, credits or function calling.
+
+OpenAI generation uses the Responses API with `store: false`, a 60-second timeout and a requested maximum of 1,200 output tokens for normal calls. Usage is billed to the API account. Model questions are sent verbatim. Generated summaries contain counts by rule ID and title, excluding raw evidence, filenames, resource names and credentials. Do not put sensitive details in questions. See [model behavior](chat.md).
+
+### Files and environment
+
+The settings directory is `%AppData%\opendevops` on Windows, `~/Library/Application Support/opendevops` on macOS and `$XDG_CONFIG_HOME/opendevops` or `~/.config/opendevops` on Linux.
+
+| Location | Contents |
+|---|---|
+| `config.json` | Non-secret preferences: `provider`, `local_url`, `local_model`, `aws_profile`, `gcp_project`, `openai_key_stored` (a marker). |
+| OS credential store | Service `OpenDevOps`, account `openai-api-key`. |
+| `tools.json` | Machine-specific map of executable overrides. `{}` records completion of the tool prompt with automatic discovery. |
+| `sessions/ID.json` | Opt-in, versioned [investigation history](#sessions). |
+| `changes.jsonl` | Append-only local [change events](#audit-and-recovery). |
+
+| Variable | Effect |
+|---|---|
+| `CI` | Any nonempty value suppresses automatic setup and bare-launch chat. |
+| `OPENDEVOPS_PROVIDER` | `offline`, `local` or `openai`; overrides the saved preference. `chat --provider` takes priority. |
+| `OPENAI_API_KEY` | Overrides the keyring. With no provider selection, a key or stored-key marker makes report `--ask` and standalone `check-api` default to OpenAI. Chat still defaults to offline. |
+| `OPENDEVOPS_MODEL` | OpenAI model only; default `gpt-5.4-mini`. |
+| `OPENDEVOPS_LOCAL_MODEL`, `OPENDEVOPS_LOCAL_URL` | Override saved local model ID and API root at runtime. |
+| `PATH`, `VIRTUAL_ENV`, `KUBECONFIG` | Executable lookup, additional OpenStack/Ansible locations and Kubernetes client configuration. Direct Docker checks use the current Docker context. |
+| `AWS_PROFILE`, `AWS_DEFAULT_PROFILE`, `CLOUDSDK_CORE_PROJECT` | Take priority over saved cluster authentication defaults. |
+| `OPENDEVOPS_PROMETHEUS_TOKEN`, `OPENDEVOPS_LOKI_TOKEN`, `OPENDEVOPS_GRAFANA_TOKEN` | Optional bearer tokens for the corresponding explicit [telemetry origins](#telemetry). |
+| `SSH_AUTH_SOCK` | Local SSH agent, e.g. for an already unlocked key. |
+| `GH_TOKEN` | GitHub.com token for `fix --publish`; neither `ci` nor `review --github` needs it. |
+
+`team` and `incident` default to offline regardless of saved or environment provider. For their advice calls select the provider explicitly. See [setup](setup.md) for credential replacement and headless use.
+
+## chat
+
+```text
+opendevops chat [--provider offline|local|openai] [--agent] [--save]
+                [--resume ID] [--ttl DURATION] [TARGETS] ["REQUEST"]
+```
+
+Without a request, read one line at a time; with a request, process one turn, including any prompts. The line buffer is 16 KiB; leave room for the newline. `TARGETS` means the [shared flags](#target-flags-and-snapshots). Missing context, GitOps name or infrastructure filenames can be prompted for. Supply cloud, SSH and telemetry scopes at startup. Stdin is reserved for chat, not evidence.
+
+English and Russian requests can open local dialogs. Otherwise offline chat matches check keywords. With a model, simple checks can match locally; other messages can first go to the model for routing. A model-proposed dialog requires confirmation to open. After successful ordinary checks the model can explain the findings. A normal turn can use two generation calls; displayed usage covers the answer. Starting collection clears the previous advice context even if collection fails.
+
+| At the prompt | Effect |
+|---|---|
+| `/help`, `/do`, `/do NAME` | Show help, list dialogs, or open a named local dialog. |
+| `/ask QUESTION` | Ask the current model directly, using the latest available summary. |
+| `/agent QUESTION` | Start one [agent investigation](#agent-mode). |
+| `/history`, `/clear` | Show or discard in-memory investigations, including unsaved work. Disk copies are separate. |
+| `/save`, `/sessions`, `/resume ID` | Save new observations, list active sessions or replace memory with a saved history. Save or clear unsaved work first. |
+| `/rerun` | Preview the last check set as one plan against current targets, confirm again, then compare rule counts locally without replaying model calls. |
+| `/exit`, `/quit`, EOF | Leave the prompt. `--save` applies on successful exit. |
+
+**`/do NAME` catalog:** `review`, `diagnose`, `ci`, `checklist`, `team`, `incident`, `scale`, `fix`, `settings`, `provider`, `models`, `check-api`, `history`, `clear`, `save`, `sessions`, `show-session`, `delete-session`, `prune-sessions`, `resume`, `rerun`, `mcp`, `version`, `help`.
+
+Dialog fields are local; a blank required field cancels. `team` and `incident` take exact comma-separated checks, derive the budget and optionally ask a marked model question. `provider` saves a future preference; `check-api` checks the current chat provider. `mcp` shows launch instructions. Snapshot chat disables `scale`, `fix` and live Git diff sources. For credentials use terminal `setup`. See [guided workflows](workflows.md).
+
+### Agent mode
+
+`--agent` uses function calling for requests outside locally matched dialogs. Select `local` or `openai` and a tool-capable model. The first decision may propose `start_workflow`; otherwise `inspect` selects available check names only. Attach infrastructure files, GitOps `--name` and service scopes in advance. Request `events` with `pods` and related signals in one batch for correlation.
+
+Each question allows **three separately confirmed batches, four model calls, five minutes including prompts and 900 requested output tokens per call**. The model receives the question, check names and aggregate observations. Final usage sums the calls. Repeated, parallel, invalid or out-of-scope requests, cancellation and collection failures stop the loop without retry.
+
+### sessions
+
+```text
+opendevops sessions [list]
+opendevops sessions show ID
+opendevops sessions delete ID
+opendevops sessions prune
+```
+
+`list` shows active snapshots newest first; `show` displays one history. `delete` immediately removes one file, even if expired. `prune` removes valid expired files; no background cleanup runs. Expired sessions cannot be shown or resumed. Deletion does not clear a running chat.
+
+Chat retains the last 20 completed check investigations. A completed agent investigation contributes one combined entry. Declined or failed collections and standalone dialog reports do not become investigations. `/save` writes immediately; `--save` writes on successful exit only if new results exist. Each save creates a new 16-character lowercase hexadecimal ID, retaining older entries still in memory. `--ttl` sets the new lifetime, default `168h`, range `1h`–`720h`.
+
+Files under `sessions/` are plain JSON under 64 KiB (Unix directory `0700`, files `0600`). They contain version, ID, creation and expiration, UTC observations, check types and rule counts. They omit transcripts, targets, credentials, approvals and raw results. `--resume ID` loads history only. Supply targets again. The latest counts may be sent as historical context on a new model question. A count change is meaningful only for comparable inputs. See [sessions](sessions.md).
+
+## Direct reports
+
+Each command below reads its input immediately. `--file -` reads stdin; files and captured inputs are limited to **2 MiB each**. Regular Git, Docker, Kubernetes, Helm and cloud CLI calls have a 30-second timeout. `--json` selects one object on stdout, `--fail-on-finding` enables the finding gate, and `--ask "QUESTION"` requests advice where shown. See [exit codes](#reports-and-exit-codes).
+
+### review
+
+```text
+opendevops review [--staged | --base REF | --file PATCH]
+                  [--github | [--json] [--ask "QUESTION"]] [--fail-on-finding]
+```
+
+Default: tracked changes against `HEAD`, including index and working tree, excluding untracked files. `--staged` reads the index only. `--base REF` compares committed changes from the merge base to `HEAD` (`REF...HEAD`); use one revision, no leading `-` or `..`, with enough Git history. `--file` accepts a unified diff instead. A truncated hunk is an error.
+
+Only added lines are scanned, with new-file line numbers. Filenames match `Dockerfile*`, `*.dockerfile`, `Containerfile`, `*.yaml` or `*.yml` case-insensitively. Rules flag `:latest` (`IMG001`), zero replicas (`K8S001`), `imagePullPolicy: Never` (`K8S002`) and `continue-on-error: true` (`CI001`).
+
+`--github` emits only GitHub Actions `::warning` commands; unsafe paths omit location, and a clean diff produces no output. It excludes `--json` and `--ask` but supports the gate. See [CI automation](automation.md).
+
+### diagnose
+
+```text
+opendevops diagnose (--file LOG | --source docker | --source kubernetes [--namespace NS] | --source helm [--namespace NS])
+                    [--ask "QUESTION"] [--json] [--fail-on-finding]
+```
+
+`--file` scans text, reporting each rule once at its first matching line. Live sources report each rule once per resource. Docker reads names and statuses from `docker ps --all`; Kubernetes reads `kubectl get pods --no-headers`; Helm lists failed and pending releases. Cluster tools use their **current context and namespace** unless the namespace is explicitly supplied. Use `plan` to pin a context.
+
+Signals include repeated crashes, image pulls, memory exits and scheduling failures (`POD001`–`POD004`), nonzero exits/restarts or failed health probes (`CTR001`, `CTR002`), and failed or pending Helm operations (`HELM001`, `HELM002`).
+
+### ci
+
+`opendevops ci --file JOBS [--ask "QUESTION"] [--json] [--fail-on-finding]`
+
+Supply a GitHub Actions REST list-jobs response, `gh run view RUN_ID --json jobs` output or a nonempty array of named jobs. Include every page. `total_count`, when present, must equal the array length. Fetching private jobs externally requires Actions read access. OpenDevOps reads no job logs.
+
+`success` passes; `neutral` and `skipped` count as skipped. Failures, startup failures and timeouts trigger `CI002`; cancellations `CI003`; unfinished, absent or unknown outcomes `CI004`. A status other than `completed`, if supplied, takes priority. Each category yields one finding. `ci.problems` includes affected job names and identifiable failed or timed-out steps. Sensitive-looking labels are redacted; keep secrets out of names.
+
+### checklist
+
+`opendevops checklist --version vX.Y.Z [--base REF | --file PATCH] [--json]`
+
+Use a stable numeric tag with no leading zeros or suffixes. Default diff, `--base` and `--file` match `review`. Output is GitHub Markdown or JSON with unchecked tasks for distinct rules, tests inferred from paths, release and rollback. An empty diff prompts range verification. The command performs no tests, tagging or publication.
+
+### terraform and opentofu
+
+```text
+opendevops terraform --file PLAN [--compare TOFU_PLAN] [--json] [--fail-on-finding]
+opendevops opentofu --file PLAN [--json] [--fail-on-finding]
+```
+
+Supply saved `terraform show -json` or `tofu show -json` output with `format_version` 1.x and `resource_changes`. Only one input may be `-`. Counts cover create, update, delete, replace, read, no-op and forget. Either create/delete order counts as one replacement. Unknown action sequences fail.
+
+`--compare` compares ordered actions by resource address and optional `deposed` key. Missing or duplicate identities fail comparison. `matched`, `changed`, `only_terraform` and `only_opentofu` distinguish agreement from drift (`IAC001`). Standalone counts do not trigger this rule. Values, variables, addresses and outputs stay out of the report. Neither command runs a plan.
+
+### ansible
+
+`opendevops ansible --file CHECK [--json] [--fail-on-finding]`
+
+Supply saved check-mode `ansible.posix.json` callback output with named tasks and `plays[].tasks[].hosts`. Each task counts once per outcome; affected host counts are shown. Changes are informational, failures trigger `ANS001` and unreachable hosts `ANS002`. Private task names are redacted. The CLI neither runs the playbook nor verifies how the file was generated.
+
+### gitops
+
+```text
+opendevops gitops --kind (argocd | flux | helmrelease) --name NAME [--namespace NS]
+                  (--file JSON | --context NAME) [--json] [--fail-on-finding]
+```
+
+Use the controller object's namespace (default `default`). A single Kubernetes object or `v1` List must contain exactly one match by kind, group, name and namespace. Live mode uses `kubectl` with API discovery and `get` on the named resource.
+
+| Kind | Resource | Health test |
+|---|---|---|
+| `argocd` | `applications.argoproj.io` | `Synced` and `Healthy` |
+| `flux` | `kustomizations.kustomize.toolkit.fluxcd.io` | Current-generation `Ready=True`, no active blockers; last applied revision |
+| `helmrelease` | `helmreleases.helm.toolkit.fluxcd.io` | Same readiness test; last attempted chart revision |
+
+`GITOPS001` means health was not confirmed, including stale, suspended, terminating or missing status. See [infrastructure inputs](infrastructure.md).
+
+## plan
+
+```text
+opendevops plan [TARGETS] [--json] [--run [--ask "QUESTION"] [--fail-on-finding]] "REQUEST"
+```
+
+English and Russian keywords select a deduplicated set in catalog execution order. Negation is not interpreted. The request supplies no filenames, commands, arguments or resource identifiers. `--run` is required for advice and the gate. The preview may show a missing live cluster context; supply it to run.
+
+```sh
+opendevops plan --snapshots examples/rollout --namespace staging --run --json "Check the rollout"
+```
+
+Confirm with `yes`. Steps move from `planned` to `ok` or `failed`; interruption leaves subsequent steps `skipped`. Independent checks can complete after a failure. Incomplete collection skips advice and returns `2`. Only the explicit `--ask` question and rule summary go to a model. See [planning](planning.md).
+
+### Check catalog
+
+These are also the literal names for `--allow`. The role names identify [team](#team) assignments and [MCP](#mcp) tools.
+
+| Role | Check names | Selection examples |
+|---|---|---|
+| `workspace` | `git`, `docker` | Git/diff/patch; Docker/containers |
+| `rollout` | `pods`, `events`, `releases`, `argocd`, `flux`, `helmrelease` | Kubernetes/pods/events selects both `pods,events`; Helm selects `releases`; rollout/deployment selects all three. Argo CD, Flux and HelmRelease select controllers. |
+| `infrastructure` | `terraform`, `opentofu`, `ansible` | Terraform/tfplan, OpenTofu/tofu, Ansible |
+| `telemetry` | `prometheus`, `loki`, `grafana` | Product names; metrics/logs/annotations for attached sources |
+| `cloud` | `aws`, `gcp`, `azure`, `yandex`, `selectel`, `vk` | Named providers or VMs for all attached providers |
+| `linux` | `service`, `disk`, `pressure` | Linux/SSH or individual service, disk, PSI checks |
+
+### Target flags and snapshots
+
+`chat`, `plan` and `team` accept all flags in this section and the four source sections below. `incident` and `mcp` accept only the subsets documented under those commands. An omitted target has no implicit live account or file.
+
+- `--terraform FILE`, `--opentofu FILE`, `--ansible FILE` attach the [saved inputs](#terraform-and-opentofu) above. Use real paths, not `-`. Select both plans together for comparison. In `plan` mention every attached infrastructure file type and use `--name` only with GitOps.
+- `--snapshots DIR` replaces cluster, GitOps and telemetry reads. It excludes `--context` and live telemetry URLs. `--cloud-snapshots DIR` and `--linux-snapshots DIR` apply to their own families. **A cloud or Linux directory alone does not supply cluster snapshots.**
+- Any snapshot directory excludes live Git and Docker checks. When combining snapshots, provide a directory for each selected family. Cloud and Linux checks cannot use live scopes alongside other snapshots; `team` also requires saved rollout/telemetry inputs alongside cloud or Linux snapshots. Only selected files are read.
+- Without snapshots, `git` reviews tracked changes against `HEAD` in the current repository and `docker` inspects all containers in the current context. Access to the repository or Docker daemon is required.
+
+### Kubernetes and Helm
+
+`--context NAME` selects the kubeconfig context. `--namespace NS` defaults to `default`, except for explicit scale/incident targets. Use a lowercase DNS label of 1–63 letters, digits or hyphens with alphanumeric ends. GitOps and Deployment names are dot-separated labels up to 253 characters in total.
+
+| Check | File in `--snapshots DIR` | Live read |
+|---|---|---|
+| `pods` | `pods.json`, Kubernetes list with `items` | List pods, including regular and init-container states and previous exits |
+| `events` | `events.json`, Kubernetes list with `items` | List warning events for pods |
+| `releases` | `releases.json`, Helm JSON array | First page of deployed, failed and pending releases |
+| GitOps | `argocd.json`, `flux.json`, `helmrelease.json` | [Named resource](#gitops); one `--name NAME` for all selected controllers |
+
+Grant namespace `list` access for pods/events and appropriate read access to Helm release storage (often Secrets). “Flux HelmRelease” selects only the HelmRelease; add “Kustomization” to select both. Pod warnings join by namespace and UID; Helm links by namespace and `app.kubernetes.io/instance`. A linked revision does not establish cause.
+
+### Telemetry
+
+| Flag | Snapshot | Fixed GET and selection |
+|---|---|---|
+| `--prometheus URL` | `prometheus.json` | `/api/v1/query_range`: namespace `up` series with a pod label, 60-second steps; latest in-window zero means down (`OBS001`). |
+| `--loki URL` | `loki.json` | `/loki/api/v1/query_range`: matching namespace and pod, case-insensitive error/fatal/panic lines, newest first (`OBS002`). |
+| `--grafana URL` | `grafana.json` | `/api/annotations`: `namespace:NS` tag; `pod:NAME` enables a pod link. Annotations alone do not trigger a finding. |
+
+Use an HTTPS origin with optional port, no credentials, path prefix, query or fragment. HTTP is allowed only on literal `127.0.0.1` and `[::1]`. No redirects, environment proxies or extra tenant headers. Each configured token goes to its matching origin. Allow the listed reads. Each request is limited to 10 seconds and 2 MiB.
+
+- `--window DURATION`: whole minutes from `1m` to `60m`, default `15m`.
+- `--until RFC3339`: whole-second end, e.g. `2026-01-15T12:15:00Z`. Required for telemetry replay; otherwise defaults to collection time. Live `incident` always uses a fresh window. Historical telemetry does not rewind Kubernetes.
+- `--limit N`: 1–100 per source, default 50. `at_limit` indicates possible truncation. Oversize, partial or warning responses can fail the step.
+
+Replay uses native response JSON in `--snapshots DIR`. Use one cluster per scope: there is no cluster-label filter. `OBS003` links a symptomatic pod to both down scrapes and matching log lines by namespace and exact pod name within a batch, not UID or event timing. Verify identity before drawing conclusions. See [observability](observability.md).
+
+### Cloud VMs
+
+Supply **both** live flags per provider or `--cloud-snapshots DIR` with complete native JSON. A generic VM request with this directory selects all six files. Sign in through the relevant provider CLI before live use.
+
+| Check and file | Live flags | CLI, read access and input |
+|---|---|---|
+| `aws` · `aws.json` | `--aws-profile PROFILE --aws-region REGION` | AWS CLI v2, `ec2:DescribeInstanceStatus`; `InstanceStatuses` object field, no outstanding `NextToken`. |
+| `gcp` · `gcp.json` | `--gcp-project PROJECT --gcp-zone ZONE` | `gcloud`, `compute.instances.list`; array with `status`. |
+| `azure` · `azure.json` | `--azure-subscription UUID --azure-group GROUP` | `az vm list --show-details`; VM, instance-view and linked network reads; array with `powerState` and `provisioningState`. |
+| `yandex` · `yandex.json` | `--yandex-profile PROFILE --yandex-folder ID` | `yc`, folder `compute.auditor`; 20 lowercase letters/digits for folder ID; array with `status`. |
+| `selectel` · `selectel.json` | `--selectel-cloud PROFILE --selectel-region REGION` | `openstack`, `compute.server.viewer`; array with `Status`. |
+| `vk` · `vk.json` | `--vk-cloud PROFILE --vk-region REGION` | `openstack`, `nova_view`; array with `Status`. |
+
+Profile names use up to 128 ASCII letters, digits, `_`, `.` or `-`, starting with a letter, digit or `_`. GCP project IDs use 6–30 lowercase letters, digits or hyphens, starting with a letter and ending alphanumeric. Azure groups allow up to 90 characters, OpenStack regions 64. Use distinct named project profiles in `clouds.yaml` for Selectel and VK Cloud, OpenStackClient 10.1+ with `--max-items`, and protected credentials such as `secure.yaml`.
+
+Inventory filters the subprocess environment. Provider-specific paths include `AWS_CONFIG_FILE`, `AWS_SHARED_CREDENTIALS_FILE`, `AWS_CA_BUNDLE`, `CLOUDSDK_CONFIG`, `CLOUDSDK_PYTHON` and `AZURE_CONFIG_DIR` for their respective tools. OpenStack runs from the home directory without `OS_*` overrides.
+
+More than 100 VMs per provider fails that check. Each VM counts once: running, stopped, transitional, failed or unknown. Failed/impaired and unknown states trigger `CLOUD001` and `CLOUD002` once per affected provider, respectively. See [cloud access](cloud.md) and [sample files](../examples/cloud).
+
+### Linux and SSH
+
+Use `--linux-snapshots DIR` with the commands' text output or supply `--ssh-host HOST --ssh-user USER --identity FILE --known-hosts FILE [--ssh-port PORT] [--service NAME.service]`. Use one DNS name or IP, port 1–65535 (default 22), a non-root account (up to 64 characters) and literal local regular files without SSH expansions. Verify the host key independently; use `[host]:port` for a nonstandard port.
+
+OpenSSH uses public-key batch authentication, strict checking against the supplied file, no local SSH configuration or forwarding. The account must read the data without `sudo`. Connection timeout: 5 seconds; command deadline: 15 seconds. A general Linux request selects disk and pressure, plus service when replaying or when a unit is supplied.
+
+| Check and file | Fixed read under `LC_ALL=C` | Finding |
+|---|---|---|
+| `service` · `service.txt` | `systemctl show` for `LoadState,ActiveState`; literal unit up to 128 characters including `.service`, no templates or wildcards | `LNX001` unless loaded and active |
+| `disk` · `disk.txt` | GNU `df -Pk /` | `LNX002` at 90% usage or higher |
+| `pressure` · `pressure.txt` | `some` lines with filenames from `/proc/pressure/{cpu,memory,io}` | `LNX003` at `avg60` ≥50% CPU or ≥10% memory or I/O stall time |
+
+PSI measures stalled time, not resource utilization. See [exact SSH commands](ssh.md) and [sample files](../examples/linux).
+
+## team
+
+```text
+opendevops team --allow CHECKS [--budget N] [TARGETS] [--json]
+                [--run [--fail-on-finding] [--provider local|openai --ask "QUESTION"]] "REQUEST"
+```
+
+`--allow` is required once: comma-separated, unique lowercase [check names](#check-catalog), without spaces. Include `pods` with `events`. This list limits permission; the request selects the actual checks. One unauthorized check rejects the batch. `--budget` is shared, default 12, range 1–32. Each selected check costs one. These list and budget rules also apply to `incident` and `mcp`.
+
+`team` and `incident` each accept one request up to 4,096 bytes. An optional nonblank question up to 4,096 bytes requires `--run` and explicit `--provider local` or `--provider openai`; otherwise use the default `offline`. After successful collection, each selected role receives one separate call in role order with the question, its role, check names and its own counts. Failure stops subsequent calls.
+
+One `yes` confirms all assignments. Roles collect concurrently within five minutes including confirmation and advice. Results are aggregate (`preview`, `complete` or `incomplete`). Check each role's `failed` list. `coordination.deployed_with_symptoms` counts symptomatic pods linked to deployed Helm releases and `correlated_pods` counts cross-source `OBS003` matches. Use `plan` for individual evidence.
+
+## incident
+
+```text
+opendevops incident (--context NAME | --snapshots DIR) --namespace NS --deployment NAME
+                    --from N --to N --allow CHECKS [--budget N] [--name WORKLOAD]
+                    [--prometheus URL] [--loki URL] [--grafana URL]
+                    [--window DURATION] [--until RFC3339] [--limit N] [--json]
+                    [--engine terraform|ansible] [--run [--remediate]
+                    [--provider local|openai --ask "QUESTION"]] "REQUEST"
+```
+
+Only `rollout` and `telemetry` role checks are allowed. Select and allow at least `pods,events` (e.g. `"Check Kubernetes"`); `"Check the rollout"` also needs `releases`. `--deployment` names the capacity target; `--name` independently selects GitOps. Evidence covers the namespace. Supply distinct decimal replica counts 1–100, as for [change scale](#change-scale).
+
+- Preview validates the request. `--run` asks `yes` to read Scale and perform diagnostics. Live access needs `get` on the named `deployments/scale` plus selected read permissions. Diagnosis alone reports the observed count even if it differs from `--from`.
+- Replay also needs a regular `scale.json` (`autoscaling/v1` `Scale`, matching name and namespace, UID, resource version, `spec.replicas`). It excludes live context, endpoints, engine and remediation. `--until` is replay-only here.
+- `--remediate` requires live `--run`. A live preview may select an engine; executing it requires remediation. Reserve **two passes** in `--budget` (at least four for pods and events); Scale reads and patches do not count. The ten-minute deadline includes prompts.
+- Failed initial checks or advice, an unexpected count or a changed Scale observation block change approval. Only the initial pass can request advice. A verified change or confirmed rollback triggers a second diagnostic pass. A failed follow-up grants no further write.
+
+`observed` is the initial desired count; `desired_delta` is `to - observed`. `before` and `after` are team reports. `rule_delta` shows nonzero differences (after minus before), including `OBS003`, for complete comparisons. `preview`, `diagnosed` and `verified` succeed. For `incomplete`, inspect `change.status` to determine whether a change occurred. See [incident workflow](incidents.md).
+
+## mcp
+
+```text
+opendevops mcp --serve --allow CHECKS [--budget N] [--snapshots DIR] [--namespace NS]
+               [--name NAME] [--until RFC3339] [--window DURATION] [--limit N]
+               [--cloud-snapshots DIR] [--linux-snapshots DIR]
+               [--terraform FILE] [--opentofu FILE] [--ansible FILE]
+```
+
+Start as a client-managed stdio process. `--serve` authorizes local reads only. Provide stable regular files for every allowed check, preferably via absolute paths. No workspace checks, live endpoints, models or network listener. Only authorized roles appear: `inspect_rollout`, `inspect_telemetry`, `inspect_infrastructure`, `inspect_cloud`, `inspect_linux`.
+
+Each call accepts only a nonempty array of distinct allowed names, e.g. `{"checks":["pods","events"]}`. The single text item contains JSON with `role`, `checks` and `rules`. Calls share no observations and return no partial results. Invalid or over-budget calls reserve nothing; admitted calls consume one budget unit per check even on cancellation or failure.
+
+Newline-delimited JSON-RPC 2.0 supports `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `notifications/cancelled`. Protocols: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. Use distinct string or integer IDs, one active call. Limits: 16 KiB per message, 256 incoming messages, 16 admitted calls, 30 seconds per call, five minutes per process. See [MCP client configuration](team.md#connect-an-mcp-client).
+
+## change scale
+
+```text
+opendevops change scale --context NAME --namespace NS --name DEPLOYMENT --from N --to N
+                        [--engine terraform|ansible] [--dry-run | --run] [--json]
+```
+
+Default or `--dry-run`: offline validation only. Supply a context without a leading dash, explicit namespace and Deployment name, expected `spec.replicas` (`--from`) and target (`--to`), distinct decimal integers 1–100. These are desired counts, not ready pods. Check autoscaler and GitOps ownership first.
+
+`--run` opens the audit, reads live Scale and requires the expected count. Use a trusted `kubectl` supporting `--subresource=scale` and Kubernetes `get` and `patch` on `apps` `deployments/scale` for that name. Review the UID, resource version, counts, recovery policy and expiry. After [exact approval](#confirmation-and-access), the runner re-reads Scale. One JSON Patch tests UID, resource version and old count on the server before replacing only `/spec/replicas`. A separate read verifies the original UID and requested count. Check readiness separately.
+
+| Engine | Preparation and approved execution |
+|---|---|
+| Omitted | Construct the patch natively. |
+| `terraform` | Stable Terraform 1.x: prepare a provider-free plan, inspect `show -json`, apply that exact saved plan locally and read the patch output. |
+| `ansible` | `ansible-playbook` (supported: ansible-core 2.20+ on Unix): check then run a built-in localhost play with fixed inventory. Use Linux OpenDevOps and Ansible together in WSL on Windows. |
+
+Only built-in templates run. External engines use a private temporary workspace and 30-second subprocess timeouts. Versions, executable and workspace checks bind preparation to approval (up to 512 MiB per executable, 128 workspace entries and 8 MiB of workspace data). The patch must match the same three tests and replacement. Only `kubectl` submits it. See [controlled changes and RBAC](changes.md).
+
+## fix
+
+```text
+opendevops fix --repo DIR --base BRANCH --file PATH --line N --digest sha256:HEX
+               [--patch | [--json] [--publish OWNER/REPO]]
+```
+
+Select a SHA-1 Git repository root, an explicit local branch (up to 255 characters, not `HEAD`, `refs/...` or a revision expression), and a tracked non-executable regular UTF-8 file. Use a simple repository-relative `/` path up to 1,024 characters: `Dockerfile`, `Dockerfile.suffix` or `prefix.Dockerfile`. The one-based line at that commit must be a literal standalone `FROM image:latest`. Variables and ambiguous continuations or heredocs are rejected.
+
+Supply an independently verified digest with 64 lowercase hex digits after `sha256:`. The CLI replaces the tag with `@sha256:…`, verifies that `IMG001` matches before the change and clears afterward, applies the patch to a private copy and compares bytes. `tested` does not verify the registry or build. The working tree and index are not edited. `--patch` prints only the tested zero-context diff (Git `--unidiff-zero`); it excludes JSON and publication.
+
+`--publish OWNER/REPO` selects GitHub.com explicitly, not `origin` or a clone URL. Use `GH_TOKEN` with read/write access to contents and pull requests. The base branch and commit must match. After exact approval the CLI creates a fresh `opendevops/pin-…` branch, commits the full updated file (maximum 1 MiB vs 2 MiB locally) and opens a draft PR. It never merges. GitHub requests have a 30-second timeout.
+
+Local input, repository identity, base and expected head are rechecked before each write. Branch creation requires an absent ref and commit creation checks `expectedHeadOid`. Draft creation uses branch names without an atomic SHA condition; returned SHAs are checked. Inspect the branch, commits and PRs on any uncertain outcome. See [publication safeguards](fixes.md).
+
+## Audit and recovery
+
+`changes.jsonl` records synced events for live scale and publication attempts: UTC time, operation (`scale-deployment` or `pin-image`), plan ID and stage; scale also records counts and optional engine. Targets and raw output are omitted. Protect the file (Unix `0600`, inherited Windows ACLs); it is not tamper-proof. A failed audit can return `2` even after a verified change. A `*_started` record without a terminal result is unresolved.
+
+| Status or situation | Interpretation and response |
+|---|---|
+| `declined`, `expired`, `cancelled`, `stale`, `read_failed`, `engine_failed`, `test_failed` | Review stopped or preparation failed. Check the target before a new review. Earlier GitHub stages may already exist. |
+| `verified`, `draft_created` | Desired count confirmed or draft created. Verify application readiness or review the draft separately. |
+| `write_uncertain`, `rollback_skipped`, `rollback_uncertain` | Inspect live Scale and cluster audit before another attempt. There is no blind retry. |
+| `rolled_back` | After a confirmed write and failed verification read, a conditional reverse patch tested the exact returned UID, version and count. A new read confirmed restoration. Exit `2`. |
+| `branch_uncertain`, `commit_uncertain`, `draft_uncertain` | Inspect GitHub before cleanup. No automatic retry or reversal. |
+
+An intervening update can prevent rollback. A process crash cannot initiate recovery. To undo a previously verified scale later, read the current desired count and obtain a fresh approval for the reverse change.
+
+## Reports and exit codes
+
+Parse stdout and stderr separately. `--json` writes a single object when a report is available. Errors and prompts go to stderr; early failures may produce no report. Text output can change. Use the [report schema](schema/report-v1.json) and [compatibility contract](compatibility.md), tolerate unknown fields and handle absent optional data.
+
+| `command` | Main JSON fields, some conditional |
+|---|---|
+| `review`, `diagnose`, `ci` | `findings`, `advice`; `ci` adds job counts and `problems` under `ci`. |
+| `terraform`, `opentofu`, `ansible`, `gitops`, `plan` | `steps`, `findings`, relevant `terraform`, `opentofu`, `comparison`, `ansible`, `gitops`; `plan` can add `evidence`, `telemetry`, `inventory`, `linux`, `advice`. |
+| `checklist` | `version`, `rule_counts`, `tasks` with `section`, `text`, `checked`. |
+| `team` | `status`, `budget`, `assignments`, `results`, `coordination`, per-role `advice`. |
+| `incident` | `status`, `from`, `to`, `engine`, `remediate`, `replay`, `assignments`, `observed`, `desired_delta`, `before`, `change`, `after`, `rule_delta`; no `target`. |
+| `change` | `operation`, `target`, `from`, `to`, `status`, `plan_id`, `engine`, `tool_version`, `kubectl_version`, `input_sha256`, `workspace_sha256`. |
+| `fix` | `repo`, `base`, `base_sha`, `file`, `line`, `digest`, `diff`, `tests`, `status`, `destination`, `branch`, `plan_id`, `commit`, `pull_request`. |
+
+A finding has `id`, `issue`, `action`, `line` (possibly zero), optional `file` or `resource`. Route by [rule ID](evaluations.md), not message text. Steps contain `kind`, `target`, `status` and optional `error`. Advice includes `model`, `text`, `input_tokens`, `output_tokens`. Local outputs and prompts can expose targets, names, paths and diffs. Empty findings mean no matching rules, not proof of health.
+
+| Exit | Meaning |
+|---|---|
+| `0` | Success, including preview and findings without a gate. Check the status to distinguish preview from execution. |
+| `1` | At least one finding with `--fail-on-finding` on a supported report or confirmed `plan`/`team`. |
+| `2` | Invalid arguments/input, cancellation, partial collection, tool/API, approval, execution, recovery or audit error. Errors take precedence over the gate. Local results may still be printed if advice fails. |
+
+[Back to contents](#contents) · [Troubleshooting](troubleshooting.md)

@@ -10,6 +10,8 @@ OpenDevOps uses the configured local Git, Docker, kubectl and Helm installations
 
 [Setup](docs/setup.md) hides OpenAI key input and saves the key in the OS credential store. `OPENAI_API_KEY` takes priority. `opendevops setup --remove-key` deletes only the stored copy. Never put keys in command arguments, `config.json` or tracked files.
 
+Protect `tools.json` and the directories listed by `opendevops setup --tools`. [Discovery](docs/tools.md) checks files without running them and does not authenticate their publisher. Use trusted executable paths and keep credential plugins, interpreters and child processes configured independently. Model output cannot set tool paths.
+
 The optional AWS profile name and Google Cloud project ID are saved in `config.json` for kubectl and Helm authentication plugins. Do not enter cloud keys. If you request a login, the AWS or Google Cloud CLI manages the credentials.
 
 [VM inventory](docs/cloud.md) runs installed provider CLIs after confirmation. Use trusted executables and profile files. OpenStack runs from your home directory so a checkout's `clouds.yaml` cannot override your user configuration. Check the project and region behind each profile. The local preview and JSON steps show scope values or snapshot paths. Keep raw VM snapshots private; the inventory report contains counts rather than VM names, addresses or metadata.

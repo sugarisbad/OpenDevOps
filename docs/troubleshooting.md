@@ -12,6 +12,8 @@ Start with `opendevops version`, then run the [offline diagnostic](migration.md#
 
 ## Setup and OpenAI
 
+- **A client is missing or the wrong version runs:** check `opendevops setup --tools`. Set the full path with `opendevops setup --tool NAME --path ABSOLUTE_PATH`. An `unavailable` override blocks fallback until replaced or cleared with `opendevops setup --tool NAME --reset`. [Discovery and troubleshooting](tools.md)
+
 - **No wizard or `setup requires an interactive terminal`:** run `opendevops setup` directly in a terminal with no pipes or redirects. CI, piped input and `--json` skip automatic setup. In CI, skip the wizard and use [environment overrides](setup.md#headless-and-ci).
 - **`invalid OpenDevOps config.json`:** locate the [preferences file](setup.md#cloud-authentication), back it up and restore a valid copy. If none exists, move only `config.json` aside and rerun setup. Leave `changes.jsonl` in place.
 - **`cannot read the saved OpenAI key` or `cannot save the key`:** unlock the current user's credential store. On Linux, check for a Secret Service session. Otherwise inject `OPENAI_API_KEY`. `opendevops setup --status` reports the source without reading the key. An environment key takes precedence even after `setup --remove-key`.

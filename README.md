@@ -1,6 +1,12 @@
 # OpenDevOps
 
-**[English: how to use chat](docs/workflows.md) · [Русский: установка и работа с чатом](docs/workflows.ru.md)**
+| English | Русский |
+|---|---|
+| [Complete feature inventory](docs/features.md) | [Полный перечень возможностей](docs/features.ru.md) |
+| [Install and solve common tasks](docs/how-to.md) | [Установка и пошаговые инструкции](docs/how-to.ru.md) |
+| [CLI manual: commands, flags and limits](docs/manual.md) | [Справочник: команды, параметры и ограничения](docs/manual.ru.md) |
+| [Local tools and custom paths](docs/tools.md) | [Поиск программ и настройка путей](docs/tools.ru.md) |
+| [Chat examples](docs/workflows.md) | [Примеры диалогов в чате](docs/workflows.ru.md) |
 
 [![CI](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml/badge.svg)](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
@@ -204,7 +210,7 @@ The Helm timeout is the last error in the log. The earlier image pull failure gi
 
 ## Install
 
-Download [v2.1.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.1.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
+Download [v2.2.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.2.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
 
 ### Linux
 
@@ -212,13 +218,13 @@ No Go toolchain is required. Choose your architecture with `uname -m`.
 
 | Architecture | Debian / Ubuntu | Standalone Linux |
 |---|---|---|
-| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.1.0/opendevops_2.1.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.1.0/opendevops-linux-amd64) |
-| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.1.0/opendevops_2.1.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.1.0/opendevops-linux-arm64) |
+| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.2.0/opendevops_2.2.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.2.0/opendevops-linux-amd64) |
+| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.2.0/opendevops_2.2.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v2.2.0/opendevops-linux-arm64) |
 
 On Debian or Ubuntu, run these commands from the directory containing the downloaded package:
 
 ```sh
-sudo apt install "./opendevops_2.1.0_$(dpkg --print-architecture).deb"
+sudo apt install "./opendevops_2.2.0_$(dpkg --print-architecture).deb"
 opendevops version
 ```
 
@@ -227,7 +233,7 @@ See the [Linux installation guide](docs/linux.md) for checksum verification, a s
 ### Go
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.1.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.2.0
 opendevops version
 ```
 
@@ -236,6 +242,16 @@ Make sure your Go binary directory is on `PATH`. To build the checked-out source
 ## First-run setup
 
 Run `opendevops` with no arguments to start the wizard. It also opens on your first interactive report or `check-api` run. Plans, help, version, CI, `--json` and pipes skip automatic setup.
+
+The first tool check lists 12 optional clients without running them. Press Enter to continue, or type a tool name and supply the full path to its executable. Saved logs, patches and snapshots work without these clients. For a live Kubernetes rollout, install `kubectl` and `helm` and configure cluster access. The cluster can be remote.
+
+```sh
+opendevops setup --tools
+opendevops setup --tool helm --path "/opt/team tools/helm"
+opendevops setup --tool helm --reset
+```
+
+Replace the example path with your installation. [Discovery order and requirements](docs/tools.md) · [Какие программы нужны и как их найти](docs/tools.ru.md)
 
 Use `opendevops setup` to revisit the optional OpenAI key, AWS profile and Google Cloud project. Run `opendevops setup --status` to see saved settings and the key source. See [setup and headless use](docs/setup.md) for credential storage, provider login and environment overrides.
 
@@ -261,7 +277,7 @@ Use `opendevops setup` to revisit the optional OpenAI key, AWS profile and Googl
 | Read a saved log as JSON | `opendevops diagnose --file rollout.log --json` |
 | Gate a CI job on added configuration lines | `git diff HEAD~1 HEAD \| opendevops review --file - --fail-on-finding` |
 
-Live checks call the corresponding tool on your `PATH`. `diagnose` uses the current context; `gitops` and cluster checks in `plan --run` require an explicit context for live access. Direct report commands accept `--file -` for standard input. The limit per input is 2 MiB.
+Live checks use a saved tool path, an absolute `PATH` entry or a standard installation directory. `diagnose` uses the current context; `gitops` and cluster checks in `plan --run` require an explicit context for live access. Direct report commands accept `--file -` for standard input. The limit per input is 2 MiB.
 
 ### Optional AI guidance
 

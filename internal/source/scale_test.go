@@ -17,7 +17,19 @@ import (
 // capture the actual argv (including JSON quoting) without a shell.
 func TestMain(m *testing.M) {
 	if os.Getenv("OPENDEVOPS_MOCK_SCALE") != "1" {
-		os.Exit(m.Run())
+		// Subprocess tests must never pick up the developer's tool overrides.
+		home, err := os.MkdirTemp("", "opendevops-source-")
+		if err != nil {
+			panic(err)
+		}
+		for _, key := range []string{"HOME", "XDG_CONFIG_HOME", "APPDATA"} {
+			if err := os.Setenv(key, home); err != nil {
+				panic(err)
+			}
+		}
+		code := m.Run()
+		os.RemoveAll(home)
+		os.Exit(code)
 	}
 	f, err := os.OpenFile("calls.json", os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
 	if err != nil || json.NewEncoder(f).Encode(os.Args[1:]) != nil || f.Close() != nil {

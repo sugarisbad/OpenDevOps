@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -134,9 +133,9 @@ func SSH(ctx context.Context, kind string, s SSHScope) (string, error) {
 			return "", errors.New("SSH known_hosts and identity files must exist and be regular files")
 		}
 	}
-	tool := "ssh"
-	if runtime.GOOS == "windows" {
-		tool = "ssh.exe"
+	tool, err := executable("ssh")
+	if err != nil {
+		return "", err
 	}
 	cmd := exec.CommandContext(ctx, tool, "-F", "none", "-n", "-T",
 		"-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
@@ -162,9 +161,6 @@ func SSH(ctx context.Context, kind string, s SSHScope) (string, error) {
 	}
 	if stdout.overflow || stderr.overflow {
 		return "", errors.New("SSH output exceeds 2 MiB")
-	}
-	if errors.Is(err, exec.ErrNotFound) {
-		return "", errors.New("OpenSSH client not found on PATH")
 	}
 	if err != nil {
 		return "", errors.New("cannot run SSH check; verify the host key, identity and read permissions")

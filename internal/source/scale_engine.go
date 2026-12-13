@@ -41,7 +41,7 @@ type scaleTool struct {
 }
 
 func identifyTool(name string) (scaleTool, error) {
-	path, err := exec.LookPath(name)
+	path, err := executable(name)
 	if err != nil || !filepath.IsAbs(path) {
 		return scaleTool{}, errEngine
 	}
