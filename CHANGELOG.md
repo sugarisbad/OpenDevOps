@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- Add read-only [Prometheus, Loki and Grafana checks](docs/observability.md) to `plan`, chat and agent investigations. Preview the scope and confirm each batch. Replay saved responses with `--snapshots` and `--until`.
+- Correlate scrape failures, matching log lines and annotations with symptomatic pods by namespace and name. Surface `OBS001`, `OBS002` and `OBS003` in text, JSON and saved histories.
+- Bound each query by time, result count and response size. Keep raw telemetry out of reports, model input and sessions. See [upgrade and rollback](docs/migration.md).
+
 ## 1.3.0
 
 - Save up to 20 completed investigations with `chat --save` or `/save`. [Session snapshots](docs/sessions.md) contain timestamps, check types and rule counts. History stays in memory by default.

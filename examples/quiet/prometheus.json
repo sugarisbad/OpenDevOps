@@ -1,0 +1,13 @@
+{
+  "status": "success",
+  "data": {
+    "resultType": "matrix",
+    "result": [{
+      "metric": {
+        "__name__": "up", "job": "kubernetes-pods", "cluster": "synthetic-private",
+        "namespace": "staging", "pod": "checkout-76bc6"
+      },
+      "values": [[1768478400, "0"], [1768478700, "1"], [1768479000, "1"], [1768479300, "1"]]
+    }]
+  }
+}

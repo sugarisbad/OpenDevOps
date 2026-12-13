@@ -43,6 +43,9 @@ var summaryTitles = map[string]string{
 	"ANS001":    "Ansible reported failed tasks",
 	"ANS002":    "Ansible reported unreachable hosts",
 	"GITOPS001": "GitOps workload is not confirmed healthy",
+	"OBS001":    "Prometheus reported a failed target scrape",
+	"OBS002":    "Loki returned error-pattern log lines",
+	"OBS003":    "Pod symptoms, scrape failures and error-pattern logs match by pod name",
 }
 
 var reviewRules = []rule{

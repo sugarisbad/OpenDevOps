@@ -1,0 +1,16 @@
+{
+  "status": "success",
+  "data": {
+    "resultType": "streams",
+    "result": [{
+      "stream": {
+        "cluster": "synthetic-private", "namespace": "staging",
+        "pod": "checkout-76bc6", "container": "api"
+      },
+      "values": [
+        ["1768478828123000000", "error: failed to allocate buffer while loading synthetic-private cache"],
+        ["1768478897456000000", "error: synthetic-private cache warmup failed after restart"]
+      ]
+    }]
+  }
+}

@@ -18,13 +18,14 @@ func selectedKinds(p Plan) []Kind {
 func TestMatchBeforeTargetSelection(t *testing.T) {
 	request := "Flux HelmRelease, Terraform, поды, Helm и деплой"
 	want := []Kind{Pods, Events, Releases, Terraform, HelmRelease}
-	if got := Match(request); !slices.Equal(got, want) {
+	opts := Options{}
+	if got := opts.Match(request); !slices.Equal(got, want) {
 		t.Fatalf("Match(%q) = %v; want %v", request, got, want)
 	}
-	if got := Match("Flux Kustomization and HelmRelease"); !slices.Equal(got, []Kind{Flux, HelmRelease}) {
+	if got := opts.Match("Flux Kustomization and HelmRelease"); !slices.Equal(got, []Kind{Flux, HelmRelease}) {
 		t.Fatalf("unexpected GitOps selection: %v", got)
 	}
-	if got := Match("help"); len(got) != 0 {
+	if got := opts.Match("help"); len(got) != 0 {
 		t.Fatalf("unexpected selection: %v", got)
 	}
 	if _, err := Build("help", Options{}); err == nil || !strings.Contains(err.Error(), "mention Git, Docker") {
@@ -128,15 +129,31 @@ func TestBuildRussianIntent(t *testing.T) {
 }
 
 func TestDirectSelectionBeforeModelRouting(t *testing.T) {
-	if !slices.Equal(DirectMatch("Проверь контейнеры"), []Kind{Docker}) ||
-		!slices.Equal(DirectMatch("Why are my containers unhealthy?"), []Kind{Docker}) ||
-		!slices.Equal(DirectMatch("Почему упал деплой?"), []Kind{Pods, Events, Releases}) ||
-		!slices.Equal(DirectMatch("Investigate the failed rollout"), []Kind{Pods, Events, Releases}) {
+	opts := Options{}
+	if !slices.Equal(opts.DirectMatch("Проверь контейнеры"), []Kind{Docker}) ||
+		!slices.Equal(opts.DirectMatch("Why are my containers unhealthy?"), []Kind{Docker}) ||
+		!slices.Equal(opts.DirectMatch("Почему упал деплой?"), []Kind{Pods, Events, Releases}) ||
+		!slices.Equal(opts.DirectMatch("Investigate the failed rollout"), []Kind{Pods, Events, Releases}) {
 		t.Fatal("explicit checks must not depend on the language model")
 	}
 	for _, line := range []string{"Check Git but not Docker", "Проверь только Git, без Docker", "What is Helm?", "Why did it fail?"} {
-		if got := DirectMatch(line); len(got) != 0 {
+		if got := opts.DirectMatch(line); len(got) != 0 {
 			t.Errorf("should defer %q to the model, got %v", line, got)
 		}
+	}
+}
+
+func TestScopedTelemetryTerms(t *testing.T) {
+	var opts Options
+	if got := opts.Match("Check Docker logs"); !slices.Equal(got, []Kind{Docker}) {
+		t.Fatal(got)
+	}
+	opts.PrometheusURL, opts.LokiURL = "https://metrics.example", "https://logs.example"
+	if got := opts.DirectMatch("Проверь метрики и логи"); !slices.Equal(got, []Kind{Prometheus, Loki}) {
+		t.Fatal(got)
+	}
+	opts = Options{Snapshots: "fixtures", Until: "2026-01-15T12:15:00Z"}
+	if got := opts.Match("Check metrics, logs and annotations"); !slices.Equal(got, []Kind{Prometheus, Loki, Grafana}) {
+		t.Fatal(got)
 	}
 }

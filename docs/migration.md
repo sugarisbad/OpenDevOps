@@ -1,8 +1,8 @@
-# Upgrade to v1.3.0
+# Upgrade to v1.4.0
 
 **No configuration migration is required.** Use the same OS account and keep your saved defaults (`config.json`) and audit log (`changes.jsonl`) in their [existing directory](setup.md#cloud-authentication). Saved keys stay in the OS credential store. You can skip the setup wizard.
 
-Versions before v1.3 saved no chat history, so there is nothing to import. In v1.3, [session snapshots](sessions.md) are opt-in. OpenDevOps stores them in `sessions/` next to `config.json`.
+Versions before v1.3 saved no chat history, so there is nothing to import. Since v1.3, [session snapshots](sessions.md) have been opt-in. OpenDevOps stores them in `sessions/` next to `config.json`.
 
 ## Before replacing the CLI
 
@@ -16,10 +16,10 @@ Starting with v1.1, a bare terminal launch opens [chat](chat.md); run `opendevop
 
 | Current installation | Action |
 |---|---|
-| Debian / Ubuntu package | Follow the [Linux package instructions](linux.md#debian-and-ubuntu) for `opendevops_1.3.0_ARCH.deb`. Verify against `SHA256SUMS-deb` and install over the existing package with APT. |
-| Standalone Linux | Repeat the [standalone install](linux.md#standalone-binary-no-root-required) for v1.3.0 in the original directory. |
+| Debian / Ubuntu package | Follow the [Linux package instructions](linux.md#debian-and-ubuntu) for `opendevops_1.4.0_ARCH.deb`. Verify against `SHA256SUMS-deb` and install over the existing package with APT. |
+| Standalone Linux | Repeat the [standalone install](linux.md#standalone-binary-no-root-required) for v1.4.0 in the original directory. |
 | Standalone macOS or Windows | Run the [macOS](support.md#macos) or [Windows](support.md#windows-amd64) block. Adjust the destination if your old copy is elsewhere. Both blocks verify `SHA256SUMS` before replacement. |
-| Go | With Go 1.26.0+, run `go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.3.0` using the same `GOBIN`. |
+| Go | With Go 1.26.0+, run `go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.4.0` using the same `GOBIN`. |
 
 ## Verify offline
 
@@ -31,15 +31,15 @@ opendevops setup --status
 echo 'Warning: ImagePullBackOff' | opendevops diagnose --file - --json --fail-on-finding
 ```
 
-Expect `opendevops 1.3.0` and the same configuration path, saved defaults and key source as before. Status does not check the key. The last command deliberately returns **1** with `POD002` in `findings`. Check `$?` in Bash/zsh or `$LASTEXITCODE` in PowerShell immediately afterward. Omit `--fail-on-finding` for exit `0` with the same finding.
+Expect `opendevops 1.4.0` and the same configuration path, saved defaults and key source as before. Status does not check the key. The last command deliberately returns **1** with `POD002` in `findings`. Check `$?` in Bash/zsh or `$LASTEXITCODE` in PowerShell immediately afterward. Omit `--fail-on-finding` for exit `0` with the same finding.
 
 For automation, compare a saved sample with the [v1 CLI contract](compatibility.md) and [report schema](schema/report-v1.json). Parse JSON from stdout and keep stderr separate. Treat exit `2` as an error even if stdout contains a report.
 
 ## Roll back to an earlier release
 
-Older versions ignore saved snapshots. If you want to remove any, run `opendevops sessions delete ID` with the v1.3 CLI **before downgrading**, replacing `ID` with each snapshot's ID.
+The [v1.3.0 CLI](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.3.0) does not recognize the new check types and rule IDs in v1.4 session files. Keep the v1.4 CLI available to read those snapshots. Versions before v1.3 ignore all snapshots. To remove a snapshot **before downgrading**, run `opendevops sessions delete ID` with v1.4, replacing `ID` with the snapshot's ID.
 
-For [v1.2.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.2.0), [v1.1.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.1.0) or [v1.0.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.0.0), substitute that version for `0.5.0` below. Versions before v1.1 do not support local models: `--ask` uses OpenAI if a key is available.
+For v1.3.0, [v1.2.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.2.0), [v1.1.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.1.0) or [v1.0.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.0.0), substitute that version for `0.5.0` below. Versions before v1.1 do not support local models: `--ask` uses OpenAI if a key is available.
 
 Restore the previous CI pin and the verified binary or package. If needed, use the [v0.5.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v0.5.0) and its own checksums:
 

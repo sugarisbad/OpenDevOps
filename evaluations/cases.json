@@ -28,5 +28,9 @@
   {"name":"successful workflow","adapter":"ci","file":"ci/healthy.json","want":[]},
   {"name":"failed timed out and cancelled jobs","adapter":"ci","file":"ci/failed.json","want":["CI002","CI003"]},
   {"name":"queued job","adapter":"ci","input":"[{\"name\":\"Build\",\"status\":\"queued\",\"conclusion\":null}]","want":["CI004"]},
-  {"name":"neutral and skipped jobs","adapter":"ci","input":"[{\"name\":\"Lint\",\"conclusion\":\"neutral\"},{\"name\":\"Docs\",\"conclusion\":\"skipped\"}]","want":[]}
+  {"name":"neutral and skipped jobs","adapter":"ci","input":"[{\"name\":\"Lint\",\"conclusion\":\"neutral\"},{\"name\":\"Docs\",\"conclusion\":\"skipped\"}]","want":[]},
+  {"name":"scrape failures and error logs without deployment evidence","adapter":"telemetry","file":"rollout","namespace":"staging","want":["OBS001","OBS002"]},
+  {"name":"failed rollout and matching telemetry","adapter":"telemetry","file":"rollout","namespace":"staging","rollout":true,"want":["HELM001","POD001","POD003","OBS001","OBS002","OBS003"]},
+  {"name":"different namespace has no matching symptoms","adapter":"telemetry","file":"rollout","namespace":"other","rollout":true,"want":[]},
+  {"name":"recovered scrape and empty logs","adapter":"telemetry","file":"quiet","namespace":"staging","want":[]}
 ]

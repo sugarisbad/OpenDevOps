@@ -35,6 +35,8 @@ func availableChecks(opts planner.Options, seen map[planner.Kind]bool) []planner
 			return opts.AnsibleFile == ""
 		case planner.ArgoCD, planner.Flux, planner.HelmRelease:
 			return opts.Name == ""
+		case planner.Prometheus, planner.Loki, planner.Grafana:
+			return !opts.HasTelemetry(k)
 		}
 		return false
 	})

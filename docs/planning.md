@@ -22,6 +22,7 @@ opendevops plan --context dev --namespace staging --run "Review Git and investig
 | Argo CD | Application status | `--name`, `--namespace` and `--context` or `--snapshots` |
 | Flux, Kustomization | Flux Kustomization status | Same GitOps scope |
 | HelmRelease | Flux HelmRelease status | Same GitOps scope |
+| Prometheus, Loki, Grafana | Scrape health, log matches and annotations | [Telemetry URLs or snapshots, namespace, time and result limits](observability.md) |
 
 This is a local keyword selector, not a general language interpreter. It combines matching checks once in table order. It does not interpret negation or extract names, paths, flags or commands from prose. Supply targets as flags. The default namespace is `default`; choose the intended namespace explicitly when investigating another environment.
 

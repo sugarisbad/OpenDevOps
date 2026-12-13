@@ -23,6 +23,8 @@ const toolInstructions = guidance + `
 You can request one inspect call per turn. Group related checks in a single call.
 Use git for tracked changes, docker for container health, pods with events for Kubernetes symptoms,
 and releases for Helm. Only use helmrelease for a named Flux HelmRelease. Request terraform with opentofu to compare saved plans.
+Use prometheus for scrape health, loki for log errors and grafana for annotations when available.
+Group them with pods and events in one call to correlate by pod name. Missing findings do not establish coverage or health.
 Use only check names. Targets and confirmation are handled by the CLI.
 Use completed observations to choose a useful next check. Never repeat a check.
 When no further check is needed or no tool is available, give a concise final answer.

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/sugarisbad/OpenDevOps/internal/advisor"
 	"github.com/sugarisbad/OpenDevOps/internal/planner"
@@ -21,9 +22,15 @@ type taskReport struct {
 }
 
 func targetFlags(fs *flag.FlagSet, opts *planner.Options) {
-	fs.StringVar(&opts.Namespace, "namespace", "default", "Kubernetes and Helm namespace")
+	fs.StringVar(&opts.Namespace, "namespace", "default", "Kubernetes, Helm and telemetry namespace")
 	fs.StringVar(&opts.Context, "context", "", "explicit kubeconfig context for live cluster checks")
-	fs.StringVar(&opts.Snapshots, "snapshots", "", "directory of Kubernetes, Helm or GitOps JSON snapshots")
+	fs.StringVar(&opts.Snapshots, "snapshots", "", "directory of Kubernetes, Helm, GitOps or telemetry JSON snapshots")
+	fs.StringVar(&opts.PrometheusURL, "prometheus", "", "Prometheus origin for up samples")
+	fs.StringVar(&opts.LokiURL, "loki", "", "Loki origin for error-pattern logs")
+	fs.StringVar(&opts.GrafanaURL, "grafana", "", "Grafana origin for namespace annotations")
+	fs.DurationVar(&opts.Window, "window", 15*time.Minute, "telemetry window in whole minutes (1m to 60m)")
+	fs.StringVar(&opts.Until, "until", "", "RFC3339 telemetry window end (required for telemetry snapshots)")
+	fs.IntVar(&opts.Limit, "limit", 50, "maximum series, log lines or annotations per source (1 to 100)")
 	fs.StringVar(&opts.TerraformFile, "terraform", "", "Terraform show JSON file")
 	fs.StringVar(&opts.OpenTofuFile, "opentofu", "", "OpenTofu show JSON file (compare if Terraform is also selected)")
 	fs.StringVar(&opts.AnsibleFile, "ansible", "", "Ansible check-mode JSON file")
@@ -107,6 +114,17 @@ func runPlan(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 
 func (r taskReport) printResults(out io.Writer) {
 	printInfrastructure(out, r.Infrastructure)
+	for _, s := range r.Telemetry {
+		unit := map[string]string{"prometheus": "series", "loki": "error-pattern lines", "grafana": "annotations"}[s.Kind]
+		fmt.Fprintf(out, "%s | %s: %d | pods with signals: %d", s.Kind, unit, s.Count, s.AffectedPods)
+		if s.Count == 0 {
+			fmt.Fprint(out, " | no matching data")
+		}
+		if s.AtLimit {
+			fmt.Fprint(out, " | result limit reached; narrow the window")
+		}
+		fmt.Fprintln(out)
+	}
 	for _, row := range r.Evidence {
 		fmt.Fprintf(out, "\nPod %s\n", printable(row.Pod))
 		for _, detail := range row.Containers {
@@ -117,6 +135,15 @@ func (r taskReport) printResults(out io.Writer) {
 		}
 		if row.Release != "" {
 			fmt.Fprintf(out, "  Helm: %s revision %s (%s)\n", printable(row.Release), row.Revision, printable(row.Status))
+		}
+		if row.DownTargets > 0 {
+			fmt.Fprintln(out, "  Prometheus targets down:", row.DownTargets)
+		}
+		if row.ErrorLines > 0 {
+			fmt.Fprintln(out, "  Loki error-pattern lines:", row.ErrorLines)
+		}
+		if row.Annotations > 0 {
+			fmt.Fprintln(out, "  Grafana annotations:", row.Annotations)
 		}
 	}
 	if len(r.Findings) > 0 || r.Advice != nil || (r.Terraform == nil && r.OpenTofu == nil && r.Ansible == nil && len(r.GitOps) == 0) {

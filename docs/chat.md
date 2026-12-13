@@ -92,6 +92,7 @@ Models can answer immediately or group checks differently. Only a printed `[ok]`
 
 - `--snapshots` excludes live Git and Docker. Otherwise these checks use the current repository and Docker context. Cluster access requires `--context` or an explicit response to the context prompt. The context applies to the current investigation. Choose `--namespace` explicitly if it is not `default`.
 - Attach infrastructure files with `--terraform`, `--opentofu` and `--ansible`. GitOps checks require `--name`. The available function schema names the attached check types, never their paths or targets. Request Terraform and OpenTofu together for a comparison. Request events with pods so they can be correlated within a batch.
+- Attach [telemetry](observability.md) with `--prometheus URL`, `--loki URL` and `--grafana URL`, or use `--snapshots DIR --until RFC3339` for offline replay. To match metrics, logs and annotations to symptomatic pods, request them together. Only the CLI supplies queries, time windows and result limits.
 - Each question allows up to three approved batches, four model calls, five minutes including confirmation, and a requested maximum of 900 output tokens per call. The final answer shows summed reported usage. The last call after three batches, or after all available checks have run, offers no tools.
 - Cancellation, failed collection, out-of-scope requests, repeated checks, parallel tool calls and invalid arguments stop the investigation. There are no automatic retries. Local results already printed remain visible.
 

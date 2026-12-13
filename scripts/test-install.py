@@ -160,6 +160,16 @@ def check_history(cli):
 
 
 def check_commands(cli):
+    observed = json.loads(cli.run(
+        "plan", "--snapshots", str(FIXTURE.parent / "rollout"), "--namespace", "staging",
+        "--until", "2026-01-15T12:15:00Z", "--run", "--json", "Check rollout, Prometheus, Loki and Grafana",
+        input_text="yes\n", expected_prompt="Type yes",
+    ))
+    row, = observed["evidence"]
+    if (row["down_targets"], row["error_lines"], row["annotations"]) != (1, 2, 1):
+        raise AssertionError("Unexpected deployment and telemetry correlation")
+    if "synthetic-private" in json.dumps(observed) or observed["findings"][-1]["id"] != "OBS003":
+        raise AssertionError("Raw telemetry in report or missing correlated finding")
     shutil.copyfile(FIXTURE, cli.home / FIXTURE.name)
     args = ("diagnose", "--file", FIXTURE.name, "--json")
     report = json.loads(cli.run(*args))
@@ -235,6 +245,7 @@ def main():
         f"PASS {native}: clean v{args.version} and v{BASE_VERSION} -> v{args.version} "
         "upgrade (both SHA-256 verified); preferences and audit preserved; "
         "opt-in chat history saved, resumed with fresh approval required, and deleted; "
+        "Prometheus, Loki and Grafana replay correlated with pod evidence; "
         "rollout POD002 + HELM001 (exit 0, gated 1); scale dry run 2 -> 3 (preview)."
     )
     print(evidence)

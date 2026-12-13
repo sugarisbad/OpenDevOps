@@ -5,6 +5,7 @@ import (
 	"os"
 	"slices"
 	"testing"
+	"time"
 )
 
 func TestEvaluation(t *testing.T) {
@@ -15,6 +16,8 @@ func TestEvaluation(t *testing.T) {
 	var cases []struct {
 		Name, Input, Adapter, File, Compare string
 		Patch                               bool
+		Rollout                             bool
+		Namespace                           string
 		Want                                []string
 	}
 	if err := json.Unmarshal(raw, &cases); err != nil {
@@ -52,6 +55,26 @@ func TestEvaluation(t *testing.T) {
 				var infra Infrastructure
 				var err error
 				switch c.Adapter {
+				case "telemetry":
+					var cluster Cluster
+					if c.Rollout {
+						for _, kind := range []string{"pods", "events", "releases"} {
+							if err := cluster.Add(kind, load(c.File+"/"+kind+".json")); err != nil {
+								t.Fatal(err)
+							}
+						}
+					}
+					end := time.Date(2026, 1, 15, 12, 15, 0, 0, time.UTC)
+					var summaries []Telemetry
+					for _, kind := range []string{"prometheus", "loki", "grafana"} {
+						s, err := ParseTelemetry(kind, load(c.File+"/"+kind+".json"), c.Namespace, end.Add(-15*time.Minute), end, 50)
+						if err != nil {
+							t.Fatal(err)
+						}
+						summaries = append(summaries, s)
+					}
+					evidence, deployment := cluster.Correlate(c.Namespace)
+					findings = append(deployment, CorrelateTelemetry(evidence, summaries)...)
 				case "compare":
 					infra.Comparison, err = ComparePlans(load(c.File), load(c.Compare))
 				case "ansible":
@@ -66,7 +89,7 @@ func TestEvaluation(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				findings = infra.Findings()
+				findings = append(findings, infra.Findings()...)
 			} else if c.Patch {
 				var err error
 				findings, err = Review(c.Input)
