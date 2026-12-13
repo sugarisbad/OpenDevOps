@@ -62,13 +62,14 @@ jobs:
             - role: control-plane
               kubeadmConfigPatches:
                 - |
-                  apiVersion: kubeadm.k8s.io/v1beta4
+                  # Match kind v0.30.0's generated ClusterConfiguration.
+                  apiVersion: kubeadm.k8s.io/v1beta3
                   kind: ClusterConfiguration
                   controllerManager:
                     extraArgs:
-                      - name: controllers
-                        value: "*,-deployment-controller"
+                      controllers: "*,-deployment-controller"
           EOF
+          docker exec opendevops-test-control-plane grep -F -- '-deployment-controller' /etc/kubernetes/manifests/kube-controller-manager.yaml
       - name: Exercise scale preview, stale approval, rollback and success
         timeout-minutes: 4
         run: python3 scripts/test-scale.py
