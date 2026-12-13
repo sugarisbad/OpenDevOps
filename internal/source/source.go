@@ -1,4 +1,4 @@
-// Package source collects bounded, read-only snapshots from local DevOps tools.
+// Package source runs bounded DevOps commands, including guarded scale updates.
 package source
 
 import (
