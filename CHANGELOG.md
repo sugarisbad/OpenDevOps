@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0
+
+- Establish the [v1 CLI contract](docs/compatibility.md) for commands, flags, exit codes and 19 existing finding IDs.
+- Publish a [JSON Schema](docs/schema/report-v1.json) for all ten JSON report commands and validate candidate reports against it.
+- Test clean installs and upgrades from v0.5.0 using the candidate binaries and native Debian packages.
+- Publish the [support matrix](docs/support.md), [migration guide](docs/migration.md) and [troubleshooting runbook](docs/troubleshooting.md). Existing settings require no conversion.
+
 ## 0.5.0
 
 - Preview a named Kubernetes Deployment scale change offline with `change scale`.

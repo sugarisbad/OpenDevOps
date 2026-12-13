@@ -3,6 +3,19 @@ name: Release binaries
 on:
   push:
     tags: ['v*.*.*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/test-install.py
+      - scripts/test-reports.py
+      - docs/schema/**
+      - cmd/**
+      - internal/**
+      - evaluations/cases.json
+      - examples/**
+      - go.mod
+      - go.sum
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,6 +24,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      version: ${{ steps.compile.outputs.version }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -22,9 +37,15 @@ jobs:
           cache: false
       - run: go test ./...
       - name: Build binaries and checksums
+        id: compile
         run: |
           set -euo pipefail
-          test "v$(go run ./cmd/opendevops version | cut -d' ' -f2)" = "$GITHUB_REF_NAME"
+          version=$(go run ./cmd/opendevops version | cut -d' ' -f2)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "v$version" = "$GITHUB_REF_NAME"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           mkdir dist
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
             os=${target%/*}
@@ -35,8 +56,43 @@ jobs:
           done
           cd dist
           sha256sum opendevops-* > SHA256SUMS
+      - name: Validate release reports against the v1 JSON Schema
+        run: |
+          python3 -m venv "$RUNNER_TEMP/schema"
+          "$RUNNER_TEMP/schema/bin/python" -m pip install --only-binary=:all: jsonschema==4.25.1
+          "$RUNNER_TEMP/schema/bin/python" scripts/test-reports.py dist/opendevops-linux-amd64
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: opendevops-${{ github.ref_name }}
+          name: opendevops-v${{ steps.compile.outputs.version }}
           path: dist/
           if-no-files-found: error
+  acceptance:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, target: linux-amd64}
+          - {runner: ubuntu-24.04-arm, target: linux-arm64}
+          - {runner: macos-15-intel, target: darwin-amd64}
+          - {runner: macos-15, target: darwin-arm64}
+          - {runner: windows-2025, target: windows-amd64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: opendevops-v${{ needs.build.outputs.version }}
+          path: dist
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Test a fresh install and an upgrade from v0.5.0
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          TARGET: ${{ matrix.target }}
+        shell: bash
+        run: python scripts/test-install.py --dist dist --target "$TARGET" --version "$VERSION"

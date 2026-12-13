@@ -5,7 +5,9 @@
 
 **Review infrastructure changes and investigate broken deployments from the terminal.** OpenDevOps is a Go CLI for Git, Docker, Kubernetes, Helm, Terraform, OpenTofu, Ansible, Argo CD and Flux. Local checks run without an API key. Ask OpenAI for a second opinion when you want help prioritizing the next check.
 
-[Install on Linux](#linux) · [First-run setup](docs/setup.md) · [Controlled changes](docs/changes.md) · [Maintainer automation](docs/automation.md) · [Infrastructure and GitOps](docs/infrastructure.md) · [Roadmap checklist](ROADMAP.md) · [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
+[Install](#install) · [First-run setup](docs/setup.md) · [Controlled changes](docs/changes.md) · [Maintainer automation](docs/automation.md) · [Infrastructure and GitOps](docs/infrastructure.md) · [Roadmap](ROADMAP.md)
+
+**Using OpenDevOps in CI?** The [v1 compatibility contract](docs/compatibility.md) covers flags, exit codes, rule IDs and [JSON reports](docs/schema/report-v1.json). Upgrading from v0.5.0? Follow the [migration guide](docs/migration.md).
 
 ## Preview a Deployment scale change
 
@@ -79,19 +81,21 @@ The Helm timeout is the last error in the log. The earlier image pull failure gi
 
 ## Install
 
+Download [v1.0.0 binaries and checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.0.0) for Windows x64, macOS Intel or Apple Silicon, and Linux x64 or ARM64. The [support matrix](docs/support.md) includes Windows and macOS instructions. See [troubleshooting](docs/troubleshooting.md) for common installation and runtime errors.
+
 ### Linux
 
 No Go toolchain is required. Choose your architecture with `uname -m`.
 
 | Architecture | Debian / Ubuntu | Standalone Linux |
 |---|---|---|
-| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.5.0/opendevops_0.5.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.5.0/opendevops-linux-amd64) |
-| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.5.0/opendevops_0.5.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.5.0/opendevops-linux-arm64) |
+| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.0.0/opendevops_1.0.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.0.0/opendevops-linux-amd64) |
+| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.0.0/opendevops_1.0.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v1.0.0/opendevops-linux-arm64) |
 
 On Debian or Ubuntu, run these commands from the directory containing the downloaded package:
 
 ```sh
-sudo apt install "./opendevops_0.5.0_$(dpkg --print-architecture).deb"
+sudo apt install "./opendevops_1.0.0_$(dpkg --print-architecture).deb"
 opendevops version
 ```
 
@@ -100,7 +104,7 @@ See the [Linux installation guide](docs/linux.md) for checksum verification, a s
 ### Go
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v0.5.0
+go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.0.0
 opendevops version
 ```
 

@@ -1,0 +1,101 @@
+# OpenDevOps v1.0.0 support matrix
+
+Choose the release for your **operating system and CPU**. The standalone binaries and Debian packages need no Go installation. The runners below are targets for native clean-install and v0.5.0 upgrade checks. See the [changelog](../CHANGELOG.md) for release results.
+
+| Platform | Standalone asset | Native check target | Optional key storage |
+|---|---|---|---|
+| Linux x86-64 | `opendevops-linux-amd64` | `ubuntu-24.04` | Secret Service |
+| Linux ARM64 | `opendevops-linux-arm64` | `ubuntu-24.04-arm` | Secret Service |
+| macOS Intel | `opendevops-darwin-amd64` | `macos-15-intel` | Keychain |
+| macOS Apple silicon | `opendevops-darwin-arm64` | `macos-15` | Keychain |
+| Windows x64 | `opendevops-windows-amd64.exe` | `windows-2025` | Credential Manager |
+
+The [Linux guide](linux.md) covers standalone binaries and `amd64` / `arm64` Debian packages. Native `.deb` checks target both Ubuntu runners. Other distributions and OS versions are outside this matrix. There is no native Windows ARM64 or 32-bit release.
+
+## macOS
+
+Run in a native Terminal session (not under Rosetta) so `uname -m` selects the right binary. This works in the default zsh and in Bash.
+
+```sh
+(
+  set -euo pipefail
+  case "$(uname -m)" in
+    x86_64) arch=amd64 ;;
+    arm64) arch=arm64 ;;
+    *) echo "Unsupported CPU: $(uname -m)" >&2; exit 1 ;;
+  esac
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  cd "$tmp"
+  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v1.0.0
+  file="opendevops-darwin-$arch"
+  curl -fsSLo "$file" "$url/$file"
+  curl -fsSLo SHA256SUMS "$url/SHA256SUMS"
+  expected=$(awk -v file="$file" '$2 == file { print $1 }' SHA256SUMS)
+  actual=$(shasum -a 256 "$file" | awk '{ print $1 }')
+  [ "$actual" = "$expected" ] || { echo "SHA-256 check failed" >&2; exit 1; }
+  mkdir -p "$HOME/.local/bin"
+  install -m 755 "$file" "$HOME/.local/bin/opendevops"
+  "$HOME/.local/bin/opendevops" version
+)
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Add the `export` line to `~/.zshrc` or your Bash profile for future sessions.
+
+## Windows AMD64
+
+Close running OpenDevOps processes before upgrading. Run in PowerShell as your usual user:
+
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $url = 'https://github.com/sugarisbad/OpenDevOps/releases/download/v1.0.0'
+    $file = 'opendevops-windows-amd64.exe'
+    $bin = "$env:LOCALAPPDATA\OpenDevOps\bin"
+    $tmp = New-Item -ItemType Directory -Path "$env:TEMP\$([guid]::NewGuid())"
+    try {
+        Invoke-WebRequest -UseBasicParsing "$url/$file" -OutFile "$tmp\$file"
+        Invoke-WebRequest -UseBasicParsing "$url/SHA256SUMS" -OutFile "$tmp\SHA256SUMS"
+        $hash = (Get-FileHash "$tmp\$file" -Algorithm SHA256).Hash
+        if ((Get-Content "$tmp\SHA256SUMS") -notcontains "$hash  $file") {
+            throw 'SHA-256 check failed'
+        }
+        New-Item -ItemType Directory -Force -Path $bin | Out-Null
+        Copy-Item "$tmp\$file" "$bin\opendevops.exe" -Force
+        $env:Path = "$bin;$env:Path"
+        & "$bin\opendevops.exe" version
+    } finally {
+        Remove-Item -LiteralPath $tmp.FullName -Recurse -Force
+    }
+}
+```
+
+For future sessions, add `%LOCALAPPDATA%\OpenDevOps\bin` to your **user** `Path` in Environment Variables, then open a new terminal.
+
+## Verify or upgrade
+
+Run `opendevops version` and expect `opendevops 1.0.0`. To upgrade a standalone install, rerun the matching block with the new release tag. Keep the same install directory so an older copy cannot take precedence. See [migration and rollback](migration.md) for an offline check.
+
+For a source install, use **Go 1.26.0 or newer** and put `GOBIN` (by default `GOPATH/bin`) on `PATH`:
+
+```sh
+go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.0.0
+```
+
+## Provider requirements
+
+Saved inputs and offline previews need no provider CLI or API key. Live tools must be on `PATH` for the user running OpenDevOps. Each input is limited to 2 MiB. Git, Docker, kubectl and Helm calls time out after 30 seconds each.
+
+| Task | What you need |
+|---|---|
+| Git review or checklist | `git` and a repository with the relevant history, or a saved unified diff. |
+| Docker diagnosis | `docker` with access to the daemon in the current context. |
+| Kubernetes and Helm | `kubectl` for pods and events; `helm` supporting `list --deployed --failed --pending -o json` for releases. A live rollout plan needs both, kubeconfig and namespace read access. Helm checks cover the first page of results. |
+| Argo CD or Flux | `kubectl` with `get` on the [selected resource](infrastructure.md#live-access-and-permissions). No controller CLI required. |
+| Deployment scaling | For `--run`, `kubectl` supporting `get` and `patch` with `--subresource=scale` and [scoped permissions](changes.md#namespace-permissions). |
+| Terraform, OpenTofu, Ansible, GitHub Actions | Supply [saved infrastructure JSON](infrastructure.md) or [job results](automation.md#find-failed-jobs). The producing tools are only needed to collect the inputs. |
+| Cloud authentication | Install the credential plugins your kubeconfig references. Optional [setup](setup.md) sign-in uses AWS CLI with SSO support or Google Cloud CLI (`gcloud`). |
+| OpenAI | `check-api` and `--ask` need HTTPS access to `api.openai.com` and a key. On headless systems without a keyring session, inject `OPENAI_API_KEY` from a secret manager. |
+
+[Command examples](../README.md) · [CLI compatibility](compatibility.md) · [Troubleshooting](troubleshooting.md) · [Security policy](../SECURITY.md)
