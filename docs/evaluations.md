@@ -1,6 +1,6 @@
 # Evaluating OpenDevOps
 
-The [public fixture set](../evaluations/cases.json) contains synthetic logs and patches, including healthy examples. Each case lists the expected rule IDs in output order. Run it locally without a cluster or API credentials:
+The [public fixture set](../evaluations/cases.json) contains synthetic logs, patches, plan comparisons, Ansible reports and GitOps snapshots, including healthy examples. Each case lists the expected rule IDs in output order. Run it locally without a cluster or API credentials:
 
 ```sh
 go test -v -run TestEvaluation ./internal/analysis
@@ -23,6 +23,10 @@ The first command compares the complete ordered list for each case. The benchmar
 | CTR002 | Unhealthy Docker container or failed readiness/liveness probe |
 | HELM001 | Failed install, upgrade, rollback or release status |
 | HELM002 | Pending install, upgrade or rollback |
+| IAC001 | Terraform and OpenTofu differ in resource identities or ordered actions |
+| ANS001 | At least one task reported failure |
+| ANS002 | At least one task reported an unreachable host |
+| GITOPS001 | A selected application or Flux resource is not confirmed healthy |
 
 Review locations are new-file line numbers. Diagnostic locations refer to the first occurrence of each symptom in a log, or the affected resource in a live snapshot. `kubectl get pods` only exposes current tabular statuses. Use a saved event log for details like scheduling failures. The Helm adapter uses the first page of `helm list --failed --pending -o json`.
 

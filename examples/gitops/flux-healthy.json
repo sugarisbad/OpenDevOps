@@ -1,0 +1,12 @@
+{
+  "apiVersion": "kustomize.toolkit.fluxcd.io/v1",
+  "kind": "Kustomization",
+  "metadata": {"namespace": "staging", "name": "checkout", "generation": 4},
+  "status": {
+    "observedGeneration": 4,
+    "lastAppliedRevision": "main@sha1:284bbec6d4f8470c9afbfb0981e045d2cb8c89f1",
+    "conditions": [
+      {"type": "Ready", "status": "True", "observedGeneration": 4, "reason": "ReconciliationSucceeded"}
+    ]
+  }
+}

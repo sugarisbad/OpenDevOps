@@ -1,0 +1,9 @@
+{
+  "apiVersion": "argoproj.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {"namespace": "staging", "name": "checkout"},
+  "status": {
+    "sync": {"status": "Synced", "revision": "284bbec6d4f8470c9afbfb0981e045d2cb8c89f1"},
+    "health": {"status": "Healthy"}
+  }
+}

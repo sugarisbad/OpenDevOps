@@ -30,7 +30,7 @@ func automaticSetup(args []string) bool {
 		return true
 	}
 	switch args[0] {
-	case "review", "diagnose", "terraform", "check-api":
+	case "review", "diagnose", "terraform", "opentofu", "ansible", "gitops", "check-api":
 	default:
 		return false
 	}

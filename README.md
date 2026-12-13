@@ -3,9 +3,19 @@
 [![CI](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml/badge.svg)](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-**Review infrastructure changes and investigate broken deployments from the terminal.** OpenDevOps is a Go CLI for maintainers who work with Git, Docker, Kubernetes and Helm. Local checks run without an API key. Ask OpenAI for a second opinion when you want help prioritizing the next check.
+**Review infrastructure changes and investigate broken deployments from the terminal.** OpenDevOps is a Go CLI for Git, Docker, Kubernetes, Helm, Terraform, OpenTofu, Ansible, Argo CD and Flux. Local checks run without an API key. Ask OpenAI for a second opinion when you want help prioritizing the next check.
 
-[Install on Linux](#linux) · [First-run setup](docs/setup.md) · [Roadmap checklist](ROADMAP.md) · [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
+[Install on Linux](#linux) · [First-run setup](docs/setup.md) · [Infrastructure and GitOps](docs/infrastructure.md) · [Roadmap checklist](ROADMAP.md) · [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
+
+## Compare infrastructure plans
+
+The same action counts can hide different changes. Run this example from a checkout with Go 1.26+:
+
+```sh
+go run ./cmd/opendevops terraform --file examples/iac/terraform.json --compare examples/iac/opentofu-drift.json
+```
+
+Both plans have the same totals. Only one resource has the same ordered actions. Three differ, and each plan contains one resource the other lacks. OpenDevOps compares identities locally and omits resource addresses and values from the report.
 
 ## Investigate a deployment
 
@@ -59,13 +69,13 @@ No Go toolchain is required. Choose your architecture with `uname -m`.
 
 | Architecture | Debian / Ubuntu | Standalone Linux |
 |---|---|---|
-| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.2.1/opendevops_0.2.1_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.2.1/opendevops-linux-amd64) |
-| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.2.1/opendevops_0.2.1_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.2.1/opendevops-linux-arm64) |
+| x86-64 (`x86_64`) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.3.0/opendevops_0.3.0_amd64.deb) | [amd64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.3.0/opendevops-linux-amd64) |
+| ARM64 (`aarch64`) | [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.3.0/opendevops_0.3.0_arm64.deb) | [arm64 binary](https://github.com/sugarisbad/OpenDevOps/releases/download/v0.3.0/opendevops-linux-arm64) |
 
 On Debian or Ubuntu, run these commands from the directory containing the downloaded package:
 
 ```sh
-sudo apt install "./opendevops_0.2.1_$(dpkg --print-architecture).deb"
+sudo apt install "./opendevops_0.3.0_$(dpkg --print-architecture).deb"
 opendevops version
 ```
 
@@ -74,7 +84,7 @@ See the [Linux installation guide](docs/linux.md) for checksum verification, a s
 ### Go
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v0.2.1
+go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v0.3.0
 opendevops version
 ```
 
@@ -82,7 +92,7 @@ Make sure your Go binary directory is on `PATH`. To build the checked-out source
 
 ## First-run setup
 
-Run `opendevops` with no arguments to start the wizard. It also opens on your first interactive `review`, `diagnose`, `terraform` or `check-api` run. Plan previews, help, version, CI, `--json` and pipes skip automatic setup.
+Run `opendevops` with no arguments to start the wizard. It also opens on your first interactive report or `check-api` run. Plans, help, version, CI, `--json` and pipes skip automatic setup.
 
 Use `opendevops setup` to revisit the optional OpenAI key, AWS profile and Google Cloud project. Run `opendevops setup --status` to see saved settings and the key source. See [setup and headless use](docs/setup.md) for credential storage, provider login and environment overrides.
 
@@ -92,6 +102,10 @@ Use `opendevops setup` to revisit the optional OpenAI key, AWS profile and Googl
 |---|---|
 | Preview a multi-tool investigation | `opendevops plan --context dev --namespace staging "Check Git and the rollout"` |
 | Count Terraform changes locally | `opendevops terraform --file examples/terraform.json --json` |
+| Count OpenTofu changes | `opendevops opentofu --file examples/iac/opentofu.json` |
+| Inspect failed Ansible tasks | `opendevops ansible --file examples/ansible/failed.json` |
+| Check an Argo CD Application | `opendevops gitops --kind argocd --context dev --namespace argocd --name checkout` |
+| Inspect an offline Flux Kustomization | `opendevops gitops --kind flux --namespace staging --name checkout --file examples/gitops/flux-drift.json` |
 | Review tracked changes against HEAD | `opendevops review` |
 | Check the Git index before committing | `opendevops review --staged` |
 | Review a branch from its merge base | `opendevops review --base origin/main` |
@@ -101,7 +115,7 @@ Use `opendevops setup` to revisit the optional OpenAI key, AWS profile and Googl
 | Read a saved log as JSON | `opendevops diagnose --file rollout.log --json` |
 | Gate a CI job on added configuration lines | `git diff HEAD~1 HEAD \| opendevops review --file - --fail-on-finding` |
 
-Live checks call the corresponding tool on your `PATH`. `diagnose` uses the current context; cluster checks in `plan --run` require an explicit context. Review, diagnose and Terraform accept `--file -` for standard input. The limit per input is 2 MiB.
+Live checks call the corresponding tool on your `PATH`. `diagnose` uses the current context; `gitops` and cluster checks in `plan --run` require an explicit context for live access. Direct report commands accept `--file -` for standard input. The limit per input is 2 MiB.
 
 ### Optional AI guidance
 
@@ -127,7 +141,7 @@ The minimal image contains the CLI and CA certificates. Use the native binary fo
 
 - **Read-only checks:** the CLI collects snapshots and suggests checks. It never runs model-generated commands.
 - **Heuristic:** review scans added lines in Dockerfiles, Containerfiles and YAML. Diagnostics recognize known status strings. A clean report does not prove a deployment is healthy.
-- **Exit codes:** `0` for success, `1` when `--fail-on-finding` matches in `review` or `diagnose`, `2` for cancellation, partial collection, input, tool or API errors. If the optional API request fails, the CLI still prints the local report.
+- **Exit codes:** `0` for success, `1` when `--fail-on-finding` matches in a report or confirmed plan, `2` for cancellation, partial collection, input, tool or API errors. If the optional API request fails, the CLI still prints the local report.
 - **Automation:** `--json` returns `command`, `findings` and optional `advice`. Our [CI workflow](.github/workflows/ci.yml) runs a local review on pull requests.
 
 ## Project

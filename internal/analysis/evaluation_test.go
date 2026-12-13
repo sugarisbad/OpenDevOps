@@ -13,9 +13,9 @@ func TestEvaluation(t *testing.T) {
 		t.Fatal(err)
 	}
 	var cases []struct {
-		Name, Input string
-		Patch       bool
-		Want        []string
+		Name, Input, Adapter, File, Compare string
+		Patch                               bool
+		Want                                []string
 	}
 	if err := json.Unmarshal(raw, &cases); err != nil {
 		t.Fatal(err)
@@ -26,7 +26,34 @@ func TestEvaluation(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.Name, func(t *testing.T) {
 			var findings []Finding
-			if c.Patch {
+			if c.Adapter != "" {
+				load := func(path string) string {
+					t.Helper()
+					data, err := os.ReadFile("../../examples/" + path)
+					if err != nil {
+						t.Fatal(err)
+					}
+					return string(data)
+				}
+				var infra Infrastructure
+				var err error
+				switch c.Adapter {
+				case "compare":
+					infra.Comparison, err = ComparePlans(load(c.File), load(c.Compare))
+				case "ansible":
+					infra.Ansible, err = Ansible(load(c.File))
+				case "argocd", "flux", "helmrelease":
+					var g *GitOpsSummary
+					g, err = GitOps(load(c.File), c.Adapter, "staging", "checkout")
+					infra.GitOps = []*GitOpsSummary{g}
+				default:
+					t.Fatalf("unknown adapter %s", c.Adapter)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				findings = infra.Findings()
+			} else if c.Patch {
 				var err error
 				findings, err = Review(c.Input)
 				if err != nil {

@@ -1,0 +1,27 @@
+{
+  "plays": [
+    {
+      "play": {"name": "Check application servers"},
+      "tasks": [
+        {
+          "task": {"name": "Gather facts"},
+          "hosts": {
+            "app-01.example.test": {"action": "gather_facts", "changed": false},
+            "app-02.example.test": {"action": "gather_facts", "changed": false}
+          }
+        },
+        {
+          "task": {"name": "Ensure application directory exists"},
+          "hosts": {
+            "app-01.example.test": {"action": "file", "changed": false},
+            "app-02.example.test": {"action": "file", "changed": false}
+          }
+        }
+      ]
+    }
+  ],
+  "stats": {
+    "app-01.example.test": {"ok": 2, "changed": 0, "failures": 0, "unreachable": 0},
+    "app-02.example.test": {"ok": 2, "changed": 0, "failures": 0, "unreachable": 0}
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.10.0",
+  "resource_changes": [
+    {"address":"example_service.api","change":{"actions":["update"],"before":{"replicas":2},"after":{"replicas":3}}},
+    {"address":"example_service.worker","change":{"actions":["create"]}},
+    {"address":"example_instance.cache","change":{"actions":["create","delete"]}},
+    {"address":"example_instance.cache","deposed":"00000001","change":{"actions":["delete"]}},
+    {"address":"example_queue.jobs","change":{"actions":["no-op"]}}
+  ]
+}

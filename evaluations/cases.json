@@ -14,5 +14,15 @@
   {"name":"floating docker base","patch":true,"input":"+++ b/Dockerfile\n@@ -0,0 +1 @@\n+FROM alpine:latest","want":["IMG001"]},
   {"name":"removed latest","patch":true,"input":"+++ b/Dockerfile\n@@ -1 +1 @@\n-FROM alpine:latest\n+FROM alpine:3.23","want":[]},
   {"name":"unchanged scale","patch":true,"input":"+++ b/values.yaml\n@@ -1 +1,2 @@\n replicas: 0\n+image: app:1.0","want":[]},
-  {"name":"documentation","patch":true,"input":"+++ b/README.md\n@@ -0,0 +1 @@\n+replicas: 0","want":[]}
+  {"name":"documentation","patch":true,"input":"+++ b/README.md\n@@ -0,0 +1 @@\n+replicas: 0","want":[]},
+  {"name":"matching actions","adapter":"compare","file":"iac/terraform.json","compare":"iac/opentofu.json","want":[]},
+  {"name":"different actions","adapter":"compare","file":"iac/terraform.json","compare":"iac/opentofu-drift.json","want":["IAC001"]},
+  {"name":"ansible healthy","adapter":"ansible","file":"ansible/healthy.json","want":[]},
+  {"name":"ansible failed","adapter":"ansible","file":"ansible/failed.json","want":["ANS001","ANS002"]},
+  {"name":"argo cd healthy","adapter":"argocd","file":"gitops/argocd-healthy.json","want":[]},
+  {"name":"argo cd drift","adapter":"argocd","file":"gitops/argocd-drift.json","want":["GITOPS001"]},
+  {"name":"flux healthy","adapter":"flux","file":"gitops/flux-healthy.json","want":[]},
+  {"name":"flux drift","adapter":"flux","file":"gitops/flux-drift.json","want":["GITOPS001"]},
+  {"name":"helmrelease current","adapter":"helmrelease","file":"gitops/helmrelease-healthy.json","want":[]},
+  {"name":"helmrelease stale","adapter":"helmrelease","file":"gitops/helmrelease-stale.json","want":["GITOPS001"]}
 ]

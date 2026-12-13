@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Compare Terraform and OpenTofu resource actions without printing addresses or values.
+- Summarize changed, failed and unreachable tasks in Ansible check-mode reports.
+- Inspect Argo CD Applications, Flux Kustomizations and Flux HelmReleases from local JSON or a named Kubernetes context.
+- Combine infrastructure checks in confirmed plans and gate CI with `--fail-on-finding`.
+
 ## 0.2.1
 
 - Configure optional OpenAI, AWS and Google Cloud access on the first interactive launch or with `opendevops setup`.

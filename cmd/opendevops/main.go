@@ -17,22 +17,25 @@ import (
 	"github.com/sugarisbad/OpenDevOps/internal/source"
 )
 
-const version = "0.2.1"
+const version = "0.3.0"
 
 const usage = `OpenDevOps — review changes and diagnose deployment failures
 
 Usage:
   opendevops setup [--status | --remove-key]
   opendevops plan [--run] [--context NAME | --snapshots DIR] [--namespace NS] "REQUEST"
-  opendevops terraform --file PLAN.json [--json]
+  opendevops terraform --file PLAN.json [--compare TOFU.json]
+  opendevops opentofu --file PLAN.json
+  opendevops ansible --file CHECK.json
+  opendevops gitops --kind argocd|flux|helmrelease --name NAME [--namespace NS] (--file JSON | --context NAME)
   opendevops check-api   Check OpenAI model metadata without generating tokens
   opendevops review [--staged | --base REF | --file PATCH]
   opendevops diagnose (--file LOG | --source docker|kubernetes|helm) [--namespace NS]
   opendevops version
 
-Review and diagnose options:
+Report options:
   --file -          Read from standard input
-  --ask "QUESTION"  Send the question and finding counts to OpenAI
+  --ask "QUESTION"  Send the question and finding counts to OpenAI (review, diagnose, plan --run)
   --json            Write a machine-readable report
   --fail-on-finding Exit 1 if any rule matches (errors exit 2)
 
@@ -79,8 +82,10 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 	case "help", "-h", "--help":
 		fmt.Fprintln(out, usage)
 		return 0
-	case "plan", "terraform":
-		return runTask(ctx, cmd, args[1:], in, out, stderr)
+	case "plan":
+		return runPlan(ctx, args[1:], in, out, stderr)
+	case "terraform", "opentofu", "ansible", "gitops":
+		return runInfrastructure(ctx, cmd, args[1:], in, out, stderr)
 	case "check-api":
 		if len(args) != 1 {
 			fmt.Fprintln(stderr, "Usage: opendevops check-api (uses OPENAI_API_KEY or the saved key)")

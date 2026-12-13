@@ -55,6 +55,19 @@ func TestCancellationStopsCollection(t *testing.T) {
 	}
 }
 
+func TestGitOpsPlanRequiresExplicitScope(t *testing.T) {
+	p, err := Build("Check Flux HelmRelease", Options{Name: "checkout", Namespace: "staging"})
+	if err != nil || len(p.Steps) != 1 || p.Steps[0].Kind != HelmRelease || p.ValidateRun() == nil {
+		t.Fatalf("unexpected preview: %+v %v", p.Steps, err)
+	}
+	if _, err := Build("Check Argo CD checkout", Options{Context: "dev"}); err == nil {
+		t.Fatal("request supplied an implicit target")
+	}
+	if _, err := Build("Check Flux", Options{Name: "../prod", Context: "dev"}); err == nil {
+		t.Fatal("invalid workload name accepted")
+	}
+}
+
 func TestPartialFailurePreservesOtherSources(t *testing.T) {
 	p, err := Build("Investigate rollout", Options{Namespace: "staging", Snapshots: "../../examples/rollout"})
 	if err != nil {

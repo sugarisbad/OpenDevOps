@@ -17,6 +17,11 @@ opendevops plan --context dev --namespace staging --run "Review Git and investig
 | Helm, releases, charts | Deployed, failed and pending releases | First page of `helm list` in the same scope |
 | Rollout, deployment, upgrade | Both Kubernetes and Helm checks | Same cluster and namespace |
 | Terraform, tfplan | Count resource actions | `--terraform FILE` |
+| OpenTofu, tofu | Count actions and compare if Terraform was selected too | `--opentofu FILE` |
+| Ansible | Identify changed, failed and unreachable tasks | `--ansible FILE` |
+| Argo CD | Application status | `--name`, `--namespace` and `--context` or `--snapshots` |
+| Flux, Kustomization | Flux Kustomization status | Same GitOps scope |
+| HelmRelease | Flux HelmRelease status | Same GitOps scope |
 
 This is a local keyword selector, not a general language interpreter. It combines matching checks once in table order. It does not interpret negation or extract names, paths, flags or commands from prose. Supply targets as flags. The default namespace is `default`; choose the intended namespace explicitly when investigating another environment.
 
@@ -41,3 +46,13 @@ opendevops plan --terraform examples/terraform.json --run "Review Git and Terraf
 ```
 
 Use `terraform show -json` output with `format_version` 1.x and a `resource_changes` array. The summary counts create, update, delete, replace, read, no-op and forget actions. Both orders of create/delete count as one replacement. Unknown action sequences return an error. The report excludes resource addresses and values. This command never runs `terraform apply`.
+
+## Combine infrastructure checks
+
+```sh
+opendevops plan --terraform examples/iac/terraform.json \
+  --opentofu examples/iac/opentofu-drift.json --ansible examples/ansible/failed.json \
+  --run "Compare Terraform and OpenTofu and review Ansible"
+```
+
+Use filenames in plans; stdin is reserved for confirmation. For GitOps checks, supply one explicit `--name` and namespace for all selected controllers. In snapshot mode the filenames are `argocd.json`, `flux.json` and `helmrelease.json`. “Flux HelmRelease” selects only the HelmRelease; explicitly mention “Kustomization” to check both. See [infrastructure inputs and permissions](infrastructure.md).

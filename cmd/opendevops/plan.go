@@ -11,9 +11,7 @@ import (
 	"strings"
 
 	"github.com/sugarisbad/OpenDevOps/internal/advisor"
-	"github.com/sugarisbad/OpenDevOps/internal/analysis"
 	"github.com/sugarisbad/OpenDevOps/internal/planner"
-	"github.com/sugarisbad/OpenDevOps/internal/source"
 )
 
 type taskReport struct {
@@ -22,27 +20,27 @@ type taskReport struct {
 	Advice *advisor.Advice `json:"advice,omitempty"`
 }
 
-func runTask(ctx context.Context, cmd string, args []string, in io.Reader, out, stderr io.Writer) int {
-	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
+func runPlan(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
+	fs := flag.NewFlagSet("plan", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	asJSON := fs.Bool("json", false, "write a JSON report")
 	var opts planner.Options
 	var execute bool
 	var question string
-	if cmd == "terraform" {
-		fs.StringVar(&opts.TerraformFile, "file", "", "Terraform show JSON file (- for stdin)")
-	} else {
-		fs.Usage = func() {
-			fmt.Fprintln(stderr, `Usage: opendevops plan [flags] "Why did my deployment fail?"`)
-			fs.PrintDefaults()
-		}
-		fs.BoolVar(&execute, "run", false, "preview and prompt for confirmation before collecting")
-		fs.StringVar(&opts.Namespace, "namespace", "default", "Kubernetes and Helm namespace")
-		fs.StringVar(&opts.Context, "context", "", "explicit kubeconfig context for live cluster checks")
-		fs.StringVar(&opts.Snapshots, "snapshots", "", "read local pods.json, events.json and releases.json")
-		fs.StringVar(&opts.TerraformFile, "terraform", "", "Terraform show JSON file")
-		fs.StringVar(&question, "ask", "", "send this question and completed finding counts to OpenAI")
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, `Usage: opendevops plan [flags] "Why did my deployment fail?"`)
+		fs.PrintDefaults()
 	}
+	fs.BoolVar(&execute, "run", false, "preview and prompt for confirmation before collecting")
+	fs.StringVar(&opts.Namespace, "namespace", "default", "Kubernetes and Helm namespace")
+	fs.StringVar(&opts.Context, "context", "", "explicit kubeconfig context for live cluster checks")
+	fs.StringVar(&opts.Snapshots, "snapshots", "", "directory of Kubernetes, Helm or GitOps JSON snapshots")
+	fs.StringVar(&opts.TerraformFile, "terraform", "", "Terraform show JSON file")
+	fs.StringVar(&opts.OpenTofuFile, "opentofu", "", "OpenTofu show JSON file (compare if Terraform is also selected)")
+	fs.StringVar(&opts.AnsibleFile, "ansible", "", "Ansible check-mode JSON file")
+	fs.StringVar(&opts.Name, "name", "", "selected GitOps workload")
+	fs.StringVar(&question, "ask", "", "send this question and completed finding counts to OpenAI")
+	gate := fs.Bool("fail-on-finding", false, "exit 1 for any finding")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -50,50 +48,36 @@ func runTask(ctx context.Context, cmd string, args []string, in io.Reader, out, 
 		return 2
 	}
 	fail := func(err error) int { fmt.Fprintln(stderr, "opendevops:", printable(err.Error())); return 2 }
-	r := taskReport{Command: cmd, Result: planner.Result{Findings: []analysis.Finding{}, Steps: []planner.Step{}}}
+	r := newTaskReport("plan")
 	var runErr error
-	if cmd == "terraform" {
-		if opts.TerraformFile == "" || fs.NArg() != 0 {
-			return fail(errors.New("usage: opendevops terraform --file PLAN.json [--json]"))
-		}
-		raw, err := source.Read(opts.TerraformFile, in)
-		if err != nil {
+	if fs.NArg() != 1 {
+		return fail(errors.New(`put flags first and quote one request, e.g. plan --namespace staging "Check the rollout"`))
+	}
+	p, err := planner.Build(fs.Arg(0), opts)
+	if err != nil {
+		return fail(err)
+	}
+	r.Steps = p.Steps
+	if (question != "" || *gate) && !execute {
+		return fail(errors.New("--ask and --fail-on-finding require --run"))
+	}
+	if execute {
+		if err := p.ValidateRun(); err != nil {
 			return fail(err)
 		}
-		r.Terraform, err = analysis.Terraform(raw)
-		if err != nil {
-			return fail(err)
+		printSteps(stderr, p.Steps)
+		if question != "" {
+			fmt.Fprintln(stderr, "After successful checks, send the --ask question and finding counts to OpenAI.")
 		}
-	} else {
-		if fs.NArg() != 1 {
-			return fail(errors.New(`put flags first and quote one request, e.g. plan --namespace staging "Check the rollout"`))
+		fmt.Fprint(stderr, "Run these checks? Type yes to continue: ")
+		approved := confirmed(ctx, in)
+		fmt.Fprintln(stderr)
+		if !approved {
+			return fail(errors.New("cancelled before collection"))
 		}
-		p, err := planner.Build(fs.Arg(0), opts)
-		if err != nil {
-			return fail(err)
-		}
-		r.Steps = p.Steps
-		if question != "" && !execute {
-			return fail(errors.New("--ask requires --run"))
-		}
-		if execute {
-			if err := p.ValidateRun(); err != nil {
-				return fail(err)
-			}
-			printSteps(stderr, p.Steps)
-			if question != "" {
-				fmt.Fprintln(stderr, "After successful checks, send the --ask question and finding counts to OpenAI.")
-			}
-			fmt.Fprint(stderr, "Run these checks? Type yes to continue: ")
-			approved := confirmed(ctx, in)
-			fmt.Fprintln(stderr)
-			if !approved {
-				return fail(errors.New("cancelled before collection"))
-			}
-			r.Result, runErr = p.Run(ctx)
-			if runErr == nil && question != "" {
-				r.Advice, runErr = ask(ctx, question, r.Findings)
-			}
+		r.Result, runErr = p.Run(ctx)
+		if runErr == nil && question != "" {
+			r.Advice, runErr = ask(ctx, question, r.Findings)
 		}
 	}
 	if *asJSON {
@@ -101,16 +85,12 @@ func runTask(ctx context.Context, cmd string, args []string, in io.Reader, out, 
 			return fail(err)
 		}
 	} else {
-		if cmd == "plan" {
-			printSteps(out, r.Steps)
-			if !execute {
-				fmt.Fprintln(out, "Preview only. Add --run before the request to confirm and collect.")
-				return 0
-			}
+		printSteps(out, r.Steps)
+		if !execute {
+			fmt.Fprintln(out, "Preview only. Add --run before the request to confirm and collect.")
+			return 0
 		}
-		if s := r.Terraform; s != nil {
-			fmt.Fprintf(out, "Terraform | %d create, %d update, %d delete, %d replace, %d read, %d no-op, %d forget\n", s.Create, s.Update, s.Delete, s.Replace, s.Read, s.NoOp, s.Forget)
-		}
+		printInfrastructure(out, r.Infrastructure)
 		for _, row := range r.Evidence {
 			fmt.Fprintf(out, "\nPod %s\n", printable(row.Pod))
 			for _, detail := range row.Containers {
@@ -123,12 +103,15 @@ func runTask(ctx context.Context, cmd string, args []string, in io.Reader, out, 
 				fmt.Fprintf(out, "  Helm: %s revision %s (%s)\n", printable(row.Release), row.Revision, printable(row.Status))
 			}
 		}
-		if cmd == "plan" && (len(r.Findings) > 0 || r.Advice != nil || r.Terraform == nil) {
-			report{Command: cmd, Findings: r.Findings, Advice: r.Advice}.print(out)
+		if len(r.Findings) > 0 || r.Advice != nil || (r.Terraform == nil && r.OpenTofu == nil && r.Ansible == nil && len(r.GitOps) == 0) {
+			report{Command: r.Command, Findings: r.Findings, Advice: r.Advice}.print(out)
 		}
 	}
 	if runErr != nil {
 		return fail(runErr)
+	}
+	if *gate && len(r.Findings) > 0 {
+		return 1
 	}
 	return 0
 }

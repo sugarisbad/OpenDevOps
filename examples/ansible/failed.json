@@ -1,0 +1,36 @@
+{
+  "plays": [
+    {
+      "play": {"name": "Check application servers"},
+      "tasks": [
+        {
+          "task": {"name": "Gather facts"},
+          "hosts": {
+            "app-01.example.test": {"action": "gather_facts", "changed": false},
+            "app-02.example.test": {"action": "gather_facts", "changed": false},
+            "app-03.example.test": {"action": "gather_facts", "unreachable": true, "msg": "Connection timed out"}
+          }
+        },
+        {
+          "task": {"name": "Update application configuration"},
+          "hosts": {
+            "app-01.example.test": {"action": "template", "changed": true},
+            "app-02.example.test": {"action": "template", "changed": true}
+          }
+        },
+        {
+          "task": {"name": "Check application service"},
+          "hosts": {
+            "app-01.example.test": {"action": "service", "changed": false},
+            "app-02.example.test": {"action": "service", "failed": true, "msg": "Service not found"}
+          }
+        }
+      ]
+    }
+  ],
+  "stats": {
+    "app-01.example.test": {"ok": 3, "changed": 1, "failures": 0, "unreachable": 0},
+    "app-02.example.test": {"ok": 2, "changed": 1, "failures": 1, "unreachable": 0},
+    "app-03.example.test": {"ok": 0, "changed": 0, "failures": 0, "unreachable": 1}
+  }
+}
