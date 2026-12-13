@@ -61,30 +61,20 @@ func bootstrapNodesReady(s ClusterSpec, raw []byte) bool {
 }
 
 func clusterTopologyReady(wantServers, workers int, raw []byte) bool {
-	var list struct {
-		Items []struct {
-			Metadata struct {
-				Name              string
-				Labels            map[string]string
-				DeletionTimestamp string
-			}
-			Status struct {
-				Conditions []struct{ Type, Status string }
-			}
-		}
-	}
-	if json.Unmarshal(raw, &list) != nil || len(list.Items) != wantServers+workers {
+	var list opsNodeList
+	if json.Unmarshal(raw, &list) != nil || list.Metadata.Continue != "" || list.Items == nil || len(list.Items) != wantServers+workers {
 		return false
 	}
 	seen := map[string]bool{}
 	servers := 0
-	for _, node := range list.Items {
+	for i := range list.Items {
+		node := &list.Items[i]
 		name := node.Metadata.Name
 		if name == "" || seen[name] || node.Metadata.DeletionTimestamp != "" {
 			return false
 		}
 		seen[name] = true
-		if _, ok := node.Metadata.Labels["node-role.kubernetes.io/control-plane"]; ok {
+		if node.isControlPlane() {
 			servers++
 		}
 		ready := false
