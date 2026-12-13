@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- [Prepare delivery from Git](docs/delivery.md) with a Dockerfile, GitHub Actions or GitLab CI, Helm or Kustomize, and Argo CD or Flux. Review a separate [image rollout](docs/delivery.md#4-roll-out-one-image-directly) with guarded recovery. [Инструкция на русском](docs/delivery.ru.md).
+
+## 2.5.0
+
 - [Deploy a pinned application](docs/platform.md) into a Kubernetes namespace with optional ingress, ExternalDNS, TLS references, autoscaling, a database and a CSI volume snapshot. A local journal supports create-only recovery. [Инструкция на русском](docs/platform.ru.md).
 
 ## 2.4.0

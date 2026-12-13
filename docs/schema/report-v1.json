@@ -6,6 +6,56 @@
   "type": "object",
   "oneOf": [
     {
+      "required": ["command", "spec", "status"],
+      "properties": {
+        "command": { "const": "delivery" },
+        "spec": {
+          "type": "object",
+          "required": ["base", "remote", "namespace", "name", "image", "port", "replicas", "ci", "format", "gitops"],
+          "properties": {
+            "base": { "type": "string" },
+            "remote": { "type": "string" },
+            "namespace": { "type": "string" },
+            "name": { "type": "string" },
+            "image": { "type": "string", "pattern": "@sha256:[0-9a-f]{64}$" },
+            "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+            "replicas": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "ci": { "enum": ["github", "gitlab"] },
+            "format": { "enum": ["manifests", "helm"] },
+            "gitops": { "enum": ["argocd", "flux"] }
+          }
+        },
+        "status": { "enum": ["preview", "invalid", "read_failed", "prepared", "cancelled", "expired", "declined", "approved", "stale", "write_started", "write_failed", "exported"] },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "runtime": { "enum": ["go", "node", "python"] },
+        "files": { "type": "object", "additionalProperties": { "type": "string" } },
+        "plan_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      },
+      "if": { "properties": { "status": { "const": "exported" } } },
+      "then": { "required": ["plan_id", "commit", "runtime", "files"] }
+    },
+    {
+      "required": ["command", "spec", "status"],
+      "properties": {
+        "command": { "const": "rollout" },
+        "spec": {
+          "type": "object", "required": ["context", "namespace", "name", "container", "from", "to"],
+          "properties": {
+            "context": { "type": "string" },
+            "namespace": { "type": "string" },
+            "name": { "type": "string" },
+            "container": { "type": "string" },
+            "from": { "type": "string", "pattern": "@sha256:[0-9a-f]{64}$" },
+            "to": { "type": "string", "pattern": "@sha256:[0-9a-f]{64}$" }
+          }
+        },
+        "status": { "enum": ["preview", "invalid", "read_failed", "prepared", "cancelled", "expired", "declined", "approved", "stale", "write_started", "write_uncertain", "applied", "verify_failed", "verified", "rollback_skipped", "rollback_started", "rollback_uncertain", "rolled_back"] },
+        "plan_id": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      },
+      "if": { "properties": { "status": { "enum": ["verified", "rolled_back"] } } },
+      "then": { "required": ["plan_id"] }
+    },
+    {
       "required": ["command", "spec", "objects", "status", "completed"],
       "properties": {
         "command": { "const": "platform" },

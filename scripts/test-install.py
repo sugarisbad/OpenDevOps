@@ -199,6 +199,20 @@ def check_provision_previews(cli):
                 "PersistentVolumeClaim", "Service", "StatefulSet", "Service", "Deployment", "VolumeSnapshot"]
             or cli.settings.with_name("platforms").exists()):
         raise AssertionError("Unexpected offline application or backup preview")
+    destination = cli.settings.with_name("bundle")
+    image = "example.org/demo@sha256:"
+    delivery = json.loads(cli.run(
+        "delivery", "--repo", ".", "--output", str(destination), "--base", "main",
+        "--remote", "https://github.com/example/shop.git", "--name", "shop", "--namespace", "lab",
+        "--ci", "github", "--format", "helm", "--gitops", "flux", "--port", "8080",
+        "--replicas", "1", "--image", image + "a" * 64, "--json",
+    ))
+    rollout = json.loads(cli.run(
+        "rollout", "--kubeconfig", cli.env["KUBECONFIG"], "--context", "lab", "--namespace", "lab",
+        "--name", "shop", "--container", "shop", "--from", image + "a" * 64, "--to", image + "b" * 64, "--json",
+    ))
+    if destination.exists() or any(r["status"] != "preview" or "plan_id" in r for r in (delivery, rollout)):
+        raise AssertionError("Expected offline delivery and rollout previews")
 
 
 def check_commands(cli):
@@ -373,7 +387,7 @@ def main():
         "six cloud inventories replayed with redaction and finding gate; "
         "Linux service, root disk and pressure replay verified; "
         "rollout POD002 + HELM001 (exit 0, gated 1); direct, Terraform and Ansible scale previews; "
-        "offline managed cluster, teardown, application and Redis snapshot previews on clean and upgraded installs; "
+        "offline cluster, teardown, application, Redis snapshot, delivery and rollout previews on both installs; "
         "verified tool discovery, explicit Git path and reset; tested a Dockerfile pin without editing the index or working tree; "
         "verified team refusal, three specialist assignments, cross-role correlation, "
         "bilingual incident and team dialogs, a chat Dockerfile fix and snapshot remediation denial."

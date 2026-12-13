@@ -398,6 +398,18 @@ opendevops mcp --serve --allow CHECKS [--budget N] [--snapshots DIR] [--namespac
 
 JSON-RPC 2.0 с одним объектом на строку поддерживает `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `notifications/cancelled`. Версии протокола: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. Используйте уникальные строковые или целочисленные ID; одновременно допускается один активный вызов. Лимиты: 16 КиБ на сообщение, 256 входящих сообщений, 16 принятых вызовов, 30 секунд на вызов, пять минут на процесс. См. [настройку клиента MCP](mcp.ru.md).
 
+## delivery и rollout
+
+```text
+opendevops delivery --repo DIR --output ABS --base BRANCH --remote HTTPS_GIT_URL
+  --name NAME --namespace NS --image REGISTRY/PATH@sha256:HEX --port N --replicas N
+  --ci github|gitlab --format manifests|helm --gitops argocd|flux [--run] [--json]
+opendevops rollout --kubeconfig ABS --context NAME --namespace NS --name NAME
+  --container NAME --from OLD_PINNED_IMAGE --to NEW_PINNED_IMAGE [--run] [--json]
+```
+
+См. [доставку и восстановление](delivery.ru.md). Обе команды показывают план локально. С `--run` сначала подтвердите чтение, затем точный план. `delivery` сохраняет файлы в новый каталог вне репозитория. `rollout` проверяет готовность Deployment и при сбое пытается вернуть прежний образ с проверкой версии объекта. Для приложений под управлением GitOps меняйте образ через Git.
+
 ## platform
 
 ```text

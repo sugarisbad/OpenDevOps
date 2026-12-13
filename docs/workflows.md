@@ -81,6 +81,8 @@ Ask `Create a Kubernetes cluster` or enter `/do provision`. Supply the Yandex Cl
 
 On an existing cluster, ask `Deploy an application` or use `/do platform`. Have the kubeconfig path, context, namespace, image digest and port ready. [Choose optional data and network services](platform.md) and review their costs before approval.
 
+Ask `Set up CI/CD` or use `/do delivery` to export build, CI and GitOps files. Review the generated files, commit them separately and promote a tested image by digest. `Update deployment image` (`/do rollout`) is for direct Kubernetes changes. [Follow the delivery guide](delivery.md) to choose one promotion path.
+
 ## Change the desired replica count
 
 Start a fresh chat **without snapshots**. This example uses a sample target. For a live run use your own context, namespace, Deployment and expected count. Check autoscaler and GitOps ownership first.

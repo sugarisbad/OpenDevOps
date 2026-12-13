@@ -398,6 +398,18 @@ Each call accepts only a nonempty array of distinct allowed names, e.g. `{"check
 
 Newline-delimited JSON-RPC 2.0 supports `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, `notifications/cancelled`. Protocols: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. Use distinct string or integer IDs, one active call. Limits: 16 KiB per message, 256 incoming messages, 16 admitted calls, 30 seconds per call, five minutes per process. See [MCP client configuration](mcp.md).
 
+## delivery and rollout
+
+```text
+opendevops delivery --repo DIR --output ABS --base BRANCH --remote HTTPS_GIT_URL
+  --name NAME --namespace NS --image REGISTRY/PATH@sha256:HEX --port N --replicas N
+  --ci github|gitlab --format manifests|helm --gitops argocd|flux [--run] [--json]
+opendevops rollout --kubeconfig ABS --context NAME --namespace NS --name NAME
+  --container NAME --from OLD_PINNED_IMAGE --to NEW_PINNED_IMAGE [--run] [--json]
+```
+
+See [delivery and recovery](delivery.md). Both commands preview offline. `--run` requests read consent and exact plan approval. Delivery exports to a new directory outside the checkout. Rollout verifies the selected Deployment and allows a conditional restore after failed readiness. Use Git promotion instead for reconciled workloads.
+
 ## platform
 
 ```text

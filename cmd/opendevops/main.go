@@ -17,7 +17,7 @@ import (
 	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
 
-const version = "2.5.0"
+const version = "2.6.0"
 
 const usage = `OpenDevOps — review changes and diagnose deployment failures
 
@@ -46,6 +46,11 @@ Usage:
       [--public-key PATH --identity PATH --known-hosts PATH]
   opendevops platform [--run] [--json] --kubeconfig ABS --context NAME --namespace NS
       --name NAME --image registry/path@sha256:HEX --port 8080 --replicas 1 [flags]
+  opendevops delivery --repo DIR --output ABS --base main --remote https://github.com/org/repo.git
+      --name NAME --namespace NS --image registry/path@sha256:HEX --port N --replicas N
+      --ci github|gitlab --format manifests|helm --gitops argocd|flux [--run] [--json]
+  opendevops rollout --kubeconfig ABS --context NAME --namespace NS --name NAME
+      --container NAME --from IMAGE_DIGEST --to IMAGE_DIGEST [--run] [--json]
   opendevops fix --repo DIR --base BRANCH --file Dockerfile --line N --digest sha256:HEX [--publish OWNER/REPO]
   opendevops terraform --file PLAN.json [--compare TOFU.json]
   opendevops opentofu --file PLAN.json
@@ -134,6 +139,10 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		return runProvision(ctx, args[1:], in, out, stderr)
 	case "platform":
 		return runPlatform(ctx, args[1:], in, out, stderr)
+	case "delivery":
+		return runDelivery(ctx, args[1:], in, out, stderr)
+	case "rollout":
+		return runRollout(ctx, args[1:], in, out, stderr)
 	case "fix":
 		return runFix(ctx, args[1:], in, out, stderr)
 	case "checklist":

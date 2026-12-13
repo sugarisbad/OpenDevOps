@@ -40,6 +40,8 @@ opendevops provision --mode managed --profile lab --folder b1g0123456789abcdef0 
 
 Already have Kubernetes? In a source build, ask `Deploy an application`. The [platform guide](docs/platform.md) walks through a digest-pinned image, an optional database, ingress and snapshot recovery. Review the generated manifests with `opendevops platform --json` and your target arguments.
 
+To prepare a repository for delivery, ask `Set up CI/CD`. Review the Dockerfile, pipeline and GitOps files before exporting them to a new directory. For a Deployment managed directly in Kubernetes, ask `Update deployment image`. See [promotion and conditional rollback](docs/delivery.md).
+
 ## Try it offline
 
 Extract the [v2.4.0 source ZIP](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.4.0.zip) or use your checkout. In the directory containing [examples/](examples/), run:
