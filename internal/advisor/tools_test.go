@@ -19,6 +19,8 @@ func TestInspectArguments(t *testing.T) {
 		`{}`, `null`, `{"checks":[]}`, `{"checks":null}`, `{"checks":["change"]}`, `{"checks":["events"]}`,
 		`{"checks":["git","docker --context prod"]}`, `{"CHECKS":["pods"]}`,
 		`{"checks":["pods"],"context":"prod"}`, `{"checks":["pods"],"checks":["docker"]}`,
+		`{"checks":["disk"],"host":"prod"}`, `{"checks":["service"],"service":"other.service"}`,
+		`{"checks":["pressure"],"command":"uptime"}`, `{"checks":["ssh"]}`,
 		`{"checks":["git"]} {}`, `{"checks":["git"]`, `{"checks":[null]}`,
 	} {
 		if _, err := parseInspect("inspect", args); err == nil {

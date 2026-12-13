@@ -1,4 +1,4 @@
-# OpenDevOps v1.5.0 support matrix
+# OpenDevOps v1.6.0 support matrix
 
 Choose the release for your **operating system and CPU**. The standalone binaries and Debian packages need no Go installation. The runners below are targets for native clean-install and v0.5.0 upgrade checks. See the [changelog](../CHANGELOG.md) for release results.
 
@@ -27,7 +27,7 @@ Run in a native Terminal session (not under Rosetta) so `uname -m` selects the r
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   cd "$tmp"
-  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v1.5.0
+  url=https://github.com/sugarisbad/OpenDevOps/releases/download/v1.6.0
   file="opendevops-darwin-$arch"
   curl -fsSLo "$file" "$url/$file"
   curl -fsSLo SHA256SUMS "$url/SHA256SUMS"
@@ -50,7 +50,7 @@ Close running OpenDevOps processes before upgrading. Run in PowerShell as your u
 ```powershell
 & {
     $ErrorActionPreference = 'Stop'
-    $url = 'https://github.com/sugarisbad/OpenDevOps/releases/download/v1.5.0'
+    $url = 'https://github.com/sugarisbad/OpenDevOps/releases/download/v1.6.0'
     $file = 'opendevops-windows-amd64.exe'
     $bin = "$env:LOCALAPPDATA\OpenDevOps\bin"
     $tmp = New-Item -ItemType Directory -Path "$env:TEMP\$([guid]::NewGuid())"
@@ -75,12 +75,12 @@ For future sessions, add `%LOCALAPPDATA%\OpenDevOps\bin` to your **user** `Path`
 
 ## Verify or upgrade
 
-Run `opendevops version` and expect `opendevops 1.5.0`. To upgrade a standalone install, rerun the matching block with the new release tag. Keep the same install directory so an older copy cannot take precedence. See [migration and rollback](migration.md) for an offline check.
+Run `opendevops version` and expect `opendevops 1.6.0`. To upgrade a standalone install, rerun the matching block with the new release tag. Keep the same install directory so an older copy cannot take precedence. See [migration and rollback](migration.md) for an offline check.
 
 For a source install, use **Go 1.26.0 or newer** and put `GOBIN` (by default `GOPATH/bin`) on `PATH`:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.5.0
+go install github.com/sugarisbad/OpenDevOps/cmd/opendevops@v1.6.0
 ```
 
 ## Provider requirements
@@ -91,6 +91,7 @@ Saved inputs and offline previews need no provider CLI or API key. Live tools mu
 |---|---|
 | Git review or checklist | `git` and a repository with the relevant history, or a saved unified diff. |
 | Docker diagnosis | `docker` with access to the daemon in the current context. |
+| [Linux over SSH](ssh.md) | OpenSSH client, trusted host key and non-root identity. The remote checks use systemd, GNU `df`, `grep` and Linux PSI. Each SSH command has a 15-second deadline. |
 | Kubernetes and Helm | `kubectl` for pods and events; `helm` supporting `list --deployed --failed --pending -o json` for releases. A live rollout plan needs both, kubeconfig and namespace read access. Helm checks cover the first page of results. |
 | Argo CD or Flux | `kubectl` with `get` on the [selected resource](infrastructure.md#live-access-and-permissions). No controller CLI required. |
 | Deployment scaling | For `--run`, `kubectl` supporting `get` and `patch` with `--subresource=scale` and [scoped permissions](changes.md#namespace-permissions). |

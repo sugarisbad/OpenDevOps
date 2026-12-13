@@ -56,6 +56,14 @@ func TestEvaluation(t *testing.T) {
 				var infra Infrastructure
 				var err error
 				switch c.Adapter {
+				case "linux":
+					for _, kind := range []string{"service", "disk", "pressure"} {
+						check, err := ParseLinux(kind, load(c.File+"/"+kind+".txt"))
+						if err != nil {
+							t.Fatal(err)
+						}
+						findings = append(findings, check.Findings()...)
+					}
 				case "cloud":
 					var inventory Inventory
 					inventory, err = ParseInventory(c.Provider, load(c.File+"/"+c.Provider+".json"))

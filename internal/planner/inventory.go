@@ -46,7 +46,7 @@ func (o CloudOptions) scope(k Kind) (source.CloudScope, string, string) {
 
 func (o Options) HasCloud(k Kind) bool {
 	s, _, _ := o.scope(k)
-	return o.CloudSnapshots != "" || (o.Snapshots == "" && s.Validate(string(k)) == nil)
+	return o.CloudSnapshots != "" || (o.Snapshots == "" && o.LinuxSnapshots == "" && s.Validate(string(k)) == nil)
 }
 
 func (o Options) validateCloud(wanted map[Kind]bool) error {
@@ -61,8 +61,8 @@ func (o Options) validateCloud(wanted map[Kind]bool) error {
 		if !wanted[k] || o.CloudSnapshots != "" {
 			continue
 		}
-		if o.Snapshots != "" {
-			return errors.New("use --cloud-snapshots DIR for cloud checks alongside --snapshots")
+		if o.Snapshots != "" || o.LinuxSnapshots != "" {
+			return errors.New("use --cloud-snapshots DIR for cloud checks alongside other snapshots")
 		}
 		if s.Account == "" || s.Location == "" {
 			return fmt.Errorf("supply --%s-%s and --%s-%s or --cloud-snapshots DIR", k, account, k, location)

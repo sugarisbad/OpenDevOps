@@ -38,5 +38,7 @@
   {"name":"Azure provisioning failure overrides power state","adapter":"cloud","file":"cloud","provider":"azure","want":["CLOUD001"]},
   {"name":"Yandex Cloud error alongside stopped instance","adapter":"cloud","file":"cloud","provider":"yandex","want":["CLOUD001"]},
   {"name":"Selectel error alongside build","adapter":"cloud","file":"cloud","provider":"selectel","want":["CLOUD001"]},
-  {"name":"VK Cloud unknown state alongside shutoff","adapter":"cloud","file":"cloud","provider":"vk","want":["CLOUD002"]}
+  {"name":"VK Cloud unknown state alongside shutoff","adapter":"cloud","file":"cloud","provider":"vk","want":["CLOUD002"]},
+  {"name":"Linux service failure, full root filesystem and elevated PSI","adapter":"linux","file":"linux/incident","want":["LNX001","LNX002","LNX003"]},
+  {"name":"Linux active service, disk headroom and low PSI","adapter":"linux","file":"linux/healthy","want":[]}
 ]

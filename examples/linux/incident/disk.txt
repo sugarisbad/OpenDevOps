@@ -1,0 +1,2 @@
+Filesystem                    1024-blocks     Used Available Capacity Mounted on
+/dev/mapper/synthetic-private    52428800 49807360   2621440      95% /
