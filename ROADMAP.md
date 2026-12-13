@@ -1,6 +1,6 @@
 # OpenDevOps roadmap
 
-**Current release: [v1.7.0 — Terraform and Ansible execution for Deployment scaling](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.7.0).** See [acceptance results](CHANGELOG.md), [supported platforms](docs/support.md) and the [v1 compatibility contract](docs/compatibility.md). Next: [proposed fixes and pull requests](https://github.com/sugarisbad/OpenDevOps/issues/15).
+**Current release: [v1.8.0 — Tested Dockerfile fixes and draft pull requests](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.8.0).** See [acceptance results](CHANGELOG.md), [supported platforms](docs/support.md) and the [v1 compatibility contract](docs/compatibility.md). Next: [multi-agent coordination and MCP](https://github.com/sugarisbad/OpenDevOps/issues/16).
 
 Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones) to find a release. Each tracking issue has an editable task list. Check off work there as it merges and update this list at release time. Versions indicate intended order, not deadlines.
 
@@ -15,7 +15,7 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 | 1.5.0 | [Shipped: AWS, Google Cloud, Azure, Yandex Cloud, Selectel and VK Cloud](docs/cloud.md) | [#12](https://github.com/sugarisbad/OpenDevOps/issues/12) · Scoped VM inventory, health and write precondition assessment |
 | 1.6.0 | [Shipped: Linux diagnostics over SSH](docs/ssh.md) | [#13](https://github.com/sugarisbad/OpenDevOps/issues/13) · Verified hosts and typed service, disk and resource checks |
 | 1.7.0 | [Shipped: Terraform and Ansible execution for Deployment scaling](docs/changes.md#terraform-and-ansible-execution) | [#14](https://github.com/sugarisbad/OpenDevOps/issues/14) · Reviewed inputs, approval, guarded execution and recovery |
-| 1.8.0 | Proposed fixes and pull requests | [#15](https://github.com/sugarisbad/OpenDevOps/issues/15) · Test local patches and publish after review |
+| 1.8.0 | [Shipped: Dockerfile fixes and draft pull requests](docs/fixes.md) | [#15](https://github.com/sugarisbad/OpenDevOps/issues/15) · Test local patches and publish after review |
 | 1.9.0 | Multi-agent coordination and MCP | [#16](https://github.com/sugarisbad/OpenDevOps/issues/16) · Specialist roles, tool permissions and budgets |
 | 2.0.0 | AI DevOps platform | [#17](https://github.com/sugarisbad/OpenDevOps/issues/17) · End-to-end investigation, reviewed remediation and recovery |
 

@@ -6,6 +6,8 @@
 - Add optional `--publish OWNER/REPO` for a new GitHub branch, guarded commit and draft pull request. Require a fresh approval, recheck both refs before each write and audit publication stages.
 - Document [partial publication and recovery](docs/fixes.md#interrupted-or-failed-attempts), [installation](docs/support.md) and [upgrading](docs/migration.md).
 
+[v1.8.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v1.8.0) passed [CI and simulated GitHub publication](https://github.com/sugarisbad/OpenDevOps/actions/runs/49115512782), [11 JSON report commands and five native install, upgrade and Git tests](https://github.com/sugarisbad/OpenDevOps/actions/runs/49115566804), [Debian packaging for both architectures](https://github.com/sugarisbad/OpenDevOps/actions/runs/49116206918), [Ubuntu SSH integration](https://github.com/sugarisbad/OpenDevOps/actions/runs/49115512765) and [Terraform, Ansible and Kubernetes integration](https://github.com/sugarisbad/OpenDevOps/actions/runs/49115512725). See [fix evaluation scope](docs/evaluations.md#dockerfile-fixes-and-draft-pull-requests).
+
 ## 1.7.0
 
 - Add [Terraform and Ansible execution](docs/changes.md#terraform-and-ansible-execution) to `change scale`. Choose an optional engine to generate the conditional patch for a single Kubernetes Deployment. Both use built-in local templates.

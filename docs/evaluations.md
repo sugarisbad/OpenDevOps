@@ -84,6 +84,12 @@ The [native installation test](../scripts/test-install.py) checks that a default
 
 A Windows smoke test used v1.2.0 to configure the local server above in a temporary profile. The v1.3.0 candidate saved an offline investigation of `Почему упал деплой?` and resumed it in a separate process. Qwen answered `Which historical findings should I recheck?` with only `Prioritize read-only verification.` (136 input and 7 output tokens). This verified the connection but gave no finding-specific advice. A confirmed offline `/rerun` showed `HELM001`, `POD001` and `POD003` each at `1 -> 1`. The saved provider configuration remained byte-identical.
 
+## Dockerfile fixes and draft pull requests
+
+The [v1.8.0 native checks](https://github.com/sugarisbad/OpenDevOps/actions/runs/49115566804) used [disposable Git repositories](../scripts/fix_fixture.py) on five targets. Each had different committed, staged and unstaged Dockerfiles. The CLI selected the committed line, tested the patch on a private copy and left the checkout and index intact. These tests use a synthetic digest and do not build or pull an image.
+
+[Publication tests](../internal/change/fix_test.go) cover replay, refusal, expiry, cancellation, audit failure, collisions and ref drift. [Transport tests](../internal/source/fix_github_test.go) simulate GraphQL responses including partial failures and mismatched commits. During release preparation all four operations were checked against the public GitHub GraphQL schema and the read query was exercised against GitHub.com for existing and absent refs. The new CLI's mutations were tested with simulated responses, not live writes.
+
 ## Guarded scale execution
 
 The [v1.7.0 integration run](https://github.com/sugarisbad/OpenDevOps/actions/runs/49112822840) used Terraform 1.17.3 and ansible-core 2.20.12 on Ubuntu 24.04 with a disposable kind cluster. The [harness](../scripts/test-scale.py) exercised nine scenarios per engine: offline preview, changed Deployment version, refusal, SIGINT, modified workspace, modified executable, engine failure, conditional recovery and verified success.
