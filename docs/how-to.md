@@ -1,4 +1,4 @@
-# OpenDevOps v2.7.0: practical guide
+# OpenDevOps v2.8.0: practical guide
 
 **English** · [Русский](how-to.ru.md) · [Knowledge base](README.md) · [Command manual](manual.md) · [Features](features.md) · [Tools](tools.md) · [Chat workflows](workflows.md)
 
@@ -13,12 +13,12 @@ Start with a saved deployment failure. You can reproduce the diagnosis without a
 
 ## Install
 
-Choose **one** method. For a native install, download the file for your platform and its checksum list from the [v2.7.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.7.0). Run the matching block from that download directory. The standalone executables and packages do not require Go.
+Choose **one** method. For a native install, download the file for your platform and its checksum list from the [v2.8.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.8.0). Run the matching block from that download directory. The standalone executables and packages do not require Go.
 
 | Platform | Standalone file (`SHA256SUMS`) | Debian / Ubuntu package (`SHA256SUMS-deb`) |
 |---|---|---|
-| Linux x86-64 | `opendevops-linux-amd64` | `opendevops_2.7.0_amd64.deb` |
-| Linux ARM64 | `opendevops-linux-arm64` | `opendevops_2.7.0_arm64.deb` |
+| Linux x86-64 | `opendevops-linux-amd64` | `opendevops_2.8.0_amd64.deb` |
+| Linux ARM64 | `opendevops-linux-arm64` | `opendevops_2.8.0_arm64.deb` |
 | macOS Intel | `opendevops-darwin-amd64` | — |
 | macOS Apple silicon | `opendevops-darwin-arm64` | — |
 | Windows x64 | `opendevops-windows-amd64.exe` | — |
@@ -26,7 +26,7 @@ Choose **one** method. For a native install, download the file for your platform
 **Debian / Ubuntu.** This installs `/usr/bin/opendevops`. To remove the package later, run `sudo apt remove opendevops`.
 
 ```sh
-file="opendevops_2.7.0_$(dpkg --print-architecture).deb"
+file="opendevops_2.8.0_$(dpkg --print-architecture).deb"
 awk -v f="$file" '$2 == f' SHA256SUMS-deb | sha256sum --check &&
   sudo apt install "./$file"
 ```
@@ -81,7 +81,7 @@ Add `%LOCALAPPDATA%\OpenDevOps\bin` to your user `Path` for new terminals.
 **Go 1.26+**: put `GOBIN` (normally `GOPATH/bin`) on `PATH` and run:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.7.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.8.0
 ```
 
 **Verify any installation** in Bash, zsh or PowerShell:
@@ -91,7 +91,7 @@ opendevops version
 echo 'Warning: ImagePullBackOff' | opendevops diagnose --file - --json
 ```
 
-Expect `opendevops 2.7.0` and `POD002` in `findings`. When upgrading, keep the previous verified package or executable until both checks pass. Use the same install location to avoid shadowing another version.
+Expect `opendevops 2.8.0` and `POD002` in `findings`. When upgrading, keep the previous verified package or executable until both checks pass. Use the same install location to avoid shadowing another version.
 
 ## Set up tools
 
@@ -134,10 +134,10 @@ The first three preview only. To collect, add `--run` before the request and con
 
 ## Get the examples
 
-Extract the [v2.7.0 source ZIP](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.7.0.zip) and open the directory containing `examples/`, or use Git:
+Extract the [v2.8.0 source ZIP](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.8.0.zip) and open the directory containing `examples/`, or use Git:
 
 ```sh
-git clone --branch v2.7.0 --depth 1 https://github.com/sugarisbad/OpenDevOps.git
+git clone --branch v2.8.0 --depth 1 https://github.com/sugarisbad/OpenDevOps.git
 cd OpenDevOps
 opendevops diagnose --file examples/rollout.log
 opendevops plan --snapshots examples/rollout --namespace staging "Check the rollout"
@@ -240,7 +240,7 @@ Chat keeps 20 completed investigations in memory. `/save` writes a snapshot; `/c
 ```sh
 opendevops review --file examples/deployment.diff
 opendevops review --file examples/deployment.diff --github
-opendevops checklist --version v2.7.0 --file examples/deployment.diff
+opendevops checklist --version v2.8.0 --file examples/deployment.diff
 ```
 
 Expect `K8S001` for zero replicas and `IMG001` for `:latest`. The second command prints GitHub Actions warnings. The third generates a Markdown checklist with rule-specific tasks, tests, release steps and rollback preparation.
@@ -252,7 +252,7 @@ opendevops review
 opendevops review --staged
 opendevops review --base origin/main
 git diff HEAD -- deploy/ | opendevops review --file - --json
-opendevops checklist --version v2.7.0 --base v2.6.0 > release.md
+opendevops checklist --version v2.8.0 --base v2.7.0 > release.md
 ```
 
 The default checks tracked changes against `HEAD`; `--staged` checks the index; `--base` checks committed changes from the merge base. Review scans added lines in Dockerfiles, Containerfiles and YAML. Supply your actual release tags for the checklist. It creates tasks; you run the tests and publish separately.
@@ -276,7 +276,7 @@ jobs:
         with:
           go-version: '1.26.x'
           cache: false
-      - run: go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.7.0
+      - run: go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.8.0
       - env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: opendevops review --base "$BASE_SHA" --github --fail-on-finding

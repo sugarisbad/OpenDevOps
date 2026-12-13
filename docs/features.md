@@ -1,4 +1,4 @@
-# OpenDevOps v2.7.0 capabilities
+# OpenDevOps v2.8.0 capabilities
 
 **English** · [Русский](features.ru.md) · [Knowledge base](README.md) · [Home](../README.md)
 
@@ -22,7 +22,7 @@ OpenDevOps reviews changes, provisions clusters, deploys applications and diagno
 - **Tool paths:** `opendevops setup --tools` shows status. `opendevops setup --tool NAME --path ABSOLUTE_PATH` saves an override in `tools.json`; `opendevops setup --tool NAME --reset` restores lookup in absolute `PATH` entries, then standard locations. An unavailable override blocks that tool until corrected or reset.
 - **Access:** `setup --connections` saves model settings, GitHub access, Docker and Kubernetes contexts, telemetry origins, VM scopes and SSH settings. Each selection saves before any optional sign-in or access check. `setup --status` shows settings and credential sources without verifying access. `setup --forget NAME` removes one connection and its stored secret; vendor logins and environment variables still apply.
 - **Credentials:** hidden prompts store the OpenAI key and GitHub or telemetry tokens in the OS credential store. JSON holds markers, not secrets. Service tokens are bound to the service and origin. `OPENAI_API_KEY`, `GH_TOKEN` and the respective `OPENDEVOPS_*_TOKEN` variables take precedence.
-- **Live targets:** only bare interactive chat attaches saved targets automatically. Use `--saved` for `chat` with options or a request, `plan`, `team` and `incident` (cluster and telemetry only). Explicit flags override saved targets. Snapshot directories exclude `--saved`. Review each proposed check before confirming.
+- **Live targets:** only bare interactive chat attaches saved targets automatically. Use `--saved` for `chat` with options or a request, `plan`, `team` and `incident` (cluster and telemetry only). `provision --saved` uses the saved Yandex profile and folder instead of `--profile` and `--folder`. Snapshot directories exclude `--saved`. Review each proposed check before confirming.
 - **Models:** `offline` (default chat) uses English and Russian keyword matching. It disables model calls; confirmed live checks can still use the network. `local` uses an OpenAI-compatible HTTP server on loopback with an explicit port and `/v1` (e.g. Ollama, LM Studio, llama.cpp or vLLM). `openai` uses the OpenAI Responses API. A key alone can select OpenAI for standalone report advice and `check-api`, but chat requires provider selection. A local failure does not switch to OpenAI.
 
 ## CLI to chat: local dialogs
@@ -107,7 +107,7 @@ Type `/do` to list dialogs. Use `/do NAME` to bypass language matching. The CLI 
 - **Cluster and GitOps:** live plans need a supplied or attached context. Namespace falls back to `default`. A saved kubeconfig applies to `kubectl` and Helm even without `--saved`, unless `KUBECONFIG` overrides it. GitOps selects one object by API group, kind, namespace and name through `kubectl` or JSON. Use standalone `gitops` for an arbitrary file or stdin. No sync or reconciliation is triggered.
 - **Telemetry:** fixed queries cover one namespace, 1–60 whole minutes and 1–100 results per source. Live origins use HTTPS, or HTTP on `127.0.0.1` or `[::1]`, with optional per-service bearer tokens. Replay needs an explicit window end. Correlation requires the same batch; name matches do not establish identity or cause.
 - **Cloud and Linux:** each VM inventory accepts up to 100 instances, with aggregate running, stopped, transitional, failed and unknown counts. It cannot assess guest health or manage VMs. Linux uses fixed reads over OpenSSH to one non-root account with an identity file and strict `known_hosts` verification. No arbitrary commands, restarts or disk cleanup.
-- **Replay:** attach cluster/telemetry JSON, cloud JSON and Linux text snapshot directories separately. Infrastructure checks read named files. Attach live telemetry, cloud and SSH scopes when starting chat. Snapshot chat excludes live Git and Docker, requires file-based review/checklists and blocks `scale`, `fix` and incident remediation. Diagnostic inputs are limited to 2 MiB each.
+- **Replay:** attach cluster/telemetry JSON, cloud JSON and Linux text snapshot directories separately. Infrastructure checks read named files. Snapshot chat excludes live Git and Docker and requires file-based review/checklists. Start a fresh chat without snapshots for `scale`, `fix`, incident remediation, `provision`, `destroy`, `infra`, `platform`, `delivery`, `rollout`, `observe`, `ops` or `verify-cluster`. Diagnostic inputs are limited to 2 MiB each.
 
 ## Investigations, models and external clients
 
@@ -119,7 +119,11 @@ Type `/do` to list dialogs. Use `/do NAME` to bypass language matching. The CLI 
 
 ## Changes and recovery
 
-`yes` can authorize collection or local testing. Live scaling and GitHub publication each require `approve` followed by the full fresh plan ID within five minutes. Attempts are audited locally in `changes.jsonl`. Inspect actual state after an uncertain result; writes are not automatically retried.
+`yes` can authorize collection or local testing. For each change below, enter `approve` followed by the full fresh plan ID within five minutes. Attempts are audited locally in `changes.jsonl`. Inspect actual state after an uncertain result.
+
+- **Cloud resources:** [Yandex creation and teardown](provision.md) require separate approvals. For [five other clouds](infra.md), approval covers local file export only. Apply and destroy through Terraform separately.
+- **Kubernetes:** [platform](platform.md) and [monitoring](observe.md) create new objects in an existing namespace. [Rollout](delivery.md) changes one container image and can restore it only on the same admitted revision.
+- **Delivery files:** [delivery](delivery.md) writes a new directory. Committing files, publishing an image and activating GitOps are separate steps.
 
 - **Deployment scaling:** `change scale` previews one Deployment and two distinct desired counts from 1 to 100. `kubectl` submits a Scale patch guarded on the server by UID, resource version and current count. Native code or a built-in Terraform 1.x or Ansible template prepares the patch. Live Ansible requires a Unix controller with ansible-core 2.20+. No arbitrary projects, saved plans or playbooks can be applied. A separate read verifies desired replicas, not readiness. A failed verification read after a confirmed write can trigger one conditional reverse patch using the returned version.
 - **Incidents:** compare one Deployment's desired count with an operator target, using live Scale or `scale.json` and namespace evidence. Only rollout and telemetry checks are available; `pods` and `events` are required. Live remediation is optional and separately approved. After verified scaling or confirmed recovery, repeat the checks and compare rule counts. Namespace symptoms alone do not show that scaling will help.

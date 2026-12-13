@@ -1,18 +1,18 @@
-# Using OpenDevOps in chat · v2.7.0
+# Using OpenDevOps in chat · v2.8.0
 
 **English** · [Русский](workflows.ru.md) · [Knowledge base](README.md) · [Manual](manual.md) · [Local tools](tools.md) · [Home](../README.md)
 
 ## Install and try it
 
-Download the [v2.7.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.7.0) and follow the [installation and checksum instructions](how-to.md#install), or use Go 1.26+:
+Download the [v2.8.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.8.0) and follow the [installation and checksum instructions](how-to.md#install), or use Go 1.26+:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.7.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.8.0
 opendevops version
 opendevops chat
 ```
 
-Expect `opendevops 2.7.0`. If using the Windows binary directly, replace `opendevops` with `.\opendevops-windows-amd64.exe`.
+Expect `opendevops 2.8.0`. If using the Windows binary directly, replace `opendevops` with `.\opendevops-windows-amd64.exe`.
 
 On first use, including upgrades from older settings, `opendevops` and `opendevops chat` without arguments open the full wizard in a terminal:
 
@@ -35,12 +35,20 @@ Start `opendevops chat --provider offline` without snapshots. Each request below
 | `Set up CI/CD` | [Export build, pipeline and GitOps files](delivery.md). Use `Update deployment image` for a direct, reviewed rollout. |
 | `Set up monitoring` | [Install a monitoring stack](observe.md) in an isolated namespace. `Plan cluster maintenance` reads version and node capacity. |
 
+**Try a cost preview without an AWS account.** Ask `Create cloud infrastructure`. Enter one answer at a time:
+
+1. Cloud, account, region and cluster name: `aws` → `123456789012` → `us-east-1` → `lab-eks`.
+2. Mode, workers, admin address and version: `managed` → `2` → `203.0.113.10/32` → `1.34`.
+3. Example hourly rates in US cents: `5` per worker → `10` for the control plane. Enter an absolute output path such as `/home/alex/lab-eks` or `C:\Users\Alex\lab-eks`.
+
+Look for `USD 146.00/month`: 730 hours × (2 × $0.05 + $0.10), excluding disks, addresses, traffic, load balancers and taxes. Answer `no` at `Type yes to continue:` to cancel before the path check. No files or cloud resources are created. For a real project, replace the example values and [review the export](infra.md#2-approve-the-local-export).
+
 ## Try it without a cluster, model or credentials
 
-**Offline** means no model. Live checks can still contact services after confirmation. To try the examples below without a cluster or credentials, download the [sample repository](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.7.0.zip), extract it and open a terminal in the folder containing `examples`. Or use Git:
+**Offline** means no model. Live checks can still contact services after confirmation. To try the examples below without a cluster or credentials, download the [sample repository](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.8.0.zip), extract it and open a terminal in the folder containing `examples`. Or use Git:
 
 ```sh
-git clone --branch v2.7.0 --depth 1 https://github.com/sugarisbad/OpenDevOps.git
+git clone --branch v2.8.0 --depth 1 https://github.com/sugarisbad/OpenDevOps.git
 cd OpenDevOps
 opendevops chat --provider offline --snapshots examples/rollout --namespace staging
 ```
@@ -53,7 +61,7 @@ Try each request at `>`. Enter each answer on its own line **when prompted**:
 | `Check CI` | `examples/ci/failed.json` → `yes` | Two failed or timed-out jobs, one cancelled |
 | `Diagnose a saved log` | `examples/rollout.log` → `yes` | `POD002` image pull failure |
 | `Review a saved patch` | `file` → `examples/deployment.diff` → `yes` | Findings for the patch |
-| `Create a release checklist` | `v2.7.0` → `file` → `examples/deployment.diff` → `yes` | Markdown checklist; no release is published |
+| `Create a release checklist` | `v2.8.0` → `file` → `examples/deployment.diff` → `yes` | Markdown checklist; no release is published |
 | `Run a team investigation` | `pods,events,releases` → `yes` | Aggregate rollout report |
 | `Investigate an incident` | `checkout` → `2` → `3` → `pods,events,releases` → `yes` | `diagnosed`: two desired replicas, one below target |
 

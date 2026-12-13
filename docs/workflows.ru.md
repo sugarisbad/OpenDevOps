@@ -1,20 +1,20 @@
-# Как пользоваться OpenDevOps в чате · v2.7.0
+# Как пользоваться OpenDevOps в чате · v2.8.0
 
 [English](workflows.md) · **Русский** · [База знаний](README.ru.md) · [Справочник](manual.ru.md) · [Поиск программ](tools.ru.md) · [На главную](../README.ru.md)
 
 ## Установка и первый запуск
 
-Скачайте [версию v2.7.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.7.0) для своей системы. Для Windows нужен `opendevops-windows-amd64.exe`, для macOS — `opendevops-darwin-arm64` на Apple Silicon или `opendevops-darwin-amd64` на Intel. Для Linux есть исполняемые файлы и пакеты `.deb` под AMD64 и ARM64. Сверьте SHA-256 с `SHA256SUMS`, для пакетов — с `SHA256SUMS-deb`. [Готовые команды установки](how-to.ru.md#установка).
+Скачайте [версию v2.8.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.8.0) для своей системы. Для Windows нужен `opendevops-windows-amd64.exe`, для macOS — `opendevops-darwin-arm64` на Apple Silicon или `opendevops-darwin-amd64` на Intel. Для Linux есть исполняемые файлы и пакеты `.deb` под AMD64 и ARM64. Сверьте SHA-256 с `SHA256SUMS`, для пакетов — с `SHA256SUMS-deb`. [Готовые команды установки](how-to.ru.md#установка).
 
 Если установлен Go 1.26 или новее и каталог с программами Go добавлен в `PATH`, можно установить так:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.7.0
+go install github.com/sugarisbad/OpenDevOps/v2/cmd/opendevops@v2.8.0
 opendevops version
 opendevops chat
 ```
 
-Ожидаемая версия — `opendevops 2.7.0`. Если запускаете скачанный файл прямо из PowerShell, вместо `opendevops` пишите `.\opendevops-windows-amd64.exe`. Приглашения CLI на английском, запросы можно писать на русском.
+Ожидаемая версия — `opendevops 2.8.0`. Если запускаете скачанный файл прямо из PowerShell, вместо `opendevops` пишите `.\opendevops-windows-amd64.exe`. Приглашения CLI на английском, запросы можно писать на русском.
 
 При первом запуске, в том числе после обновления со старой версии, команды `opendevops` и `opendevops chat` без аргументов в терминале открывают полный мастер:
 
@@ -37,12 +37,20 @@ opendevops chat
 | `Настрой CI/CD` | [Экспорт файлов сборки, пайплайна и GitOps](delivery.ru.md). Для прямого обновления используйте `Обнови образ приложения`. |
 | `Настрой мониторинг` | [Установка мониторинга](observe.ru.md) в изолированное пространство имён. `Спланируй обслуживание кластера` проверит версию и ресурсы узлов. |
 
+**Пример расчёта без аккаунта AWS.** Напишите `Разверни инфраструктуру в облаке`. Отвечайте на вопросы по очереди:
+
+1. Облако, аккаунт, регион и имя кластера: `aws` → `123456789012` → `us-east-1` → `lab-eks`.
+2. Режим, число рабочих узлов, адрес администратора и версия: `managed` → `2` → `203.0.113.10/32` → `1.34`.
+3. Условные тарифы в центах США за час: `5` за рабочий узел → `10` за управление кластером. Укажите полный путь, например `/home/alex/lab-eks` или `C:\Users\Alex\lab-eks`.
+
+В расчёте появится `USD 146.00/month`: 730 часов × (2 × 0,05 + 0,10) доллара. Диски, адреса, трафик, балансировщики и налоги оплачиваются отдельно. На вопрос `Type yes to continue:` ответьте `no`, чтобы остановиться до проверки пути. Файлы и ресурсы в облаке не создаются. Для реального проекта замените примеры своими значениями и [проверьте экспорт](infra.ru.md#2-подтвердите-локальный-экспорт).
+
 ## Попробовать без кластера, модели и ключей
 
-`offline` отключает модель. При работе с реальной инфраструктурой программа всё равно может обратиться к ней после подтверждения. Для тренировки используйте примеры: [скачайте архив](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.7.0.zip), распакуйте и откройте терминал в папке, где лежит каталог `examples`. Если есть Git, вместо скачивания архива выполните первые две команды:
+`offline` отключает модель. При работе с реальной инфраструктурой программа всё равно может обратиться к ней после подтверждения. Для тренировки используйте примеры: [скачайте архив](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v2.8.0.zip), распакуйте и откройте терминал в папке, где лежит каталог `examples`. Если есть Git, вместо скачивания архива выполните первые две команды:
 
 ```sh
-git clone --branch v2.7.0 --depth 1 https://github.com/sugarisbad/OpenDevOps.git
+git clone --branch v2.8.0 --depth 1 https://github.com/sugarisbad/OpenDevOps.git
 cd OpenDevOps
 opendevops chat --provider offline --snapshots examples/rollout --namespace staging
 ```
@@ -55,7 +63,7 @@ opendevops chat --provider offline --snapshots examples/rollout --namespace stag
 | `Проверь CI` | `examples/ci/failed.json` → `yes` | Две задачи завершились ошибкой или по тайм-ауту, одна отменена |
 | `Проверь файл с логами` | `examples/rollout.log` → `yes` | `POD002`: не удалось получить образ |
 | `Проверь сохранённый патч` | `file` → `examples/deployment.diff` → `yes` | Замечания к изменениям |
-| `Составь чек-лист релиза` | `v2.7.0` → `file` → `examples/deployment.diff` → `yes` | Чек-лист в Markdown без публикации релиза |
+| `Составь чек-лист релиза` | `v2.8.0` → `file` → `examples/deployment.diff` → `yes` | Чек-лист в Markdown без публикации релиза |
 | `Запусти команду специалистов` | `pods,events,releases` → `yes` | Сводный отчёт по развёртыванию |
 | `Разбери инцидент` | `checkout` → `2` → `3` → `pods,events,releases` → `yes` | `diagnosed`: задано две реплики, до цели не хватает одной |
 
