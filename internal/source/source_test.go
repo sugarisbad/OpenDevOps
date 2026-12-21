@@ -60,3 +60,25 @@ func TestInputLimits(t *testing.T) {
 		t.Fatalf("namespace was not rejected: %v", err)
 	}
 }
+
+func FuzzReadLimited(f *testing.F) {
+	for _, seed := range [][]byte{nil, []byte("x"), []byte(strings.Repeat("x", limit))} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, input []byte) {
+		t.Helper()
+		got, err := readLimited(strings.NewReader(string(input)))
+		if len(input) > limit {
+			if !errors.Is(err, tooLarge) || got != "" {
+				t.Fatalf("oversized input: len=%d err=%v", len(input), err)
+			}
+			return
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != string(input) {
+			t.Fatalf("read changed input: got %q, want %q", got, input)
+		}
+	})
+}

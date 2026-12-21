@@ -31,6 +31,9 @@ jobs:
         run: test -z "$(gofmt -l cmd internal)"
       - run: go vet ./...
       - run: go test -cover ./...
+      - name: Run race detection
+        if: runner.os == 'Linux'
+        run: go test -race ./...
       - run: go build -trimpath ./cmd/opendevops
       - name: Check documentation links and knowledge-base coverage
         if: runner.os == 'Linux'
