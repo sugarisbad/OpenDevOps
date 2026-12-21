@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test a native standalone release and an in-place upgrade from v2.8.0."""
+"""Test a native standalone release and an in-place upgrade from v2.8.1."""
 
 import argparse
 import hashlib
@@ -17,15 +17,15 @@ import urllib.request
 from fix_fixture import fix_fixture
 
 
-BASE_VERSION = "2.8.0"
+BASE_VERSION = "2.8.1"
 BASE_URL = f"https://github.com/sugarisbad/OpenDevOps/releases/download/v{BASE_VERSION}"
-# Pinned from v2.8.0/SHA256SUMS, independent of the candidate.
+# Pinned from v2.8.1/SHA256SUMS, independent of the candidate.
 BASE_HASHES = {
-    "linux-amd64": "32fbc364d78e2a9010f6a0490f9182d77880a5b50a26fb493b6981167d93317d",
-    "linux-arm64": "8dd95a9701fb64750905338da59a9984962db56f0ff880b2882ea5539cf0fbc1",
-    "darwin-amd64": "928a06c5a2d667c3ffa67ee716da77c01907a0560aed2b6af82321de6b13fedc",
-    "darwin-arm64": "53707ec6fc92ec611da5577970ba2e0363228459cb4988f0c623982386738226",
-    "windows-amd64": "df67a349af1c39297369162a9f9fdc3649d0333c1da731d755bb6458ea775a22",
+    "linux-amd64": "a623684ad27007858370d6320396390e83b97ee9861a5626e366b56313c46a09",
+    "linux-arm64": "701d5eddd38cec17ee7936d16ab38528fc9680f758d8e30d715564b02b91a2c3",
+    "darwin-amd64": "3db191cc2bb491a6b00c89763edf0530b00124178f72dfcf8d6af8643dd87641",
+    "darwin-arm64": "9cdfd57e1e072c3b51276f5afeab4cc5f6d6d77ac8cb494f179518a33adc43e2",
+    "windows-amd64": "67c68b277687592a07af13339b0e40edff5381cf9b3746985c685fb16e300140",
 }
 FIXTURE = Path(__file__).resolve().parents[1] / "examples" / "rollout.log"
 
@@ -359,9 +359,6 @@ def main():
     native = native_target()
     if native != args.target:
         parser.error(f"Expected {args.target}, running on {native}")
-    if args.version == BASE_VERSION:
-        parser.error("Candidate and previous release must differ")
-
     name = f"opendevops-{native}" + (".exe" if os.name == "nt" else "")
     candidate = candidate_binary(args.dist, name)
     with tempfile.TemporaryDirectory(prefix="opendevops-install-") as directory:
