@@ -35,7 +35,7 @@ try{
  async function evaluate(expression){const r=await cdp("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(JSON.stringify(r.exceptionDetails));return r.result.value}
  async function until(expression){for(let i=0;i<240;i++){if(await evaluate(expression))return;await sleep(250)}throw Error("timeout: "+expression)}
  await cdp("Page.navigate",{url:origin+"/cli/"})
- await until("!!document.querySelector('#commandForm')")
+ await until("document.readyState==='complete' && !!document.querySelector('#commandForm')")
  assert.equal(await evaluate("document.documentElement.lang"),"ru")
  async function run(cmd,needle){const baseline=await evaluate("document.querySelectorAll('#transcript pre').length");await evaluate("document.querySelector('#command').value="+JSON.stringify(cmd)+";document.querySelector('#commandForm').requestSubmit();true");await until("document.querySelectorAll('#transcript pre').length>"+(baseline+1)+" && !document.querySelector('#command').disabled");const result=await evaluate("document.querySelector('#transcript pre:last-child').textContent");assert(result.includes(needle),cmd+": "+result)}
  await run("help","OpenDevOps browser CLI");
@@ -55,7 +55,7 @@ try{
  await evaluate("document.querySelector('#reset').click();true");
  assert(!(await evaluate("document.querySelector('#filelist').textContent.includes('f1')")));
  await cdp("Page.navigate",{url:origin+"/en/cli/"})
- await until("document.documentElement.lang==='en' && !!document.querySelector('#commandForm')")
+ await until("document.documentElement.lang==='en' && document.readyState==='complete' && !!document.querySelector('#commandForm')")
  await cdp("Emulation.setDeviceMetricsOverride",{width:375,height:812,deviceScaleFactor:1,mobile:true})
  assert(await evaluate("document.documentElement.scrollWidth <= 375"),"mobile horizontal overflow")
  await run("version","Browser WASM")

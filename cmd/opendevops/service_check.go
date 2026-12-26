@@ -57,3 +57,25 @@ func runServiceCheck(ctx context.Context, args []string, in io.Reader, out, stde
 	}
 	return 0
 }
+
+func runChartCheck(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
+	if len(args) != 0 {
+		fmt.Fprintln(stderr, "Usage: opendevops chart-check < charts.json")
+		return 2
+	}
+	var input source.ChartPair
+	b, err := io.ReadAll(io.LimitReader(in, 2097153))
+	if err != nil || len(b) > 2097152 || json.Unmarshal(b, &input) != nil {
+		fmt.Fprintln(stderr, "Expected two local chart revisions up to 2 MiB")
+		return 2
+	}
+	report, err := source.ReviewCharts(ctx, input)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	if json.NewEncoder(out).Encode(report) != nil {
+		return 1
+	}
+	return 0
+}

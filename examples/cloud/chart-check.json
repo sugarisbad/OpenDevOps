@@ -1,0 +1,12 @@
+{
+  "before": {
+    "Chart.yaml": "apiVersion: v2\nname: example\nversion: 0.1.0\n",
+    "values.yaml": "replicas: 1\n",
+    "templates/service.yaml": "apiVersion: v1\nkind: Service\nmetadata:\n  name: demo\nspec:\n  ports:\n    - port: 8080\n---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: demo\nstringData:\n  example: SECRET_CANARY\n"
+  },
+  "after": {
+    "Chart.yaml": "apiVersion: v2\nname: example\nversion: 0.1.1\n",
+    "values.yaml": "replicas: 2\n",
+    "templates/service.yaml": "apiVersion: v1\nkind: Service\nmetadata:\n  name: demo\nspec:\n  ports:\n    - port: 8081\n---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: demo\nstringData:\n  example: SECRET_CANARY\n"
+  }
+}
