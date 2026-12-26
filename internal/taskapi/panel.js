@@ -234,7 +234,20 @@ function render(){
  detail.textContent=row.actor+' / '+row.input+' / '+row.deadline
  line.append(detail)
  }
+ if(row.lab){
+ const l=row.lab,info=document.createElement('code')
+ info.className='labdiff'
+ info.textContent=[t('Disposable kind only','Только одноразовый kind'),l.operation==='repair'?t('Repair','Исправление'):t('Revert to failed probe','Вернуть неисправную пробу'),l.target,l.path,l.before+' → '+l.after,'namespace UID '+l.namespace_uid,'UID '+l.uid,'RV '+l.resource_version,t('Snapshot','Снимок')+' '+l.snapshot,t('Incident','Инцидент')+' '+l.incident].join(' / ')
+ line.append(info)
  if(row.state==='pending'&&records.role==='approver'){
+ const consent=document.createElement('button')
+ consent.className='labapprove'
+ consent.textContent=t('Approve this test change once','Согласовать тестовое изменение один раз')
+ consent.onclick=()=>perform(async()=>{await post('approve',[row.id,row.action,row.input,row.actor]);await refresh()})
+ line.append(consent)
+ }
+ }
+ if(!row.lab&&row.state==='pending'&&records.role==='approver'){
  approvalControls(line,row)
  }
  if(['operator','approver'].includes(records.role)&&['pending','queued','leased'].includes(row.state)){

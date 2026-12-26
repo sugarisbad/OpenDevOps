@@ -27,7 +27,8 @@ Record commit and job links per milestone. Require clean vet, tests, race, nativ
 
 - Plan published at 10a8aee.
 - Stage 1 snapshot loop implemented. Windows CLI, 11 Go packages, vet, Chrome WASM and broker regression passed locally. Ranking exercised through loopback HTTP simulation only. No live inference or infrastructure claims. Stage 2 follows below.
-- Stage 2 storage ec2a77d and connected history. Verified local restart across CLI processes, four scope axes, concurrency, retention, migration, tamper and conflict rejection, API nonce and role checks, Chrome RU/EN and disconnect clearing. Next is stage 3 isolated proposals and independent approval.
+- Stage 2 storage ec2a77d and connected history. Verified local restart across CLI processes, four scope axes, concurrency, retention, migration, tamper and conflict rejection, API nonce and role checks, Chrome RU/EN and disconnect clearing. Stage 3 follows below.
+- Stage 3 kind pilot implemented from e0dd2fc. Local broker negatives and RU/EN Chrome approval exercised. Require successful Observe jobs on both architectures for the final revision. The first run saw an empty EndpointSlice during reversal. The new check waits for a matching replacement Pod and explicit negative readiness.
 
 ## Stage 1 operator guide
 
@@ -83,3 +84,26 @@ History stores catalog IDs, line references, fixed result codes and timestamps. 
 Integrity does not provide encryption, protection against a privileged key holder, deletion detection or detection of replay of an entire older valid file. Deletion cannot retract exports or backups. External identity, independent timestamps and rollback-resistant storage remain outside this local trust boundary.
 
 Память включается только через `--remember`. В отдельном процессе можно открыть историю, экспортировать её, подтвердить результат вручную или удалить запись. Панель доступна именованному оператору своего проекта. История не служит доказательством текущего состояния и не разрешает изменения.
+
+## Stage 3 disposable readiness correction
+
+The native CLI is read-only. `agent lab-plan repair INCIDENT_ID < deployment.json` prints the fixed od-probe Deployment api readiness HTTP port diff, namespace label, object UID, resourceVersion and SHA-256 of the exact export. Use the ID of a remembered CTR002 investigation. A supplied ID is a correlation reference only. It confers no permission. Same-named exports are untrusted until the fixture runner checks the namespace UID, target UID and bytes against its own cluster.
+
+Only [the test harness](../scripts/test_kind_probe.py) executes a patch. It requires the explicit disposable-only setting, hosted GitHub Actions, a dedicated loopback kind API mapped to the fixture node and creation of a new namespace. No installable write command. No default kubeconfig. No customer credentials. The test creates one scratch image Deployment with a broken port 8081 and a Service. It obtains the readiness failure event and writes a redacted incident. The repair switches to 8080. After the repair, reverting to the known broken fixture is intentional and confined to the test cluster.
+
+1. Compare server-side dry-run output to the exact projected spec. The operator submits a typed proposal to the journaled demo broker. The approval binds its ID, project, actor, direction, scope, diff, incident and snapshot. The connected RU/EN panel displays this information and provides a named approver control. Browser approval alone cannot execute anything.
+2. Require separate named operator, approver and runner tokens. The CI harness simulates these principals in one process. This demonstrates enforcement of role boundaries, not independent human identity. Never use these synthetic credentials outside CI.
+3. Re-read the complete object and namespace. Check the one-minute deadline and atomically consume the approval once. Cancellation is effective until consumption. Apply only the fixed JSON Patch with atomic UID, resourceVersion and previous-value tests. No replays or automatic retry after an uncertain result.
+4. Verify observed generation, readiness, HTTP 200 and a positive application request counter. Reject changes to the post-state. A separate rollback proposal requires the previously verified post-state digest and incident. Verify the replacement Pod's failure event and explicit unready EndpointSlice. Empty endpoints are inconclusive. Preserve broker audit events and correlate via task and incident ID. Do not mark the memory entry resolved automatically.
+5. Negative cases cover wrong namespace/UID, stale snapshot, conflict, initiator self-approval, cancellation, expiry, uncertain completion and replay. Run `go test ./internal/taskapi -run TestLabScope` and the branch Observe integration workflow. The lab is single-run and approvals do not survive a broker restart.
+
+### Next isolated adapter tests
+
+- Helm — render an allowlisted local chart at two pinned revisions. Compare only the probe path. Guard the release revision and rendered digest. Rehearse a separate reversal with hooks disabled.
+- Docker Compose — one disposable project with a pinned local image. Reject host mounts, privileged mode and external networks. Validate config, service health and container identity before a separately approved recreation.
+- Terraform/OpenTofu — use a pinned local provider, offline lockfile and local state. Permit one fixture attribute change only. Reject replacement, delete, changed serial or lineage. Bind any future apply to exact saved plan bytes.
+- Ansible — localhost-only inventory in a disposable filesystem. Allow one reviewed file module task. Require lint, check and diff, reject dynamic includes, shell, plugins and delegation. Check idempotence and independently approve restore.
+
+These are pending adapter-specific tests. Kubernetes results do not count as their acceptance evidence.
+
+В панели согласования показаны точный объект, направление, порт, UID, версия и хеш снимка. Запись расследования служит только для сопоставления. Откат требует нового согласования. Изменение доступно исключительно тестовому сценарию в одноразовом кластере.

@@ -103,6 +103,8 @@ def change(direction,incident):
     post("operator","approve",approval,403)
     post("approver","approve",approval)
     assert current()==raw
+    wrong=hashlib.sha256(raw+b" ").hexdigest()
+    post("runner","lab-take",[job["id"],job["input"],wrong],409)
     assert json.loads(run(*k,"get","namespace",ns,"-o","json"))["metadata"]["uid"]==uid
     take=[job["id"],job["input"],proof["snapshot"]]
     ticket=post("runner","lab-take",take)
@@ -135,7 +137,20 @@ def change(direction,incident):
             assert int(metrics.split()[1])>0 and metrics.startswith(b"probe_health_requests_total ")
             print("PASS ready HTTP 200",metrics.strip().decode())
         else:
-            wait(lambda: all(not ep.get("conditions",{}).get("ready") for item in json.loads(run(*k,"get","endpointslices","-o","json"))["items"] for ep in item["endpoints"]))
+            def reverted():
+                pods=json.loads(run(*k,"get","pods","-l","app=api","-o","json"))["items"]
+                if len(pods)!=1 or pods[0]["status"].get("phase")!="Running":
+                    return False
+                pod_id=pods[0]["metadata"]["uid"]
+                slices=json.loads(run(*k,"get","endpointslices","-l","kubernetes.io/service-name=api","-o","json"))["items"]
+                endpoints=[ep for item in slices for ep in (item.get("endpoints") or [])]
+                if len(endpoints)!=1 or endpoints[0].get("targetRef",{}).get("uid")!=pod_id:
+                    return False
+                events=json.loads(run(*k,"get","events","-o","json"))["items"]
+                return endpoints[0].get("conditions",{}).get("ready") is False and any(
+                    e.get("involvedObject",{}).get("uid")==pod_id and "Readiness probe failed" in e.get("message","") for e in events)
+            wait(reverted)
+            print("PASS reverted pod probe failed and endpoint explicitly unready")
         assert current()==after
     except Exception:
         post("runner","lab-finish",[job["id"],ticket["lease"],"uncertain",""])
@@ -150,6 +165,11 @@ try:
     assert diagnosis["priority"]=="CTR002"
     incident=diagnosis["memory_id"]
     change("repair",incident)
+    # A conflicting resourceVersion must fail at the API even with the expected UID.
+    stale=[dict(op="test",path="/metadata/resourceVersion",value="0"),
+           dict(op="replace",path="/spec/template/spec/containers/0/readinessProbe/httpGet/port",value=8081)]
+    rejected=subprocess.run([*k,"patch","deployment/api","--type=json","-p",json.dumps(stale),"--dry-run=server"],capture_output=True,timeout=10)
+    assert rejected.returncode!=0
     change("rollback",incident)
     assert post("operator","incidents",[])["records"][0]["id"]==incident
     history=post("operator","history",[])

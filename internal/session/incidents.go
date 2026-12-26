@@ -66,13 +66,12 @@ func (m IncidentMemory) mac(data []byte) []byte {
 	h.Write(data)
 	return h.Sum(nil)
 }
-func (m IncidentMemory) History() (IncidentHistory, error) { return m.transact(time.Now().Unix(), nil) }
+func (m IncidentMemory) History() (IncidentHistory, error) { return m.transact(nil) }
 func (m IncidentMemory) SaveIncident(r analysis.Investigation) (IncidentHistory, error) {
 	if r.State != "persistent" && r.State != "clarify" {
 		return IncidentHistory{}, errMemory
 	}
-	now := time.Now().Unix()
-	return m.transact(now, func(h *IncidentHistory) error {
+	return m.transact(func(h *IncidentHistory, now int64) error {
 		var id [16]byte
 		if _, e := rand.Read(id[:]); e != nil {
 			return errMemory
@@ -85,8 +84,7 @@ func (m IncidentMemory) SaveIncident(r analysis.Investigation) (IncidentHistory,
 	})
 }
 func (m IncidentMemory) Update(id, outcome string) (IncidentHistory, error) {
-	now := time.Now().Unix()
-	return m.transact(now, func(h *IncidentHistory) error {
+	return m.transact(func(h *IncidentHistory, now int64) error {
 		for i := range h.Records {
 			r := &h.Records[i]
 			if r.ID != id {
@@ -106,7 +104,7 @@ func (m IncidentMemory) Update(id, outcome string) (IncidentHistory, error) {
 		return errMemory
 	})
 }
-func (m IncidentMemory) transact(now int64, change func(*IncidentHistory) error) (IncidentHistory, error) {
+func (m IncidentMemory) transact(change func(*IncidentHistory, int64) error) (IncidentHistory, error) {
 	var bad IncidentHistory
 	if len(m.key) != 32 {
 		return bad, errMemory
@@ -118,16 +116,18 @@ func (m IncidentMemory) transact(now int64, change func(*IncidentHistory) error)
 	defer root.Close()
 	name := "incidents-" + m.scope
 	lock := name + ".lock"
-	for i := 0; ; i++ {
+	deadline := time.Now().Add(5 * time.Second)
+	for {
 		if e = root.Mkdir(lock, 0700); e == nil {
 			break
 		}
-		if !os.IsExist(e) || i >= 100 {
+		if (!os.IsExist(e) && !os.IsPermission(e)) || !time.Now().Before(deadline) {
 			return bad, errMemory
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
 	defer root.Remove(lock)
+	now := time.Now().Unix()
 	h := IncidentHistory{2, true, []IncidentRecord{}}
 	dirty := change != nil
 	if fi, err := root.Lstat(name); err == nil {
@@ -175,7 +175,7 @@ func (m IncidentMemory) transact(now int64, change func(*IncidentHistory) error)
 	} else if !os.IsNotExist(err) {
 		return bad, errMemory
 	}
-	if change != nil && change(&h) != nil {
+	if change != nil && change(&h, now) != nil {
 		return bad, errMemory
 	}
 	for _, r := range h.Records {

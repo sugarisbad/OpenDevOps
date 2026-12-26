@@ -102,7 +102,7 @@ try{
    }
    const api=spawn(binary,["tasks","serve","--listen","127.0.0.1:0","--journal",join(profile,"task-audit"),"--init-journal","--build-root",profile],{env:memoryEnv,windowsHide:true,stdio:["pipe","pipe","inherit"]})
    try{
-     api.stdin.end("demo operator "+hash(operator)+" alice\ndemo runner "+hash(runner)+"\ndemo approver "+hash(reviewer)+" bob\n")
+     api.stdin.end("demo operator "+hash(operator)+" alice\ndemo runner "+hash(runner)+" fixture\ndemo approver "+hash(reviewer)+" bob\n")
      const [data]=await once(api.stdout,"data")
      const base=data.toString().trim()
      assert.match(base,/^http:\/\/127\.0\.0\.1:\d+$/)
@@ -269,6 +269,17 @@ try{
      await until("!!document.querySelector('#tasks button')")
      await evaluate("document.querySelector('#tasks button').click();true")
      await until("document.querySelector('#tasks').textContent.includes('cancelled')")
+     await click("disconnect")
+     const epochLab=await (await fetch(base+"/epoch")).text()
+     const propose=await fetch(base+"/v1/demo/lab-propose",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+operator,"X-Request-ID":epochLab.trim()+"."+Math.floor(Date.now()/1000)+"."+secret().slice(0,32)},body:JSON.stringify(["repair","11111111-1111-1111-1111-111111111111","22222222-2222-2222-2222-222222222222","10",hash("fixture"),secret().slice(0,32)])})
+     assert.equal(propose.status,200)
+     await login(reviewer)
+     for(const lang of ["ru","en"]){
+       if(await evaluate("document.documentElement.lang")!==lang)await click("lang")
+       await until("document.querySelector('.labdiff')?.textContent.includes('8081') && document.querySelector('.labdiff').textContent.includes('od-probe/deployment/api')")
+     }
+     await evaluate("document.querySelector('.labapprove').click();true")
+     await until("document.querySelector('.labdiff')?.parentNode.textContent.includes('queued')")
      await click("disconnect")
      console.log("PASS loopback tasks: post-report and degraded signals, collected signed Git fixture, replay refusal, RU/EN, local Deployment GET, mobile, masked diff, altered input/state refusal, runner, stream, history, reconnect, cancellation")
    }finally{proxy?.close();api.kill()}
