@@ -58,11 +58,8 @@ type ServiceSample struct {
 			InvolvedObject struct{ Namespace, UID, Kind string }
 		}
 	}
-	History []struct {
-		Revision int
-		Status   string
-	}
-	Node *struct {
+	History []RevisionState
+	Node    *struct {
 		Kind     string
 		Metadata struct{ Name string }
 		Status   struct {
@@ -356,7 +353,7 @@ func (s ServiceSample) report() (ServiceReport, error) {
 }
 
 // Read only one pod and its associated namespaced evidence. Never fetch logs implicitly.
-func ReadService(ctx context.Context, kube, contextName, ns, service, pod, container string, previous bool) (sample ServiceSample, err error) {
+func ReadService(ctx context.Context, kube, contextName, ns, service, pod, container string, previous bool, release string) (sample ServiceSample, err error) {
 	spec := PlatformSpec{Kubeconfig: kube, Context: contextName, Namespace: ns, Name: service}
 	if spec.validateContext() != nil || spec.validateName() != nil || !ValidNamespace(pod) || !ValidNamespace(container) {
 		return sample, badService
@@ -366,7 +363,13 @@ func ReadService(ctx context.Context, kube, contextName, ns, service, pod, conta
 		return sample, badService
 	}
 	defer func() { err = errors.Join(err, c.Close()) }()
-	return collectService(ctx, c, contextName, ns, service, pod, container, previous)
+	sample, err = collectService(ctx, c, contextName, ns, service, pod, container, previous)
+	if err == nil && release != "" {
+		if collectHistory(ctx, &sample, release, c.path(), helmHistoryCommand) != nil || c.Recheck(ctx) != nil {
+			return ServiceSample{}, badService
+		}
+	}
+	return sample, err
 }
 func collectService(ctx context.Context, c opsReader, cluster, ns, service, pod, container string, previous bool) (ServiceSample, error) {
 	s := ServiceSample{Cluster: cluster, Namespace: ns, Service: service, Container: container, At: time.Now()}

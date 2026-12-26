@@ -87,3 +87,5 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 - D1 in progress. [Service evidence](manual.md#service-evidence) and [tests](../internal/source/service_check_test.go) cover a bounded read-only pod collector and sanitized before/after analysis. Windows CLI, Go suite, vet and browser regression passed with synthetic evidence. Live kubectl, Helm rendering and disposable cluster recovery still need verification.
 
 - D1 [local chart comparison](manual.md#local-chart-comparison) added. Helm v3.19.4 on Windows linted and rendered two synthetic revisions with one Service change and two suppressed Secrets. [Regression tests](../internal/source/chart_check_test.go) include explicit local Helm opt-in via OPENDEVOPS_TEST_HELM=1. Disposable cluster recovery and live Helm revision acquisition are still open.
+
+- D1 [history collector](../internal/source/helm_history.go) implemented behind explicit release selection. Helm 3.19.4 help confirmed flags. Simulated responses tested for mismatch, limits, secret suppression and unknown states. A real read and disposable-cluster recovery remain open gates.

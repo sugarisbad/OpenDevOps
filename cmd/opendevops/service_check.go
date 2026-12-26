@@ -14,6 +14,7 @@ func runServiceCheck(ctx context.Context, args []string, in io.Reader, out, stde
 	fs := flag.NewFlagSet("service-check", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	live := fs.Bool("run", false, "read a selected pod, EndpointSlices and events instead of JSON stdin")
+	release := fs.String("helm-release", "", "also read up to 32 matching Helm revisions")
 	previous := fs.Bool("previous", false, "also read previous logs for one container, 100 lines / 16 KiB / 1h")
 	k := fs.String("kubeconfig", "", "absolute kubeconfig path")
 	c := fs.String("context", "", "context")
@@ -31,7 +32,7 @@ func runServiceCheck(ctx context.Context, args []string, in io.Reader, out, stde
 	if *live {
 		ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 		defer cancel()
-		s, err := source.ReadService(ctx, *k, *c, *ns, *service, *pod, *container, *previous)
+		s, err := source.ReadService(ctx, *k, *c, *ns, *service, *pod, *container, *previous, *release)
 		if err != nil {
 			fmt.Fprintln(stderr, "Read failed. Check scope, access and evidence availability.")
 			return 1
