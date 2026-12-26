@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 2.9.0 — candidate
+
+This branch prepares a single v2 release. The binaries and links for 2.9.0 are staging targets until publication.
+
+- Inspect project dependencies and replay scoped diagnostics for Kubernetes, Helm, Compose, Linux, Terraform/OpenTofu and Ansible. Use isolated Git previews and review the exact change before any separate operation.
+- Follow a signed OCI build through a dry-run approval and a read-only rollout report. See [release verification](docs/regional.md) for setup, digest checks, required evidence and unknown results.
+- Use the RU/EN browser CLI offline. Connected mode requires a separately configured broker and an authorized runner. Keep credentials and infrastructure exports off public sites.
+- Upgrade from 2.8.1 without changing the Go module path. Keep a backup of configuration and journals. See [migration](docs/migration.md) and [platforms](docs/support.md). Preserve existing CLI status codes and report-v1 consumers. New commands have separate schemas.
+- Preview only — hosted Russian cloud and Git integrations are covered by documented contracts, exports or fixtures as specified per adapter. Live customer account tests were explicitly deferred by the owner. No production certification. Model-assisted diagnosis, full domestic OS deployments and external runner operations remain experimental. Community ingress-nginx is retired and limited to legacy telemetry. Disposable kind and Istio tests do not validate a customer cluster.
+- Safety — never infer permission to deploy from a passing report. Keep write operations disabled outside independently approved environments. CI signing uses a disposable test key and confers no release trust.
+
+Кандидат 2.9.0 добавляет проверку сборки и состояния сервиса, изолированный просмотр изменений и локальную диагностику. Облачные проверки в реальных аккаунтах отложены владельцем. Поддержка по контрактам и примерам не подтверждает готовность к эксплуатации. Автономный браузерный CLI не имеет доступа к кластеру. Перед обновлением сохраните конфигурацию и журналы.
+
 ## 2.8.1
 
 - Route requests to remove clusters on the five Terraform clouds to a separate destroy plan. The Yandex Cloud teardown dialog remains available through `/do destroy`.

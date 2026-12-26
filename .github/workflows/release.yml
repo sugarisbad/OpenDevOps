@@ -2,6 +2,7 @@ name: Release binaries
 
 on:
   push:
+    branches: [develop/agent]
     tags: ['v*.*.*']
   pull_request:
     paths:
@@ -57,6 +58,30 @@ jobs:
           done
           cd dist
           sha256sum opendevops-* > SHA256SUMS
+      - name: Rehearse packaging and ephemeral signing
+        if: github.ref == 'refs/heads/develop/agent'
+        run: |
+          set -euo pipefail
+          version="${{ steps.compile.outputs.version }}"
+          lab=$(mktemp -d)
+          trap 'rm -rf -- "$lab"' EXIT
+          for arch in amd64 arm64; do
+            bash scripts/package-deb.sh "$version" "$arch" "dist/opendevops-linux-$arch"
+            deb="dist/opendevops_${version}_${arch}.deb"
+            test "$(dpkg-deb -f "$deb" Version)" = "$version"
+            dpkg-deb -x "$deb" "$lab/$arch"
+            cmp "$lab/$arch/usr/bin/opendevops" "dist/opendevops-linux-$arch"
+          done
+          umask 077
+          openssl genpkey -algorithm ED25519 -out "$lab/test.key"
+          openssl pkey -in "$lab/test.key" -pubout -out "$lab/pub"
+          cd dist
+          sha256sum -c SHA256SUMS
+          sha256sum opendevops-* *.deb > "$lab/manifest"
+          openssl pkeyutl -sign -rawin -inkey "$lab/test.key" -in "$lab/manifest" -out "$lab/test.sig"
+          openssl pkeyutl -verify -rawin -pubin -inkey "$lab/pub" -in "$lab/manifest" -sigfile "$lab/test.sig"
+          sha256sum -c "$lab/manifest"
+          mv -- *.deb "$lab/"
       - name: Validate release reports against the v1 JSON Schema
         run: |
           python3 -m venv "$RUNNER_TEMP/schema"
@@ -91,7 +116,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - name: Test a fresh install and an upgrade from v2.8.0
+      - name: Test a fresh install and upgrade and rollback to v2.8.1
         env:
           VERSION: ${{ needs.build.outputs.version }}
           TARGET: ${{ matrix.target }}

@@ -46,7 +46,7 @@ func cli(command string, files map[string]string) (any, error) {
 		case "help", "--help":
 			return map[string]string{"output": browserHelp}, nil
 		case "version", "--version":
-			return map[string]string{"output": "OpenDevOps 2.8.1 · Browser WASM"}, nil
+			return map[string]string{"output": "OpenDevOps 2.9.0 · Browser WASM"}, nil
 		}
 	}
 	if a[0] == "demo" && len(a) <= 2 {

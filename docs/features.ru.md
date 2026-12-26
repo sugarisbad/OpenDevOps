@@ -1,4 +1,4 @@
-# Возможности OpenDevOps v2.8.1
+# Возможности OpenDevOps v2.9.0
 
 [English](features.md) · **Русский** · [База знаний](README.ru.md) · [На главную](../README.ru.md)
 
