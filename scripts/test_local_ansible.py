@@ -100,11 +100,13 @@ def exercise(work, binary):
     target.write_bytes(b"9000\n")
     reject(lambda: read(8081))
     target.write_bytes(b"8081\n")
-    approved_cycle(binary, work, "ansible", str(uuid.uuid4()), str(uuid.uuid4()), read, prepare, check, apply)
+    approved_cycle(binary, work.parent, "ansible", str(uuid.uuid4()), str(uuid.uuid4()), read, prepare, check, apply)
 
 
 if __name__ == "__main__":
     require(os.getenv("RUNNER_ENVIRONMENT") == "github-hosted" and os.getenv("OD_LOCAL_LAB") == "disposable-only")
     require(os.getuid() != 0 and sys.argv[1:] == [str(Path(os.environ["GITHUB_WORKSPACE"]) / "opendevops")])
     with tempfile.TemporaryDirectory() as folder:
-        exercise(Path(folder), Path(sys.argv[1]))
+        work = Path(folder) / "fixture"
+        work.mkdir(mode=0o700)
+        exercise(work, Path(sys.argv[1]))
