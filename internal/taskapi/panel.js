@@ -237,7 +237,8 @@ function render(){
  if(row.lab){
  const l=row.lab,info=document.createElement('code')
  info.className='labdiff'
- info.textContent=[t('Disposable kind only','Только одноразовый kind'),l.operation==='repair'?t('Repair','Исправление'):t('Revert to failed probe','Вернуть неисправную пробу'),l.target,l.path,l.before+' → '+l.after,'namespace UID '+l.namespace_uid,'UID '+l.uid,'RV '+l.resource_version,t('Snapshot','Снимок')+' '+l.snapshot,t('Incident','Инцидент')+' '+l.incident].join(' / ')
+ info.textContent=[t('Disposable lab only','Только одноразовый kind'),l.operation==='repair'?t('Repair','Исправление'):t('Revert to failed probe','Вернуть неисправную пробу'),l.target,l.path,l.before+' → '+l.after,'namespace UID '+l.namespace_uid,'UID '+l.uid,'RV '+l.resource_version,t('Snapshot','Снимок')+' '+l.snapshot,t('Incident','Инцидент')+' '+l.incident].join(' / ')
+ if(l.adapter)info.textContent+=' / '+[l.adapter,t('Revision','Ревизия')+' '+l.revision,t('Source','Исходник')+' '+l.source,t('Render','Рендер')+' '+l.render].join(' / ')
  line.append(info)
  if(row.state==='pending'&&records.role==='approver'){
  const consent=document.createElement('button')

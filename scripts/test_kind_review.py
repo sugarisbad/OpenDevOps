@@ -27,8 +27,22 @@ image = "opendevops-check:fixture"
 ctx = work / "context"
 ctx.mkdir()
 (work / "probe.go").write_text("""package main
-import ("net/http";"time";"sync/atomic";"fmt")
+import ("net/http";"time";"sync/atomic";"fmt";"os";"io")
 func main(){
+ if len(os.Args)>1{
+   if len(os.Args)!=3{os.Exit(2)}
+   path:="/healthz"
+   if os.Args[1]=="metrics"{path="/metrics"}else if os.Args[1]!="probe"{os.Exit(2)}
+   port:=os.Args[2]
+   if port!="8080"&&port!="8081"{os.Exit(2)}
+   client:=http.Client{Timeout:time.Second}
+   resp,err:=client.Get("http://127.0.0.1:"+port+path)
+   if err!=nil||resp.StatusCode!=200{os.Exit(1)}
+   defer resp.Body.Close()
+   fmt.Println("HTTP 200")
+   io.Copy(os.Stdout,io.LimitReader(resp.Body,128))
+   return
+ }
  http.HandleFunc("/failure",func(w http.ResponseWriter,r *http.Request){w.WriteHeader(503)})
  var requests atomic.Int64
  http.HandleFunc("/metrics",func(w http.ResponseWriter,r *http.Request){fmt.Fprintln(w,"probe_health_requests_total",requests.Load())})

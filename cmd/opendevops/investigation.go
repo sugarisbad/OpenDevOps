@@ -22,7 +22,7 @@ func runInvestigation(ctx context.Context, args []string, in io.Reader, out, std
 		return 2
 	}
 	if len(args) == 0 || args[0] == "--help" {
-		fmt.Fprintln(out, "agent investigate --help | agent memory --help | agent lab-plan repair|rollback INCIDENT_ID < deployment.json")
+		fmt.Fprintln(out, "agent investigate --help | agent memory --help | agent lab-adapter < evidence.json | agent lab-plan repair|rollback INCIDENT_ID < deployment.json")
 		return 0
 	}
 	open := func() (session.IncidentMemory, error) {
@@ -31,6 +31,18 @@ func runInvestigation(ctx context.Context, args []string, in io.Reader, out, std
 	memoryFail := func() int {
 		fmt.Fprintln(stderr, "Memory unavailable or conflicting. Check scope, integrity and retention in docs/agent-3.md.")
 		return 1
+	}
+	if args[0] == "lab-adapter" && len(args) == 1 {
+		b, e := io.ReadAll(io.LimitReader(in, 1025))
+		v := taskapi.LabAdapter(b)
+		if e != nil || v == nil {
+			fmt.Fprintln(stderr, "invalid lab adapter evidence")
+			return 2
+		}
+		if json.NewEncoder(out).Encode(v) != nil {
+			return 1
+		}
+		return 0
 	}
 	if args[0] == "lab-plan" {
 		if len(args) != 3 {

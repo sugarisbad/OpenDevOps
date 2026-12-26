@@ -175,6 +175,8 @@ try:
     history=post("operator","history",[])
     assert [t["state"] for t in history["tasks"]]==["verified","reverted"]
     assert sum(e["state"]=="approved" for e in history["audit"])==2
+    from test_probe_adapters import exercise
+    exercise(root,binary,run,post,wait,env,node,digest)
 finally:
     broker.terminate()
     broker.wait(timeout=5)

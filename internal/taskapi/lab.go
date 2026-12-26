@@ -15,6 +15,10 @@ var rvLab = regexp.MustCompile("^[1-9][0-9]{0,19}$")
 var incidentLab = regexp.MustCompile("^[a-f0-9]{32}$")
 
 type LabChange struct {
+	Adapter      string `json:"adapter,omitempty"`
+	Release      string `json:"revision,omitempty"`
+	Source       string `json:"source,omitempty"`
+	Render       string `json:"render,omitempty"`
 	Operation    string `json:"operation"`
 	NamespaceUID string `json:"namespace_uid"`
 	UID          string `json:"uid"`
@@ -28,10 +32,25 @@ type LabChange struct {
 }
 
 func labChange(a []string) *LabChange {
-	if len(a) != 6 || !uidLab.MatchString(a[1]) || !uidLab.MatchString(a[2]) || !rvLab.MatchString(a[3]) || !tokenPattern.MatchString(a[4]) || !incidentLab.MatchString(a[5]) {
+	if (len(a) != 6 && len(a) != 10) || !uidLab.MatchString(a[1]) || !uidLab.MatchString(a[2]) || !rvLab.MatchString(a[3]) || !tokenPattern.MatchString(a[4]) || !incidentLab.MatchString(a[5]) {
 		return nil
 	}
-	v := &LabChange{a[0], a[1], a[2], a[3], a[4], a[5], "od-probe/deployment/api", probePath, 8081, 8080}
+	v := &LabChange{"", "", "", "", a[0], a[1], a[2], a[3], a[4], a[5], "od-probe/deployment/api", probePath, 8081, 8080}
+	if len(a) == 10 {
+		if !rvLab.MatchString(a[7]) || !tokenPattern.MatchString(a[8]) || !tokenPattern.MatchString(a[9]) {
+			return nil
+		}
+		v.Adapter, v.Release, v.Source, v.Render = a[6], a[7], a[8], a[9]
+		switch v.Adapter {
+		case "helm":
+			v.Target = "od-helm/release/api"
+		case "compose":
+			v.Target = "odcompose/service/api"
+			v.Path = "/services/api/healthcheck/test/3"
+		default:
+			return nil
+		}
+	}
 	switch a[0] {
 	case "repair":
 	case "rollback":
@@ -40,6 +59,15 @@ func labChange(a []string) *LabChange {
 		return nil
 	}
 	return v
+}
+
+// LabAdapter projects a fixed CI evidence tuple, without executing any tool.
+func LabAdapter(raw []byte) *LabChange {
+	var a []string
+	if len(raw) > 1024 || json.Unmarshal(raw, &a) != nil || len(a) != 10 {
+		return nil
+	}
+	return labChange(a)
 }
 
 // LabPlan only projects an exported Deployment. No kubeconfig, network or mutation.
@@ -100,7 +128,7 @@ func (s *Server) lab(a *account, op string, args []string, now time.Time) (int, 
 				}
 			}
 		}
-		if v.Operation == "rollback" && (last == nil || last.Lab.Operation != "repair" || last.LabAfter != v.Snapshot || last.Lab.UID != v.UID || last.Lab.Incident != v.Incident) {
+		if v.Operation == "rollback" && (last == nil || last.Lab.Operation != "repair" || last.LabAfter != v.Snapshot || last.Lab.Adapter != v.Adapter || last.Lab.UID != v.UID || last.Lab.Incident != v.Incident) {
 			return 409, nil
 		}
 		id := randomID()
