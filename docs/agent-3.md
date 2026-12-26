@@ -28,7 +28,7 @@ Record commit and job links per milestone. Require clean vet, tests, race, nativ
 - Plan published at 10a8aee.
 - Stage 1 snapshot loop implemented. Windows CLI, 11 Go packages, vet, Chrome WASM and broker regression passed locally. Ranking exercised through loopback HTTP simulation only. No live inference or infrastructure claims. Stage 2 follows below.
 - Stage 2 storage ec2a77d and connected history. Verified local restart across CLI processes, four scope axes, concurrency, retention, migration, tamper and conflict rejection, API nonce and role checks, Chrome RU/EN and disconnect clearing. Stage 3 follows below.
-- Stage 3 kind pilot implemented from e0dd2fc. Local broker negatives and RU/EN Chrome approval exercised. Require successful Observe jobs on both architectures for the final revision. The first run saw an empty EndpointSlice during reversal. The new check waits for a matching replacement Pod and explicit negative readiness.
+- Stage 3 kind pilot implemented from e0dd2fc. Local broker negatives and RU/EN Chrome approval exercised. Require successful Observe jobs on both architectures for the final revision. The first run saw an empty EndpointSlice during reversal. The new check waits for a matching replacement Pod and explicit negative readiness. [Both native kind runs at c79bc6b](https://github.com/sugarisbad/OpenDevOps/actions/runs/52019057347) verified HTTP 200, a counter of 2 and separately approved reversal. Memory now serializes local contenders before acquiring its interprocess lock.
 
 ## Stage 1 operator guide
 

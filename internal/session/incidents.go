@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
@@ -104,11 +105,19 @@ func (m IncidentMemory) Update(id, outcome string) (IncidentHistory, error) {
 		return errMemory
 	})
 }
+
+// Queue same-process contenders before the filesystem lock. A slow fsync
+// must not make every goroutine race to create the same directory.
+var incidentStripes [256]sync.Mutex
+
 func (m IncidentMemory) transact(change func(*IncidentHistory, int64) error) (IncidentHistory, error) {
 	var bad IncidentHistory
 	if len(m.key) != 32 {
 		return bad, errMemory
 	}
+	stripe := &incidentStripes[sha256.Sum256([]byte(m.scope))[0]]
+	stripe.Lock()
+	defer stripe.Unlock()
 	root, e := os.OpenRoot(m.dir)
 	if e != nil {
 		return bad, errMemory

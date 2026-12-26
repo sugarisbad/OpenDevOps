@@ -10,6 +10,7 @@ on:
       - scripts/test_kind_probe.py
       - scripts/test_mesh_profile.sh
       - internal/taskapi/**
+      - internal/session/incidents.go
       - cmd/opendevops/**
       - internal/analysis/**
       - internal/change/**
