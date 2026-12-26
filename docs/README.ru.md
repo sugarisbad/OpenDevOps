@@ -98,6 +98,8 @@
 
 [Browser CLI (WebAssembly)](../web/README.md)
 
+[OpenDevOps 3.0 roadmap](agent-3.md)
+
 [Agent development plan and single release checklist](agent-plan.md)
 
 - [Материалы бренда Open Loop](../assets/brand/README.md)
