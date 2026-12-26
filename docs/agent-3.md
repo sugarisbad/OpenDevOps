@@ -26,7 +26,8 @@ Record commit and job links per milestone. Require clean vet, tests, race, nativ
 ## Progress
 
 - Plan published at 10a8aee.
-- Stage 1 snapshot loop implemented. Windows CLI, 11 Go packages, vet, Chrome WASM and broker regression passed locally. Ranking exercised through loopback HTTP simulation only. No live inference or infrastructure claims. Stage 2 is next.
+- Stage 1 snapshot loop implemented. Windows CLI, 11 Go packages, vet, Chrome WASM and broker regression passed locally. Ranking exercised through loopback HTTP simulation only. No live inference or infrastructure claims. Stage 2 follows below.
+- Stage 2 storage ec2a77d and connected history. Verified local restart across CLI processes, four scope axes, concurrency, retention, migration, tamper and conflict rejection, API nonce and role checks, Chrome RU/EN and disconnect clearing. Next is stage 3 isolated proposals and independent approval.
 
 ## Stage 1 operator guide
 
@@ -49,3 +50,36 @@ Optional local ranking requires explicit consent and an already running loopback
 Limits are 64 KiB, 1024 newline characters, five steps by default, one second per ranking request, 32 requested output tokens per attempt and five seconds of cooperative investigation time after stdin is received. No shell, writes, credential access, live cluster queries or automatic rollback. To reproduce the controls run `go test ./internal/analysis ./cmd/opendevops -run 'TestAgentLocalBoundary|TestInvestigationLimits'` and `node scripts/test_web_cli.mjs` after the web build.
 
 Для проверки в локальной веб-консоли приложите два лога и выполните `agent investigate f1 f2`. Повторение признака в двух файлах не подтверждает причину сбоя. Если данных мало, агент запросит следующий снимок или проверку сервиса. Модель включается только явно в нативном CLI.
+
+## Stage 2 local investigation memory
+
+Disabled by default. Supply these variables to the specific process from a trusted launcher. Use an existing private absolute directory outside the repository and web root (0700 or an equivalent restricted ACL). Supply a fresh random 32-byte key as 64 hexadecimal characters from a secret store and keep it stable across restarts. Never put it in command arguments, browser storage, shell history or the history directory.
+
+| Variable | Binding |
+|---|---|
+| OPENDEVOPS_MEMORY_DIR | Dedicated private directory |
+| OPENDEVOPS_MEMORY_KEY | HMAC key for this deployment |
+| OPENDEVOPS_MEMORY_TENANT | Tenant slug fixed by the operator |
+| OPENDEVOPS_MEMORY_ENV | Environment slug fixed by the operator |
+| OPENDEVOPS_MEMORY_PROJECT | CLI project slug bound to a single repository |
+| OPENDEVOPS_MEMORY_ACTOR | CLI operator slug |
+
+Slugs begin with a lowercase ASCII letter, followed by up to 31 lowercase letters, digits or hyphens. Use separate service accounts, directories and keys for mutually untrusted tenants. Local CLI scope is a namespace chosen by the trusted OS user. It cannot authenticate different users sharing that account.
+
+~~~sh
+opendevops agent investigate --remember < examples/rollout.log
+opendevops agent memory history
+opendevops agent memory export
+opendevops agent memory confirm ID resolved
+opendevops agent memory forget ID
+~~~
+
+Replace ID with the returned memory_id. Export writes JSON to stdout. Keep exports private. Confirm only after checking the service independently. An operator can report resolved or unresolved once within 24 hours. This is a human statement, never machine-verified recovery, a performed fix, an authorization or model input. The observation and recommendation remain unchanged. Actions are diagnostic steps. Only a count of recent same-rule records is appended after the new investigation. Old outcomes never influence planning.
+
+The connected [task panel](manual.md) reads history via authenticated POST /v1/PROJECT/incidents with an empty JSON array and the existing request nonce. Set the first four variables on the local broker. The project comes from the authenticated route and actor from the named operator account. Other roles, unnamed operators, replay and client-selected scope arguments are refused. Use the history button after login. Persistence, confirmation and deletion are CLI-only. Standalone WASM does not access this store.
+
+History stores catalog IDs, line references, fixed result codes and timestamps. No raw logs, paths or free-form notes. Each scope keeps the newest 32 records for up to 30 days with pruning on next access. Reads mark records stale after one day. HMAC-SHA256 covers scope and canonical payload. Authenticated v1 migration drops unverified outcomes. Unsigned inventories from the v2 project store remain separate. Writers serialize with readers using a bounded directory lock and replace a synced temporary file. After a crash inspect any leftover lock or .new file offline with all processes stopped. Do not replace corrupted history automatically.
+
+Integrity does not provide encryption, protection against a privileged key holder, deletion detection or detection of replay of an entire older valid file. Deletion cannot retract exports or backups. External identity, independent timestamps and rollback-resistant storage remain outside this local trust boundary.
+
+Память включается только через `--remember`. В отдельном процессе можно открыть историю, экспортировать её, подтвердить результат вручную или удалить запись. Панель доступна именованному оператору своего проекта. История не служит доказательством текущего состояния и не разрешает изменения.

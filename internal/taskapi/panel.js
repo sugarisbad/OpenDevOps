@@ -152,7 +152,18 @@ function approvalControls(line,row){
  approve.onclick=()=>{if(!approve.disabled)check(true)}
 }
 let observation
+$('incidents').onclick=()=>perform(async()=>{
+ const v=version
+ $('past').hidden=true
+ $('past').textContent=''
+ const h=await post('incidents',[])
+ if(v!==version||h.advisory_only!==true)return
+ $('past').textContent=t('History only. No approval or current evidence.','Только история. Не даёт разрешений и не подтверждает текущее состояние.')+'\n'+JSON.stringify(h.records,null,2)
+ $('past').hidden=false
+})
 function drawReport(){
+ $('incidents').textContent=t('Investigation history','История расследований')
+ $('incidents').hidden=records.role!=='operator'
  $('report').textContent=t('Check rollout','Проверить релиз')
  $('report').hidden=records.role!=='operator'
  const o=observation
@@ -259,6 +270,8 @@ async function refresh(){
  render()
 }
 function reset(){
+ $('past').hidden=true
+ $('past').textContent=''
  observation=null
  $('sha').value='';version++;controller?.abort();key='';project='';records={};$('token').value='';$('scope').textContent='';$('status').textContent='';$('login').hidden=false;$('session').hidden=true;render()
 }

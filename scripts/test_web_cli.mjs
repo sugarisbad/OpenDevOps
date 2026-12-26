@@ -1,6 +1,6 @@
 // Run after scripts/build_web.py: node scripts/test_web_cli.mjs
 // Requires Node 22+ and Chrome/Chromium. BROWSER may specify executable.
-import {spawn} from "node:child_process";
+import {spawn,execFileSync} from "node:child_process";
 import {createServer} from "node:http";
 import {readFile,mkdtemp,rm,writeFile} from "node:fs/promises";
 import {resolve,join,extname,sep} from "node:path";
@@ -56,7 +56,7 @@ try{
  await evaluate("document.querySelector('#reset').click();true");
  assert(!(await evaluate("document.querySelector('#filelist').textContent.includes('f1')")));
  await cdp("Page.navigate",{url:origin+"/en/cli/"})
- await until("document.documentElement.lang==='en' && document.readyState==='complete' && !!document.querySelector('#commandForm')")
+ await until("document.documentElement?.lang==='en' && document.readyState==='complete' && !!document.querySelector('#commandForm')")
  await cdp("Emulation.setDeviceMetricsOverride",{width:375,height:812,deviceScaleFactor:1,mobile:true})
  assert(await evaluate("document.documentElement.scrollWidth <= 375"),"mobile horizontal overflow")
  await run("version","Browser WASM")
@@ -95,7 +95,12 @@ try{
    const operator=secret(),runner=secret(),reviewer=secret()
    const hash=v=>createHash("sha256").update(v).digest("hex")
    let proxy
-   const api=spawn(binary,["tasks","serve","--listen","127.0.0.1:0","--journal",join(profile,"task-audit"),"--init-journal","--build-root",profile],{windowsHide:true,stdio:["pipe","pipe","inherit"]})
+   const memoryEnv={...process.env,OPENDEVOPS_MEMORY_KEY:secret(),OPENDEVOPS_MEMORY_DIR:profile,OPENDEVOPS_MEMORY_TENANT:"demo",OPENDEVOPS_MEMORY_ENV:"lab",OPENDEVOPS_MEMORY_ACTOR:"alice",OPENDEVOPS_MEMORY_PROJECT:"demo"}
+   for(let i=0;i<2;i++){
+     const result=JSON.parse(execFileSync(binary,["agent","investigate","--remember"],{env:memoryEnv,input:"CrashLoopBackOff CANARY",windowsHide:true}))
+     assert.equal(result.prior_matches_advisory,i)
+   }
+   const api=spawn(binary,["tasks","serve","--listen","127.0.0.1:0","--journal",join(profile,"task-audit"),"--init-journal","--build-root",profile],{env:memoryEnv,windowsHide:true,stdio:["pipe","pipe","inherit"]})
    try{
      api.stdin.end("demo operator "+hash(operator)+" alice\ndemo runner "+hash(runner)+"\ndemo approver "+hash(reviewer)+" bob\n")
      const [data]=await once(api.stdout,"data")
@@ -115,6 +120,9 @@ try{
      for(const lang of ["ru","en"]){
        if(await evaluate("document.documentElement.lang")!==lang)await click("lang")
        assert.equal(await evaluate("document.documentElement.lang"),lang)
+       await click("incidents")
+       await until("!document.querySelector('#past').hidden && document.querySelector('#past').textContent.includes('POD001')")
+       assert(await evaluate("!document.querySelector('#past').textContent.includes('CANARY')"))
        assert(await evaluate("document.documentElement.scrollWidth<=innerWidth"))
      }
      const child=JSON.stringify({schemaVersion:2,mediaType:"application/vnd.oci.image.manifest.v1+json",config:{mediaType:"application/vnd.oci.image.config.v1+json",digest:"sha256:"+hash("{}"),size:2},layers:[]})
@@ -160,7 +168,7 @@ try{
      const plan={format_version:"1.2",resource_changes:[{address:"kubernetes_manifest.api",mode:"managed",type:"kubernetes_manifest",change}]}
      const raw=JSON.stringify(plan)
 
-     const {execFileSync}=await import("node:child_process")
+
      const {mkdir}=await import("node:fs/promises")
      const {generateKeyPairSync}=await import("node:crypto")
      const dir=join(profile,"demo")
@@ -197,7 +205,7 @@ try{
      await evaluate("document.querySelector('#sha').value="+JSON.stringify(sha)+";true")
      await click("submit")
      await until("document.querySelector('#tasks').textContent.includes('pending')")
-     await click("disconnect")
+     await click("disconnect");assert(await evaluate("!document.querySelector('#past').textContent"))
      await login(reviewer)
      await until("document.querySelector('.proof')?.textContent.includes('Broker checked signature')")
      assert(await evaluate("document.querySelector('.proof').textContent.includes("+JSON.stringify(commit)+")"))

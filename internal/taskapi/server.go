@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/session"
 	"io"
 	"net/http"
 	"regexp"
@@ -262,6 +263,22 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status, reply := s.route(a, parts[3], args, r.Header.Get("X-Request-ID"))
+	if parts[3] == "incidents" && status == 202 {
+		s.mu.Unlock()
+		w.Header().Set("Cache-Control", "no-store")
+		memory, err := session.OpenIncidents(parts[2], a.principal)
+		if err != nil {
+			w.WriteHeader(503)
+			return
+		}
+		h, err := memory.History()
+		if err != nil {
+			w.WriteHeader(503)
+			return
+		}
+		json.NewEncoder(w).Encode(h)
+		return
+	}
 	if parts[3] == "report" && status == 202 {
 		root, name := a.p.buildRoot, a.p.name
 		s.mu.Unlock()
@@ -317,6 +334,11 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 	}
 	a.seen[n[2]] = now
 	switch op {
+	case "incidents":
+		if a.role != "operator" || p.revoked || a.principal == "" || len(args) != 0 {
+			return 403, nil
+		}
+		return 202, nil
 	case "report":
 		if a.role != "operator" || p.revoked || len(args) != 0 || p.buildRoot == "" {
 			return 403, nil
