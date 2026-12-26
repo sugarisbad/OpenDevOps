@@ -312,12 +312,14 @@ ROOT="$(mktemp -d)"
 ./opendevops ru release collect --help
 ~~~
 
-1. Inspect `$ROOT/demo`. Init creates only inactive examples and refuses existing directories. No tokens, keys or live queries. If interrupted inspect the partial directory and choose another slug. Use `--profile none` (default) without telemetry or `--profile ingress-nginx` for a dedicated ingress.
+1. Inspect `$ROOT/demo`. Init creates only inactive examples and refuses existing directories. No tokens, keys or live queries. If interrupted inspect the partial directory and choose another slug. Use `--profile none` (default) without telemetry or `--profile ingress-nginx` only for existing legacy telemetry. [Community ingress-nginx retired in March 2026](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/). Do not install it for new workloads. Only rule syntax is checked for this legacy profile.
 2. Use job.json.example on a trusted build runner. Sign the exact OCI manifest or index with `ru sign-build job.json artifact` using a private key on stdin. Keep the key out of the review directory. Transfer signed.json and artifact. Independently configure expected.json and trusted.pem from trusted policy and release metadata. Match the full commit, issuer, repository, workflow, run and digest.
 3. Populate workload.json with the exact namespace, Deployment, container, repository and trusted loopback Kubernetes proxy port. Supply plan.json. Follow [collection and preflight](manual.md) with the local repository and target. A reviewer approves only the dry run.
 4. After an external rollout, set post.json service, service port, expected revision and, if enabled, actual UTC rollout time in whole seconds. Use `./opendevops ru release report --project demo --build-root "$ROOT" --json`. Unknown policy fields fail. Browser users need the connected panel for server evidence. Offline WASM cannot query local infrastructure.
 
 В приватном каталоге появятся только образцы. При повторном запуске выберите новое имя проекта. Подпишите сборку в доверенном CI. Получите ожидаемые параметры и открытый ключ независимо от подписанного файла. Сохраните заполненные копии без суффикса .example. Для проверки нужны исходный план, точный артефакт, локальная копия Git и прокси Kubernetes. После отдельного развёртывания задайте ожидаемую ревизию и время. Подключённая панель показывает отчёт, автономная версия работает без сети.
+
+Поддержка ingress-nginx прекращена в марте 2026 года. Профиль предназначен только для старых источников метрик. Для новых установок не используйте этот контроллер.
 
 ### Recording rules / Правила Prometheus
 

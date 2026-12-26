@@ -29,6 +29,7 @@ ctx.mkdir()
 (work / "probe.go").write_text("""package main
 import ("net/http";"time")
 func main(){
+ http.HandleFunc("/failure",func(w http.ResponseWriter,r *http.Request){w.WriteHeader(503)})
  http.HandleFunc("/healthz",func(w http.ResponseWriter,r *http.Request){w.WriteHeader(200)})
  if http.ListenAndServe(":8080",nil)!=nil{for{time.Sleep(time.Hour)}}
 }
@@ -99,11 +100,14 @@ try:
     assert summary["fingerprint"] == run(binary, "tasks", "preflight", *args).decode().strip()
     assert subprocess.run(collect, capture_output=True, timeout=15).returncode == 1
     # A separately signed fixture index binds the actual OCI build to the real kind node.
+    arch = run("go","env","GOARCH").decode().strip()
+    assert arch in ("amd64","arm64")
+    assert run("kubectl","get","nodes","-o","jsonpath={.items[0].status.nodeInfo.architecture}").decode()==arch
     index = dict(schemaVersion=2,mediaType="application/vnd.oci.image.index.v1+json",manifests=[
         dict(mediaType="application/vnd.oci.image.manifest.v1+json",size=len(artifact),digest=digest,
-             platform=dict(os="linux",architecture="amd64")),
+             platform=dict(os="linux",architecture=arch)),
         dict(mediaType="application/vnd.oci.image.manifest.v1+json",size=1,digest="sha256:"+"e"*64,
-             platform=dict(os="linux",architecture="arm64"))])
+             platform=dict(os="linux",architecture="amd64" if arch=="arm64" else "arm64"))])
     idx = work / "index-test"
     idx.mkdir()
     (idx / "used").mkdir()

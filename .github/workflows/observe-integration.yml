@@ -7,6 +7,7 @@ on:
       - .github/workflows/observe-integration.yml
       - scripts/test-observe.py
       - scripts/test_kind_review.py
+      - scripts/test_mesh_profile.sh
       - internal/taskapi/**
       - cmd/opendevops/**
       - internal/analysis/**
@@ -24,7 +25,11 @@ permissions:
 
 jobs:
   observe:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -58,11 +63,16 @@ jobs:
           "$OBSERVE_TEST_DIR/kind" create cluster --name opendevops-observe \
             --kubeconfig "$KUBECONFIG" --wait 120s
       - name: Prepare pinned images and exercise observe approval, service APIs, recovery and read-only ops
+        if: runner.arch == 'X64'
         timeout-minutes: 25
         run: python3.12 -u scripts/test-observe.py
       - name: Check signed OCI artifact against Helm render and fresh Deployment
         timeout-minutes: 5
         run: python3.12 -u scripts/test_kind_review.py
+      - name: Exercise the Istio profile with live 200 and 503 traffic
+        if: runner.arch == 'X64'
+        timeout-minutes: 10
+        run: bash scripts/test_mesh_profile.sh
       - name: Delete cluster and test directory
         if: always() && env.OBSERVE_TEST_DIR != ''
         timeout-minutes: 2
