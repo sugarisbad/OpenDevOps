@@ -32,6 +32,7 @@ func runTasks(ctx context.Context, args []string, in io.Reader, out, stderr io.W
 			return 1
 		}
 	case "runner":
+		review := fs.Bool("reviewed", false, "send SHA-256 of stdin for approval matching")
 		base := fs.String("server", "http://127.0.0.1:8787", "trusted broker IP origin")
 		project := fs.String("project", "", "assigned project")
 		kind := fs.String("action", "", "iac, ansible or triage")
@@ -41,7 +42,7 @@ func runTasks(ctx context.Context, args []string, in io.Reader, out, stderr io.W
 		if fs.Parse(args[1:]) != nil || fs.NArg() != 0 {
 			return 2
 		}
-		state, e := taskapi.RunConfigured(ctx, *base, *project, *kind, *ca, os.Getenv("OPENDEVOPS_RUNNER_TOKEN"), in, *local, *model)
+		state, e := taskapi.RunReviewed(ctx, *base, *project, *kind, *ca, os.Getenv("OPENDEVOPS_RUNNER_TOKEN"), in, *local, *model, *review)
 		if e != nil {
 			fmt.Fprintln(stderr, "Runner could not confirm delivery. Check task history before retrying.")
 			return 1

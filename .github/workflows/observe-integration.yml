@@ -2,7 +2,7 @@ name: Observe integration
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop/agent]
     paths: &observe-paths
       - .github/workflows/observe-integration.yml
       - scripts/test-observe.py

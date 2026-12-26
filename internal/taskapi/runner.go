@@ -114,6 +114,9 @@ func RunOnce(ctx context.Context, base, project, kind, ca, token string, in io.R
 }
 
 func RunConfigured(ctx context.Context, base, project, kind, ca, token string, in io.Reader, local, model string) (string, error) {
+	return RunReviewed(ctx, base, project, kind, ca, token, in, local, model, false)
+}
+func RunReviewed(ctx context.Context, base, project, kind, ca, token string, in io.Reader, local, model string, review bool) (string, error) {
 	if kind == "triage" {
 		if config.ValidateLocalURL(local) != nil || model == "" {
 			return "", invalid
@@ -180,7 +183,11 @@ func RunConfigured(ctx context.Context, base, project, kind, ca, token string, i
 		}
 		return data, resp.StatusCode
 	}
-	raw, status := post("claim", kind)
+	args := []string{kind}
+	if review {
+		args = append(args, digest(string(b)))
+	}
+	raw, status := post("claim", args...)
 	if status == 204 {
 		return "idle", nil
 	}

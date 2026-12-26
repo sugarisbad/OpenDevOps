@@ -330,6 +330,29 @@ def service_checks(env, password):
     with forward(env, "demo-alertmanager") as port:
         if not request(port, "/api/v2/status")["versionInfo"]["version"]:
             raise CheckFailed("Expected Alertmanager status")
+        # The disposable stack has no notification destinations.
+        conn = HTTPConnection("127.0.0.1", port, timeout=5)
+        try:
+            conn.request("POST", "/api/v2/alerts", json.dumps([{
+                "labels": {"namespace": NAMESPACE, "service": "test", "alertname": "Synthetic"},
+                "annotations": {"summary": "PRIVATE_CANARY"}
+            }]), {"Content-Type": "application/json"})
+            if conn.getresponse().status != 200:
+                raise CheckFailed("Could not seed isolated Alertmanager")
+        finally:
+            conn.close()
+
+        def read_alerts():
+            result = subprocess.run(
+                ["./opendevops", "alerts", "--run", "--namespace", NAMESPACE,
+                 "--alertmanager", f"http://127.0.0.1:{port}"],
+                env=env, input=b"yes\n", capture_output=True, timeout=15)
+            if result.returncode or b"PRIVATE_CANARY" in result.stdout + result.stderr:
+                raise CheckFailed("Live alert read failed or exposed annotations")
+            if not json.loads(result.stdout)["incidents"]:
+                raise CheckFailed("No synthetic incident")
+
+        eventually(read_alerts, timeout=30)
     with forward(env, "demo-loki") as port:
         check_loki(port)
     with forward(env, "demo-grafana") as port:

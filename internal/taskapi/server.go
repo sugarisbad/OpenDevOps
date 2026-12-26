@@ -28,6 +28,9 @@ func digest(token string) string { h := sha256.Sum256([]byte(token)); return hex
 func action(s string) bool       { return s == "iac" || s == "ansible" || s == "triage" }
 
 type Task struct {
+	Input string `json:"input,omitempty"`
+	Actor string `json:"actor,omitempty"`
+
 	ID       string    `json:"id"`
 	Action   string    `json:"action"`
 	State    string    `json:"state"`
@@ -37,12 +40,16 @@ type Task struct {
 	lease    string
 }
 type Event struct {
-	At    time.Time `json:"at"`
-	ID    string    `json:"id"`
-	Role  string    `json:"role"`
-	State string    `json:"state"`
+	Action string    `json:"action,omitempty"`
+	Input  string    `json:"input,omitempty"`
+	Actor  string    `json:"actor,omitempty"`
+	At     time.Time `json:"at"`
+	ID     string    `json:"id"`
+	Role   string    `json:"role"`
+	State  string    `json:"state"`
 }
 type project struct {
+	review  bool
 	name    string
 	j       *journal
 	tasks   []Task
@@ -77,28 +84,41 @@ func New(host string, tls bool, config io.Reader) (*Server, error) {
 	roles := map[string]bool{}
 	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
 		f := strings.Fields(line)
-		if len(f) != 3 || !projectName.MatchString(f[0]) || (f[1] != "operator" && f[1] != "viewer" && f[1] != "runner" && f[1] != "advisor" && f[1] != "automation-iac") || !tokenPattern.MatchString(f[2]) || s.keys[f[2]] != nil || roles[f[0]+"/"+f[1]] {
+		if len(f) != 3 || !projectName.MatchString(f[0]) || (f[1] != "operator" && f[1] != "viewer" && f[1] != "runner" && f[1] != "advisor" && f[1] != "automation-iac" && f[1] != "approver") || !tokenPattern.MatchString(f[2]) || s.keys[f[2]] != nil || roles[f[0]+"/"+f[1]] {
 			return nil, invalid
 		}
 		roles[f[0]+"/"+f[1]] = true
 		if s.projects[f[0]] == nil {
 			s.projects[f[0]] = &project{}
 		}
+		if f[1] == "approver" {
+			s.projects[f[0]].review = true
+		}
 		s.keys[f[2]] = &account{p: s.projects[f[0]], role: f[1], seen: map[string]time.Time{}}
 	}
 	return s, nil
 }
 func (p *project) record(now time.Time, id, role, state string) {
-	e := Event{now.UTC(), id, role, state}
+	e := Event{At: now.UTC(), ID: id, Role: role, State: state}
+	if t := p.find(id); t != nil && t.Input != "" {
+		e.Action = t.Action
+		e.Input = t.Input
+		e.Actor = t.Actor
+	}
 	if p.j != nil {
 		p.j.append(p.name, e)
 	}
+	p.remember(e)
+}
+func (p *project) remember(e Event) {
 	p.events = append(p.events, e)
 	if len(p.events) > 256 {
 		p.events = p.events[1:]
 	}
 }
-func (t *Task) active() bool { return t.State == "queued" || t.State == "leased" }
+func (t *Task) active() bool {
+	return t.State == "pending" || t.State == "queued" || t.State == "leased"
+}
 func (p *project) expire(now time.Time) {
 	for i := range p.tasks {
 		t := &p.tasks[i]
@@ -236,10 +256,13 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 	p.expire(now)
 	encode := func(v any) (int, []byte) { b, _ := json.Marshal(v); return 200, b }
 	if op == "history" && a.role != "runner" && len(args) == 0 {
-		return encode(map[string]any{"tasks": p.tasks, "audit": p.events})
+		return encode(map[string]any{"tasks": p.tasks, "audit": p.events, "review": p.review, "role": a.role})
+	}
+	if op == "approve" && a.role != "approver" {
+		return 403, nil
 	}
 	runner := op == "claim" || op == "finish"
-	scoped := op == "submit" && len(args) == 1 && (a.role == "advisor" && args[0] == "triage" || a.role == "automation-iac" && args[0] == "iac")
+	scoped := a.role == "approver" && (op == "approve" || op == "cancel") || op == "submit" && len(args) >= 1 && (a.role == "advisor" && args[0] == "triage" || a.role == "automation-iac" && args[0] == "iac")
 	if runner && (a.role != "runner" || p.revoked) || !runner && a.role != "operator" && !scoped {
 		return 403, nil
 	}
@@ -261,8 +284,20 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 	}
 	a.seen[n[2]] = now
 	switch op {
+	case "approve":
+		if !p.review || p.revoked || len(args) != 4 {
+			return 403, nil
+		}
+		t := p.find(args[0])
+		if t == nil || t.State != "pending" || args[1] != t.Action || args[2] != t.Input || args[3] != t.Actor {
+			return 409, nil
+		}
+		t.State = "queued"
+		t.Deadline = now.Add(time.Minute).UTC()
+		p.record(now, t.ID, a.role, "approved")
+		return encode(t)
 	case "submit":
-		if len(args) != 1 || !action(args[0]) {
+		if !validTaskArgs(p.review, args) {
 			return 400, nil
 		}
 		if p.revoked {
@@ -275,16 +310,21 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 			p.tasks = p.tasks[1:]
 		}
 		t := Task{ID: randomID(), Action: args[0], State: "queued", Deadline: now.Add(2 * time.Minute).UTC()}
+		if p.review {
+			t.Input = args[1]
+			t.Actor = a.role
+			t.State = "pending"
+		}
 		p.tasks = append(p.tasks, t)
 		p.record(now, t.ID, a.role, t.State)
 		return encode(t)
 	case "claim":
-		if len(args) != 1 || !action(args[0]) {
+		if !validTaskArgs(p.review, args) {
 			return 400, nil
 		}
 		for i := range p.tasks {
 			t := &p.tasks[i]
-			if t.State != "queued" || t.Action != args[0] {
+			if t.State != "queued" || t.Action != args[0] || p.review && t.Input != args[1] {
 				continue
 			}
 			t.State = "leased"
@@ -402,4 +442,11 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, p *project, id s
 		case <-tick.C:
 		}
 	}
+}
+
+func validTaskArgs(review bool, args []string) bool {
+	if review {
+		return len(args) == 2 && action(args[0]) && tokenPattern.MatchString(args[1])
+	}
+	return len(args) == 1 && action(args[0])
 }

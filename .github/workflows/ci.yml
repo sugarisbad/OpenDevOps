@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop/agent]
   pull_request:
   workflow_dispatch:
 
@@ -16,7 +16,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -70,6 +70,24 @@ jobs:
           docker build -t opendevops:ci .
           docker run --rm -i opendevops:ci diagnose --file - < examples/rollout.log | grep -F POD002
           ./opendevops diagnose --source docker --json
+      - name: Race detector
+        if: runner.os == 'Linux'
+        run: go test -race ./...
+      - name: Inspect a disposable Compose service
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          file="$RUNNER_TEMP/compose-test.yaml"
+          cat > "$file" <<'EOF'
+          services:
+            metrics:
+              image: docker.io/prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+          EOF
+          compose=(docker compose -p odcheck -f "$file")
+          trap '"${compose[@]}" down -v' EXIT
+          "${compose[@]}" up -d --wait
+          id=$(docker inspect --format '{{.Id}}' "$("${compose[@]}" ps -q metrics)")
+          printf 'yes\n' | ./opendevops runtime-check --kind compose --run --docker-context default --ids "$id" | python3 -m json.tool
       - name: Review this pull request
         if: github.event_name == 'pull_request' && runner.os == 'Linux'
         env:

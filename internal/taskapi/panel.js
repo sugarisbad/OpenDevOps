@@ -11,11 +11,26 @@ function labels(){
  render()
 }
 function render(){
+ const canSubmit=['operator','advisor','automation-iac'].includes(records.role)
+ $('submit').hidden=$('action').hidden=!canSubmit
+ $('fingerprint').hidden=!canSubmit||!records.review
  $('tasks').replaceChildren()
  for(const row of [...(records.tasks||[])].reverse()){
  const line=document.createElement('article')
  line.textContent=row.id.slice(0,8)+' · '+row.action+' · '+row.state+' · '+(row.priority||t('findings','сигналы')+' '+row.findings)
- if(['queued','leased'].includes(row.state)){
+ if(row.input){
+ const detail=document.createElement('code')
+ detail.textContent=row.actor+' / '+row.input+' / '+row.deadline
+ line.append(detail)
+ }
+ if(row.state==='pending'&&records.role==='approver'){
+ const approve=document.createElement('button')
+ approve.className='approve'
+ approve.textContent=t('Approve for 60 seconds','Согласовать на 60 секунд')
+ approve.onclick=()=>perform(async()=>{await post('approve',[row.id,row.action,row.input,row.actor]);await refresh();perform(()=>watch(row.id))})
+ line.append(approve)
+ }
+ if(['operator','approver'].includes(records.role)&&['pending','queued','leased'].includes(row.state)){
  const cancel=document.createElement('button')
  cancel.textContent=t('Cancel','Отменить')
  cancel.onclick=()=>perform(async()=>{await post('cancel',[row.id]);await refresh()})
@@ -42,13 +57,13 @@ async function post(op,args,signal){
 }
 async function refresh(){
  records=await post('history',[])
- $('scope').textContent=project
+ $('scope').textContent=project+' / '+records.role
  $('login').hidden=true
  $('session').hidden=false
  render()
 }
 function reset(){
- version++;controller?.abort();key='';project='';records={};$('token').value='';$('scope').textContent='';$('status').textContent='';$('login').hidden=false;$('session').hidden=true;render()
+ $('sha').value='';version++;controller?.abort();key='';project='';records={};$('token').value='';$('scope').textContent='';$('status').textContent='';$('login').hidden=false;$('session').hidden=true;render()
 }
 async function perform(fn){
  const v=version
@@ -72,7 +87,7 @@ async function watch(id){
  for(const line of lines){
  const task=JSON.parse(line)
  await refresh()
- if(!['queued','leased'].includes(task.state))return
+ if(!['pending','queued','leased'].includes(task.state))return
  }
  }
  }
@@ -92,7 +107,7 @@ $('connect').onclick=()=>perform(async()=>{
 $('submit').onclick=()=>perform(async()=>{
  if($('submit').disabled)return
  $('submit').disabled=true
- try{const task=await post('submit',[$('action').value]);await refresh();perform(()=>watch(task.id))}finally{$('submit').disabled=false}
+ try{const task=await post('submit',records.review?[$('action').value,$('sha').value.trim().toLowerCase()]:[$('action').value]);await refresh();perform(()=>watch(task.id))}finally{$('submit').disabled=false}
 })
 $('disconnect').onclick=reset
 $('reload').onclick=()=>perform(refresh)

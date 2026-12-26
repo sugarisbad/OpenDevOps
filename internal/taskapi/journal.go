@@ -106,7 +106,10 @@ func (s *Server) attach(path string, create bool) (*journal, error) {
 		if v.Event.State == "runner_revoked" {
 			p.revoked = true
 		}
-		p.record(v.Event.At, v.Event.ID, v.Event.Role, v.Event.State)
+		if v.Event.Input != "" && !p.review {
+			return nil, invalid
+		}
+		p.remember(v.Event)
 	}
 	for name, p := range s.projects {
 		p.name = name
