@@ -540,3 +540,26 @@ Use `opendevops project scan --root . --graph` on a trusted checkout. This expli
 The optional graph adds nodes and directed edges to the existing descriptor. Compose depends_on is confined to one file. Helm requires uses declared chart dependencies. Ingress routes_to and Service selects use the same directory and namespace, matching all selector labels. An origin is the first 16 hexadecimal characters of the SHA-256 of the slash-separated relative filename, with one-based source lines. Unresolved targets are counted. The graph describes declared links, not runtime traffic or validated availability.
 
 No interpolation, Helm rendering, secret expansion, external includes, anchors, executable plugins or network requests. The scanner uses the YAML node parser already pinned in go.sum to avoid executing custom decoders or interpreting comments as configuration. Limits include 128 selected files, 256 KiB per file, 2 MiB total, 64 documents and 12,000 nodes per file, depth 48, 512 services and 2,048 edges. Invalid or unsupported documents and ambiguous duplicate identities produce a partial report that cannot be saved. Nonstandard file names, overlays and generated manifests may be absent.
+
+## Local project memory
+
+Project memory is opt-in. Run these commands in a trusted Git checkout. Use the same explicit environment for each step. The ID comes from the JSON returned by remember.
+
+~~~sh
+opendevops project remember --root . --env staging --graph --incident examples/cloud/ru-release.json --ttl 24h
+opendevops project history --root . --env staging
+opendevops project history --root . --env staging --id EVENT_ID
+opendevops chat --agent --provider offline --regional-project . --regional-env staging --regional-event EVENT_ID --regional-snapshot examples/cloud/ru-release.json "Compare this release"
+opendevops project forget --root . --env staging --id EVENT_ID
+opendevops project prune --root . --env staging
+~~~
+
+A preview on stderr requires yes before saving. By default remember uses metadata. Add --graph for the pseudonymous graph, or use --import FILE to migrate a reviewed schema 1 scan to a new version 2 event without changing the original. The imported descriptor and incident are operator-selected. Their relationship to the project is not verified. Unsupported schemas, incomplete graphs, raw names, unknown fields and out-of-vocabulary statuses are rejected. Remember stores normalized status labels, never incident input, command arguments or credentials.
+
+Events live beneath the OS configuration directory in opendevops/project-HASH. The hash covers the resolved checkout path and explicit environment. Separate worktrees are separate histories. Moving a checkout changes the key. Reusing a path can surface old observations. Environment names use lowercase letters, digits and hyphens and start with a letter. These are partitions for one OS user, not a multi-user authorization mechanism. Keep the configuration directory private, particularly on Windows where directory ACLs apply.
+
+History is chronological. Records expire after seven days by default (1h through 720h). Expired records are hidden until confirmed prune removes them. No background process runs. An unreadable record is listed under invalid_ids and never interpreted. Delete a damaged regular record by its explicit ID with forget, then create a fresh inventory. A SHA-256 checksum detects accidental damage, not malicious local edits. No automatic deletion of damaged records. Each event is below 512 KiB and a full listing is limited to 256 directory entries. Use an explicit ID or prune before listing larger histories.
+
+The chat comparison uses an explicit project, environment and event together. It displays historical counts and matching statuses locally. It never restores permissions, runs historical commands, infers that two targets are identical or includes saved data in model requests. Use independent checks before acting.
+
+Storage decision: immutable JSON events reuse the existing session directory and private file checks. For bounded single-user histories they allow offline inspection and independent corruption recovery without a database driver. Reassess SQLite when concurrent writers, cross-project search or larger indexed histories are required.

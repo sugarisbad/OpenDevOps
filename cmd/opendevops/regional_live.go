@@ -17,15 +17,19 @@ import (
 )
 
 type releaseOptions struct {
-	snapshot, live      string
-	pause, resume       string
-	prior               *releaseCheckpoint
-	calls, outputTokens int
-	spend, perCall      int64
-	recheck             bool
+	projectRoot, projectEnv, projectEvent string
+	snapshot, live                        string
+	pause, resume                         string
+	prior                                 *releaseCheckpoint
+	calls, outputTokens                   int
+	spend, perCall                        int64
+	recheck                               bool
 }
 
 func (o *releaseOptions) flags(fs *flag.FlagSet) {
+	fs.StringVar(&o.projectRoot, "regional-project", "", "Git root for local historical comparison")
+	fs.StringVar(&o.projectEnv, "regional-env", "", "project environment for historical comparison")
+	fs.StringVar(&o.projectEvent, "regional-event", "", "explicit event ID to compare locally")
 	fs.StringVar(&o.pause, "regional-pause", "", "pause after collection and create a new private checkpoint")
 	fs.StringVar(&o.resume, "regional-resume", "", "revalidate a paused task with fresh evidence and approvals")
 	fs.IntVar(&o.calls, "regional-calls", 4, "maximum model requests (1-4)")
@@ -37,6 +41,9 @@ func (o *releaseOptions) flags(fs *flag.FlagSet) {
 	fs.BoolVar(&o.recheck, "regional-recheck", false, "ask for one more confirmed live observation")
 }
 func (o releaseOptions) valid(fs *flag.FlagSet) bool {
+	if o.projectRoot+o.projectEnv+o.projectEvent != "" && (o.projectRoot == "" || o.projectEnv == "" || o.projectEvent == "") {
+		return false
+	}
 	count := 0
 	fs.Visit(func(f *flag.Flag) {
 		if f.Name == "regional-live" || f.Name == "regional-snapshot" {

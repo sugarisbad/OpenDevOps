@@ -45,7 +45,7 @@ func (c *chat) regionalInvestigation(ctx context.Context, fs *flag.FlagSet, opti
 	invalid := false
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "regional-snapshot", "regional-live", "regional-recheck", "provider", "agent", "regional-pause", "regional-resume", "regional-calls", "regional-output-tokens", "regional-max-micros", "regional-call-micros":
+		case "regional-project", "regional-env", "regional-event", "regional-snapshot", "regional-live", "regional-recheck", "provider", "agent", "regional-pause", "regional-resume", "regional-calls", "regional-output-tokens", "regional-max-micros", "regional-call-micros":
 			if (f.Name == "regional-pause" || f.Name == "regional-resume") && f.Value.String() == "" {
 				invalid = true
 			}
@@ -109,6 +109,11 @@ func (c *chat) regionalInvestigation(ctx context.Context, fs *flag.FlagSet, opti
 			fmt.Fprintln(c.prompts, "Resumed | evidence unchanged")
 		} else {
 			fmt.Fprintln(c.prompts, "Resumed | evidence changed, verify service health separately")
+		}
+	}
+	if options.projectEvent != "" {
+		if err := options.compareHistory(c.prompts, checks); err != nil {
+			return fail("project history unavailable")
 		}
 	}
 	reportRelease(c.prompts, checks, record)

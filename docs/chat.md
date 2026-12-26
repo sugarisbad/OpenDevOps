@@ -109,3 +109,5 @@ See the [offline orchestration evaluation](evaluations.md#investigation-loop) fo
 ## Regional agent
 
 Use [regional snapshots](regional.md#investigate-a-regional-release-from-chat) for a one-shot investigation without saved targets or live infrastructure.
+
+An explicit [historical project event](manual.md#local-project-memory) can be compared locally. The model receives only the selected current evidence.

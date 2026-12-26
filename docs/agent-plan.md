@@ -22,7 +22,7 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 ### B. Project context and memory (after A1)
 
 - [x] B1. Discover Git roots, manifests, Compose, Helm, Terraform, Ansible, CI, service dependencies and environment names in a bounded read-only scan. Introduce a versioned project descriptor. Exclude secrets, symlink escapes, generated trees and untrusted executable configuration. Show the proposed context before saving.
-- [ ] B2. Persist opt-in project history and incident timelines locally with expiry, deletion, migration and corruption recovery. Compare existing session storage with SQLite before adding dependencies. Separate projects and environments. A historical result must never authorize a current change.
+- [x] B2. Persist opt-in project history and incident timelines locally with expiry, deletion, migration and corruption recovery. Compare existing session storage with SQLite before adding dependencies. Separate projects and environments. A historical result must never authorize a current change.
 
 ### C. Safe workspace changes (after A3 and B1)
 
@@ -77,3 +77,5 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 - B1 initial pass. [Project scan](manual.md#project-inventory-preview) and [entry point tests](../cmd/opendevops/project_scan_test.go) implement bounded metadata discovery and explicit descriptor creation. On this checkout the CLI found one container definition, eleven GitHub Actions workflows and one Go module. No service topology is inferred yet. Next, add opt-in sanitized manifest parsing and dependency edges with source attribution and isolation tests.
 
 - B1 completed for the [documented formats](manual.md#opt-in-dependency-graph). The CLI produced eight pseudonymous nodes and five attributed edges for a Compose, Helm and Kubernetes fixture. Metadata-only JSON remains the default. [Boundary tests](../cmd/opendevops/project_graph_test.go) reject ambiguous YAML, credential canaries, excessive size and saving named graphs. Template rendering and runtime discovery are outside this scan.
+
+- B2 completed. [Local project memory](manual.md#local-project-memory) supports explicit saves, migration, scoped comparisons, expiry and deletion. [Storage tests](../internal/session/project_test.go) and [CLI tests](../cmd/opendevops/project_memory_test.go) cover isolation and failure cases. Windows CLI smoke retained five edges, compared a synthetic incident in offline chat, showed no events in another environment and confirmed deletion. All ten Go packages and the Chrome WASM regression passed. History is never approval.

@@ -17,7 +17,7 @@ func projectScan(ctx context.Context, args []string, in io.Reader, out, stderr i
 	fail := func(msg string) int { fmt.Fprintln(stderr, "opendevops project:", msg); return 2 }
 	const help = "Usage: opendevops project scan --root DIR [--graph [--names]] [--save NEW_FILE]"
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(out, help)
+		fmt.Fprintln(out, help+"\n       opendevops project remember|history|forget|prune --root DIR --env NAME")
 		return 0
 	}
 	fs := flag.NewFlagSet("project scan", flag.ContinueOnError)
@@ -27,7 +27,7 @@ func projectScan(ctx context.Context, args []string, in io.Reader, out, stderr i
 	names := fs.Bool("names", false, "show service identifiers locally, cannot save")
 	save := fs.String("save", "", "optional new descriptor")
 	if args[0] != "scan" {
-		return fail(help)
+		return projectMemory(ctx, args, in, out, stderr)
 	}
 	if e := fs.Parse(args[1:]); e == flag.ErrHelp {
 		fmt.Fprintln(out, help)
