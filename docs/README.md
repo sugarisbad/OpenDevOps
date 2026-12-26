@@ -97,3 +97,5 @@ Diagnosing a problem and approving a write are separate decisions. For Deploymen
 [Browser CLI (WebAssembly)](../web/README.md)
 
 [Agent development plan and single release checklist](agent-plan.md)
+
+- [Open Loop brand assets](../assets/brand/README.md)

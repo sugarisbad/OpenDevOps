@@ -99,3 +99,5 @@
 [Browser CLI (WebAssembly)](../web/README.md)
 
 [Agent development plan and single release checklist](agent-plan.md)
+
+- [Материалы бренда Open Loop](../assets/brand/README.md)

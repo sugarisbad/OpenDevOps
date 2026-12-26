@@ -99,3 +99,5 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 - E2 partial. [SourceCraft export and GetRun](regional.md#sourcecraft-workflows-and-runs), GitVerse YAML parse and [GitFlic Enterprise v4 TLS fixtures](../internal/source/craft_test.go) passed locally. Hosted runner and account pilots remain open, including Cloud.ru, MWS, Timeweb and Platform V. No generic protocol is counted as a provider adapter.
 
 - E3 partial. [Advisory triage](regional.md#advisory-rule-prioritization) supports explicit local, YandexGPT and GigaChat selection for fixed rule IDs only. [TLS and local simulations](../internal/advisor/triage_test.go) exercise refusal, redirection, unsupported tools and no fallback. Live capability negotiation, structured tool conformance, measured latency and cost remain open. Model output never grants permissions.
+
+- Open Loop identity integrated into the development branch via efebd2c from 4cef992db8516110ff4b94d38a7afae9bdc3b0da. See [brand assets](../assets/brand/README.md). This does not publish the site or change the release gate.
