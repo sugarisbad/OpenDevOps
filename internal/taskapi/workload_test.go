@@ -3,12 +3,14 @@ package taskapi
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
@@ -65,6 +67,27 @@ func TestKindImage(t *testing.T) {
 	if dir == "" {
 		t.Skip("disposable kind only")
 	}
+	idx := filepath.Join(dir, "index-test")
+	cfg, _ := loadWorkload(dir)
+	node := nodePlatform(func(path, label string) (object, int) {
+		client := http.Client{Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+		res, e := client.Get(fmt.Sprintf("http://127.0.0.1:%d%s", cfg.Port, path))
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer res.Body.Close()
+		raw, e := io.ReadAll(io.LimitReader(res.Body, 2<<20))
+		if e != nil {
+			t.Fatal(e)
+		}
+		return parseObject(raw), res.StatusCode
+	}, "opendevops-observe-control-plane", map[string]platform{})
+	if source.CheckTaskBuild(idx, func(b source.CheckedBuild) bool {
+		return platformMatch(boundedFile(idx, "artifact"), cfg.Repository, b.Digest, "sha256:"+digest(string(boundedFile(dir, "artifact"))), node) == "matched"
+	}, false) != "ok" {
+		t.Fatal("signed fixture index and real kind node")
+	}
+	t.Log("verified signed fixture index for", node.os, node.arch)
 	plan := boundedFile(dir, "plan.json")
 	state := boundedFile(dir, "state")
 	status := source.CheckTaskBuild(dir, func(b source.CheckedBuild) bool {

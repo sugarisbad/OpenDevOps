@@ -16,6 +16,7 @@ import (
 )
 
 type Report struct {
+	Trend            *Trend            `json:"trend,omitempty"`
 	Available        bool              `json:"available"`
 	Progressing      bool              `json:"progressing"`
 	State            string            `json:"state"`
@@ -39,10 +40,12 @@ type Report struct {
 	Sources          []string          `json:"sources"`
 }
 type RuntimeImage struct {
-	Name   string `json:"container"`
-	Digest string `json:"digest"`
+	Name     string `json:"container"`
+	Digest   string `json:"digest"`
+	Platform string `json:"platform,omitempty"`
 }
 type postPolicy struct {
+	Prometheus     *TrendPolicy
 	Service        string
 	Port, Revision int
 	MaxRestarts    *int
@@ -52,7 +55,13 @@ func (r Report) stop(state, reason string) Report { r.State, r.Reason = state, r
 func (r Report) String() string {
 	s := fmt.Sprintf("%s (%s) %s %s UTC\nBuild %s %s · revision %d/%d · ready %d/%d · endpoints %d · restarts %d · HTTP %d", r.State, r.Reason, r.Target, r.At.Format("2006-01-02 15:04:05"), r.Provenance, r.Commit, r.Revision, r.ExpectedRevision, r.Ready, r.Desired, r.Endpoints, r.Restarts, r.HTTP)
 	for _, v := range r.Images {
-		s += "\n" + v.Name + " " + v.Digest + " expected " + r.Expected[v.Name]
+		s += "\n" + v.Name + " " + v.Platform + " " + v.Digest + " expected " + r.Expected[v.Name]
+	}
+	if t := r.Trend; t != nil {
+		s += fmt.Sprintf("\nPrometheus %s / %s / %s", t.Start.Format(time.RFC3339), t.Rollout.Format(time.RFC3339), t.End.Format(time.RFC3339))
+		for _, v := range []Change{t.Errors, t.Latency, t.Restarts} {
+			s += fmt.Sprintf("\n%s %g -> %g (%+g)", v.Metric, v.Before, v.After, v.Delta)
+		}
 	}
 	return s + "\n" + strings.Join(r.Sources, ", ")
 }
@@ -132,6 +141,11 @@ func PostReport(ctx context.Context, root, name string) Report {
 	if result != "ok" && result != "replay" {
 		return r.stop("unknown", result)
 	}
+	artifact := boundedFile(dir, "artifact")
+	kind := artifactKind(artifact, verified.Digest)
+	if kind == "" {
+		return r.stop("unknown", "unsupported_artifact")
+	}
 	r.Provenance = "signed_build_local_plan"
 	r.Commit = verified.SHA
 	r.Run = verified.Run
@@ -143,6 +157,7 @@ func PostReport(ctx context.Context, root, name string) Report {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
+	budget := 16 << 20
 	client := http.Client{Timeout: time.Second, Transport: &http.Transport{DisableKeepAlives: true, DisableCompression: true, MaxResponseHeaderBytes: 8192}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	get := func(path, label string) (object, int) {
 		req, e := http.NewRequestWithContext(ctx, "GET", "http://127.0.0.1:"+strconv.Itoa(w.Port)+path, nil)
@@ -159,7 +174,8 @@ func PostReport(ctx context.Context, root, name string) Report {
 			return nil, res.StatusCode
 		}
 		b, e := io.ReadAll(io.LimitReader(res.Body, (2<<20)+1))
-		if e != nil {
+		budget -= len(b)
+		if e != nil || budget < 0 {
 			return nil, 0
 		}
 		return parseObject(b), 200
@@ -190,15 +206,14 @@ func PostReport(ctx context.Context, root, name string) Report {
 	if r.Desired < 1 || r.Ready != r.Desired || num(status["updatedReplicas"]) != r.Desired || num(status["availableReplicas"]) != r.Desired || num(status["replicas"]) != r.Desired || !r.Available || !r.Progressing {
 		return r.stop("failed", "rollout_incomplete")
 	}
-	list := func(path, kind string) []any {
-		v, _ := get(path, kind)
-		if v["kind"] != kind+"List" || field(obj(v["metadata"]), "continue") != "" {
-			return nil
-		}
-		return items(v["items"])
+	selector := scopedSelector(obj(d["spec"]))
+	if selector == "" {
+		return r.stop("unknown", "unsupported_selector")
 	}
+	query := "?limit=200&labelSelector=" + selector
+	nodes := map[string]platform{}
 	rs := ""
-	for _, v := range list(apps+"/replicasets?limit=200", "ReplicaSet") {
+	for _, v := range pages(get, apps+"/replicasets"+query, "ReplicaSet") {
 		meta := obj(obj(v)["metadata"])
 		if meta["namespace"] == w.Namespace && owned(meta, "Deployment", field(m, "uid")) && revision(meta) == p.Revision {
 			if rs != "" || field(meta, "uid") == "" {
@@ -211,7 +226,7 @@ func PostReport(ctx context.Context, root, name string) Report {
 		return r.stop("unknown", "missing_revision")
 	}
 	pods := map[string]bool{}
-	for _, v := range list(core+"/pods?limit=200", "Pod") {
+	for _, v := range pages(get, core+"/pods"+query, "Pod") {
 		pod := obj(v)
 		meta, st := obj(pod["metadata"]), obj(pod["status"])
 		if meta["namespace"] != w.Namespace || !owned(meta, "ReplicaSet", rs) {
@@ -233,13 +248,33 @@ func PostReport(ctx context.Context, root, name string) Report {
 			seen[n] = true
 			r.Restarts += num(c["restartCount"])
 			id := field(c, "imageID")
-			if _, v, found := strings.Cut(id, "@"); found {
+			ref := strings.TrimPrefix(id, "docker-pullable://")
+			if !pinned(ref) {
+				return r.stop("unknown", "image_id_unavailable")
+			}
+			if _, v, found := strings.Cut(ref, "@"); found {
 				id = v
 			}
 			if !strings.HasPrefix(id, "sha256:") || !tokenPattern.MatchString(id[7:]) {
 				return r.stop("unknown", "image_id_unavailable")
 			}
-			r.Images = append(r.Images, RuntimeImage{n, id})
+			observed := RuntimeImage{Name: n, Digest: id}
+			if kind == "index" && expected == verified.Digest {
+				platformInfo := nodePlatform(get, field(obj(pod["spec"]), "nodeName"), nodes)
+				if platformInfo.os != "" {
+					observed.Platform = platformInfo.os + "/" + platformInfo.arch
+				}
+				r.Images = append(r.Images, observed)
+				switch platformMatch(artifact, w.Repository, expected, id, platformInfo) {
+				case "matched":
+					continue
+				case "mismatch":
+					return r.stop("failed", "digest_mismatch")
+				default:
+					return r.stop("unknown", "platform_unverified")
+				}
+			}
+			r.Images = append(r.Images, observed)
 			if id != expected {
 				return r.stop("failed", "digest_mismatch")
 			}
@@ -274,7 +309,7 @@ func PostReport(ctx context.Context, root, name string) Report {
 		return r.stop("unknown", "service_port")
 	}
 	endpoints := map[string]bool{}
-	slices := list("/apis/discovery.k8s.io/v1/namespaces/"+w.Namespace+"/endpointslices?limit=200&labelSelector=kubernetes.io%2Fservice-name%3D"+p.Service, "EndpointSlice")
+	slices := pages(get, "/apis/discovery.k8s.io/v1/namespaces/"+w.Namespace+"/endpointslices?limit=200&labelSelector=kubernetes.io%2Fservice-name%3D"+p.Service, "EndpointSlice")
 	if slices == nil {
 		return r.stop("unknown", "slices_unavailable")
 	}
@@ -305,6 +340,17 @@ func PostReport(ctx context.Context, root, name string) Report {
 	}
 	if r.HTTP != 200 {
 		return r.stop("failed", "http_degraded")
+	}
+	if p.Prometheus != nil {
+		r.Sources = append(r.Sources, "Prometheus")
+		var reason string
+		r.Trend, reason = trend(ctx, &client, w, *p.Prometheus, r.At)
+		if reason == "trend_degraded" {
+			return r.stop("failed", reason)
+		}
+		if reason != "" {
+			return r.stop("unknown", reason)
+		}
 	}
 	last, _ := get(deploy, "Deployment recheck")
 	if field(m, "resourceVersion") == "" || obj(last["metadata"])["resourceVersion"] != m["resourceVersion"] {

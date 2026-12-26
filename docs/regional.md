@@ -258,9 +258,9 @@ Use the actual checked-out commit and reject disagreement with CI before signing
 | Input | Evidence | Limitation |
 |---|---|---|
 | Collected build | Independently verified Ed25519 record, local plan hash and OCI manifest | No proof of who deployed it |
-| Kubernetes | Current Deployment UID, revision, generation, conditions, owned ReplicaSet and Pod runtime digests | One Deployment, complete lists up to 200, exact digest only |
+| Kubernetes | Current Deployment UID, revision, generation, conditions, owned ReplicaSet and Pod runtime digests | One Deployment, bounded pagination, platform checks for a signed index |
 | Service | Owned EndpointSlices, readiness, HTTP GET via service proxy | Internal health path only |
-| Metrics | Ready and desired replicas, ready endpoint count, container restarts | Point-in-time counts, no latency or SLO claim |
+| Metrics | Ready and desired replicas, ready endpoint count, container restarts | Kubernetes counts, optional scoped Prometheus series |
 
 Prepare the [review bundle](manual.md) before rollout with an explicit replica count. Preserve its files. Put the intended Service, port and expected Deployment revision in post.json alongside workload.json. Example:
 
@@ -278,3 +278,25 @@ Use a trusted loopback proxy for the same cluster. Limit it to GET of the named 
 The connected task panel uses authenticated operator POST /v1/PROJECT/report with [] and the existing nonce header. The broker needs --build-root. No client-selected hosts or paths. No report file is written. Expect exit 0 for ok and 1 for failed or unknown. HTTP 200 from the task API means the report was generated. Inspect state and reason. A snapshot alone cannot establish recovery.
 
 Перед развёртыванием сохраните комплект с явным числом реплик. В post.json укажите ожидаемую ревизию, сервис и порт. В панели оператора нажмите «Проверить релиз». Команда сопоставит подпись и локальный план с текущим состоянием Deployment, Pod и EndpointSlice. Проверка HTTP выполняется через локальный прокси Kubernetes. При неполных данных, недоступности API или просроченной подписи успешное восстановление не подтверждается. Значения переменных окружения, ответы приложения и адреса подов в отчёт не попадают. Проверка ничего не развёртывает и не сохраняет отчёт.
+
+### From checkout to observation / От Git до проверки сервиса
+
+1. In the protected CI job use [sign-build](#signed-build-evidence--подписанная-запись-сборки) on the exact OCI manifest or OCI index bytes (report limit 2 MiB). Provide independent expected.json and trusted.pem on the verifier.
+2. Run [tasks collect and preflight](manual.md#tasks-collect--сбор-комплекта) before rollout. Keep the original inputs and one-use store. Have a separate reviewer inspect the plan and approve the dry run.
+3. After a separately authorized rollout, set the expected revision in post.json. Run `opendevops ru release report --project demo --build-root /private/reviews --json` or use the connected operator panel. Report mode never applies changes or renews approval.
+
+For an OCI index the proxy must additionally permit GET /api/v1/nodes/{name} for the actual Pod nodes. Node status OS and architecture must agree with both Kubernetes labels. Each Pod must expose a repository-qualified imageID matching the selected descriptor digest. An unsupported media type, bare config ID, missing node, ambiguous or variant-only descriptor produces unknown. Sidecars with separately pinned digests remain exact matches only. Descriptor membership does not attest the architecture of an uninspected child binary.
+
+ReplicaSet and Pod lists use Deployment matchLabels. EndpointSlice lists use the Service label. Keep proxy filters compatible with labelSelector and continue. Maximum eight pages of 200 per list, 16 distinct node reads, 2 MiB per JSON response and 16 MiB total Kubernetes input, four seconds overall. Partial lists, mixed resource versions, duplicate UIDs, expired tokens and unsupported selectors cannot yield ok. Avoid widening namespace access solely to obtain a green result.
+
+### Optional Prometheus comparison / Динамика после релиза
+
+Add a prometheus object to post.json only for an explicitly scoped loopback Prometheus endpoint. Illustrative names and dates below must be replaced with actual recording rules and the real UTC rollout boundary. No metric names or alert thresholds are assumed.
+
+~~~json
+{"service":"api","port":80,"revision":2,"prometheus":{"port":9090,"rollout":"2026-01-01T12:00:00Z","windowSeconds":300,"maxGapSeconds":30,"errorRatio":"example_error_ratio","latencySeconds":"example_latency_seconds","restartCounter":"example_restarts_total"}}
+~~~
+
+Each exact metric must expose one series with namespace and deployment labels in a dedicated cluster source. Use dimensionless error fractions, latency gauges in seconds and a stable cumulative workload restart counter. No arbitrary PromQL or credentials. Two adjacent equal windows end at rollout and rollout plus windowSeconds. Run after the second window closes and within maxGapSeconds. Report arithmetic sample means for gauges, the last counter value per window and their difference. This is separate from the current Pod restart total. Missing, sparse, non-finite, duplicated or reset series yield unknown. Optional maxErrorIncrease, maxLatencyIncrease and maxRestartDelta compare absolute increases in the same units. Without configured limits changes are descriptive only.
+
+Подпишите точные байты манифеста или индекса. До развёртывания соберите комплект и проверьте план. После него укажите ожидаемую ревизию и запросите отчёт. Для нескольких архитектур разрешите чтение Node через доверенный прокси. При неполной выборке или неопределённой платформе результат не подтверждается. Для сравнения метрик задайте реальные имена рядов и момент начала развёртывания. Два равных окна сравниваются по средней доле ошибок, средней задержке и приросту счётчика перезапусков. Пороговые значения задаёт оператор. Без раздела prometheus отчёт отражает только текущее состояние.

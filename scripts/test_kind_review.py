@@ -58,7 +58,6 @@ job = dict(provider="github", issuer="kind-test", project=os.environ["GITHUB_REP
 key = run("openssl", "genpkey", "-algorithm", "ED25519")
 (work / "trusted.pem").write_bytes(run("openssl", "pkey", "-pubout", data=key))
 (work / "signed.json").write_bytes(run(binary, "ru", "sign-build", work / "job", work / "artifact", data=key))
-del key
 chart = work / "chart"
 (chart / "templates").mkdir(parents=True)
 (chart / "Chart.yaml").write_text("apiVersion: v2\nname: fixture\nversion: 0.1.0\n")
@@ -82,7 +81,7 @@ spec["containers"][0]["env"] = [dict(name="FIXTURE", value="CANARY")]
 run("kubectl", "create", "-f", "-", data=json.dumps(deploy).encode())
 run("kubectl", "rollout", "status", "deployment/proof-demo", "--timeout=45s")
 proxy = subprocess.Popen(["kubectl", "proxy", "--address=127.0.0.1", "--port=0",
-                          "--accept-paths=^/apis/apps/v1/namespaces/default/(deployments/proof-demo|replicasets)$,^/api/v1/namespaces/default/(pods|services/proof-demo(:80/proxy/healthz)?)$,^/apis/discovery.k8s.io/v1/namespaces/default/endpointslices$"],
+                          "--accept-paths=^/api/v1/nodes/opendevops-observe-control-plane$,^/apis/apps/v1/namespaces/default/(deployments/proof-demo|replicasets)$,^/api/v1/namespaces/default/(pods|services/proof-demo(:80/proxy/healthz)?)$,^/apis/discovery.k8s.io/v1/namespaces/default/endpointslices$"],
                          stdout=subprocess.PIPE)
 try:
     port = int(proxy.stdout.readline().strip().split(b":")[-1])
@@ -96,6 +95,21 @@ try:
     assert summary["state_sha256"] == hashlib.sha256((work / "state").read_bytes()).hexdigest()
     assert summary["fingerprint"] == run(binary, "tasks", "preflight", *args).decode().strip()
     assert subprocess.run(collect, capture_output=True, timeout=15).returncode == 1
+    # A separately signed fixture index binds the actual OCI build to the real kind node.
+    index = dict(schemaVersion=2,mediaType="application/vnd.oci.image.index.v1+json",manifests=[
+        dict(mediaType="application/vnd.oci.image.manifest.v1+json",size=len(artifact),digest=digest,
+             platform=dict(os="linux",architecture="amd64")),
+        dict(mediaType="application/vnd.oci.image.manifest.v1+json",size=1,digest="sha256:"+"e"*64,
+             platform=dict(os="linux",architecture="arm64"))])
+    idx = work / "index-test"
+    idx.mkdir()
+    (idx / "used").mkdir()
+    data = json.dumps(index).encode()
+    (idx / "artifact").write_bytes(data)
+    (idx / "expected.json").write_text(json.dumps(dict(job,digest="sha256:"+hashlib.sha256(data).hexdigest())))
+    (idx / "trusted.pem").write_bytes((work / "trusted.pem").read_bytes())
+    (idx / "signed.json").write_bytes(run(binary,"ru","sign-build",work/"job",idx/"artifact",data=key))
+    del key
     os.environ["OPENDEVOPS_KIND_REVIEW"] = str(work)
     subprocess.run(["go", "test", "./internal/taskapi", "-run", "^TestKindImage$", "-count=1", "-v"], check=True, timeout=120)
     # The job owns this disposable kind cluster. Only the fixture harness mutates it.
@@ -171,6 +185,47 @@ try:
     assert report("failed")["reason"] == "deployment_drift"
     change(good)
     healthy()
+    # Local recording rules exercise real Prometheus timestamps and queries.
+    rules = work / "rules.yml"
+    rules.write_text("""groups:
+- name: synthetic
+  interval: 1s
+  rules:
+  - record: fixture_error_ratio
+    expr: vector(0.01)
+    labels: {namespace: default, deployment: proof-demo}
+  - record: fixture_latency_seconds
+    expr: vector(0.15)
+    labels: {namespace: default, deployment: proof-demo}
+  - record: fixture_restarts_total
+    expr: vector(0)
+    labels: {namespace: default, deployment: proof-demo}
+""")
+    config = work / "prom.yml"
+    config.write_text("global:\n  evaluation_interval: 1s\nrule_files: [/etc/prometheus/rules.yml]\n")
+    for path in (config, rules):
+        path.chmod(0o644)
+    prom = run("docker","run","-d","-p","127.0.0.1::9090","-v",f"{config}:/etc/prometheus/prometheus.yml:ro",
+               "-v",f"{rules}:/etc/prometheus/rules.yml:ro",
+               "docker.io/prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c").decode().strip()
+    try:
+        from datetime import datetime, timezone
+        metrics_port = int(run("docker","port",prom,"9090/tcp").decode().strip().split(":")[-1])
+        time.sleep(21)
+        source = dict(port=metrics_port,rollout=datetime.fromtimestamp(int(time.time())-7,timezone.utc).isoformat(),
+                      windowSeconds=6,maxGapSeconds=3,errorRatio="fixture_error_ratio",
+                      latencySeconds="fixture_latency_seconds",restartCounter="fixture_restarts_total")
+        cfg = json.loads((work/"post.json").read_bytes())
+        (work/"post.json").write_text(json.dumps(dict(cfg,prometheus=source)))
+        sample = report("ok")["trend"]
+        assert sample["restart_counter"]["delta"] == 0 and abs(sample["error_ratio"]["after"]-.01)<1e-6
+        print("PASS real Prometheus, synthetic recording rules",flush=True)
+        source["rollout"]="2020-01-01T00:00:00Z"
+        (work/"post.json").write_text(json.dumps(dict(cfg,prometheus=source)))
+        assert report("unknown")["reason"]=="stale_window"
+        (work/"post.json").write_text(json.dumps(cfg))
+    finally:
+        run("docker","rm","-f",prom)
     proxy.terminate()
     proxy.wait(timeout=10)
     assert report("unknown")["reason"] == "deployment_unavailable"

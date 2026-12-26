@@ -167,7 +167,12 @@ function drawReport(){
   t('Ready','Готовы')+' '+o.ready+'/'+o.desired+' · '+t('Endpoints','Готовые адресаты')+' '+o.endpoints+' · HTTP '+(o.http||'—'),
   t('Restarts','Перезапуски')+' '+o.restarts]
  for(const [name,digest] of Object.entries(o.expected||{}))rows.push(t('Expected','Ожидается')+' '+name+' '+digest)
- for(const item of o.observed||[])rows.push(t('Observed','Получено')+' '+item.container+' '+item.digest)
+ for(const item of o.observed||[])rows.push(t('Observed','Получено')+' '+item.container+' '+item.digest+' '+(item.platform||''))
+ if(o.trend){
+ const v=o.trend
+ rows.push('Prometheus '+[v.start,v.rollout,v.end].join(' / '))
+ for(const x of [v.error_ratio,v.latency_seconds,v.restart_counter])rows.push(x.metric+' '+x.before+' -> '+x.after+' (delta '+x.delta+')')
+ }
  rows.push(o.sources.join(' · '),t('Point-in-time check only. No changes.','Разовая проверка без изменений.'))
  $('result').textContent=rows.join('\n')
 }

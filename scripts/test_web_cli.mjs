@@ -116,8 +116,9 @@ try{
        assert.equal(await evaluate("document.documentElement.lang"),lang)
        assert(await evaluate("document.documentElement.scrollWidth<=innerWidth"))
      }
-     const artifact=JSON.stringify({schemaVersion:2,mediaType:"application/vnd.oci.image.manifest.v1+json",config:{mediaType:"application/vnd.oci.image.config.v1+json",digest:"sha256:"+hash("{}"),size:2},layers:[]})
-     const deploy=digest=>({apiVersion:"apps/v1",kind:"Deployment",metadata:{namespace:"demo",name:"api"},spec:{replicas:1,template:{spec:{containers:[{name:"app",image:"registry.test/demo@sha256:"+digest}]}}}})
+     const child=JSON.stringify({schemaVersion:2,mediaType:"application/vnd.oci.image.manifest.v1+json",config:{mediaType:"application/vnd.oci.image.config.v1+json",digest:"sha256:"+hash("{}"),size:2},layers:[]})
+     const artifact=JSON.stringify({schemaVersion:2,mediaType:"application/vnd.oci.image.index.v1+json",manifests:[{mediaType:"application/vnd.oci.image.manifest.v1+json",digest:"sha256:"+hash(child),size:child.length,platform:{os:"linux",architecture:"amd64"}}]})
+     const deploy=digest=>({apiVersion:"apps/v1",kind:"Deployment",metadata:{namespace:"demo",name:"api"},spec:{replicas:1,selector:{matchLabels:{app:"api"}},template:{spec:{containers:[{name:"app",image:"registry.test/demo@sha256:"+digest}]}}}})
      const old=deploy(hash("old"))
      const snapshot=JSON.stringify({...old,metadata:{...old.metadata,uid:"demo-id",resourceVersion:"10"}})
      let mode=""
@@ -125,7 +126,7 @@ try{
        const metadata={namespace:"demo"}
        const annotations={"deployment.kubernetes.io/revision":mode==="stale"?"1":"2"}
        const owner=(kind,uid)=>[{kind,uid,controller:true}]
-       const list=(kind,entry)=>({kind:kind+"List",items:[entry]})
+       const list=(kind,entry)=>({kind:kind+"List",metadata:{resourceVersion:"22"},items:[entry]})
        const yes=type=>({type,status:"True"})
        let doc
        if(path.includes("/deployments/")){
@@ -134,9 +135,11 @@ try{
        }else if(path.includes("/replicasets?")){
          doc=list("ReplicaSet",{metadata:{...metadata,uid:"rs",annotations,ownerReferences:owner("Deployment","demo-id")}})
        }else if(path.includes("/pods?")){
-         doc=list("Pod",{metadata:{...metadata,uid:"pod",ownerReferences:owner("ReplicaSet","rs")},status:{phase:"Running",conditions:[yes("Ready")],containerStatuses:[{name:"app",ready:true,imageID:"registry.test/demo@sha256:"+hash(mode==="drift"?"bad":artifact),restartCount:mode==="restart"?8:0}]}})
+         doc=list("Pod",{spec:{nodeName:"node-a"},metadata:{...metadata,uid:"pod",ownerReferences:owner("ReplicaSet","rs")},status:{phase:"Running",conditions:[yes("Ready")],containerStatuses:[{name:"app",ready:true,imageID:"registry.test/demo@sha256:"+hash(mode==="drift"?"bad":child),restartCount:mode==="restart"?8:0}]}})
+       }else if(path==="/api/v1/nodes/node-a"){
+         doc={kind:"Node",metadata:{uid:"node",name:"node-a",labels:{"kubernetes.io/os":"linux","kubernetes.io/arch":mode==="arch"?"arm64":"amd64"}},status:{nodeInfo:{operatingSystem:"linux",architecture:"amd64"}}}
        }else if(path.includes("/endpointslices?")){
-         doc=list("EndpointSlice",{metadata:{...metadata,labels:{"kubernetes.io/service-name":"api"},ownerReferences:owner("Service","svc")},endpoints:mode==="empty"?[]:[{addresses:["127.0.0.1"],conditions:{ready:true},targetRef:{kind:"Pod",namespace:"demo",uid:"pod"}}]})
+         doc=list("EndpointSlice",{metadata:{...metadata,uid:"slice",labels:{"kubernetes.io/service-name":"api"},ownerReferences:owner("Service","svc")},endpoints:mode==="empty"?[]:[{addresses:["127.0.0.1"],conditions:{ready:true},targetRef:{kind:"Pod",namespace:"demo",uid:"pod"}}]})
        }else if(path.endsWith("/services/api")){
          doc={metadata:{...metadata,name:"api",uid:"svc"},spec:{selector:{app:"api"},ports:[{port:80,protocol:"TCP"}]}}
        }else if(path.endsWith("/proxy/healthz")){
@@ -234,7 +237,7 @@ try{
      await click("lang")
      assert(await evaluate("document.querySelector('#result').textContent.includes('сервис доступен') && !document.body.textContent.includes('CANARY')"))
      await click("lang")
-     for(const [test,reason] of Object.entries({stale:"stale_revision",drift:"digest_mismatch",empty:"endpoint_count",http:"http_degraded",restart:"restart_budget",healthy:"observed"})){
+     for(const [test,reason] of Object.entries({arch:"platform_unverified",stale:"stale_revision",drift:"digest_mismatch",empty:"endpoint_count",http:"http_degraded",restart:"restart_budget",healthy:"observed"})){
        mode=test
        await click("report")
        await until("document.querySelector('#result').textContent.includes("+JSON.stringify('· '+reason+' ·')+")")
