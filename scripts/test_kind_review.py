@@ -133,8 +133,10 @@ try:
         obj["spec"]["replicas"] = 1
         containers = obj["spec"]["template"]["spec"]["containers"]
         containers[0]["image"] = image_ref
-        for c in containers:
-            c["imagePullPolicy"] = "Never"
+        # The sidecar must retain the reviewed Kubernetes default. Only
+        # suppress pulls for the intentionally nonexistent primary digest.
+        if image_ref != "registry.test/demo@" + digest:
+            containers[0]["imagePullPolicy"] = "Never"
         if broken:
             containers[0]["readinessProbe"] = dict(httpGet=dict(path="/bad",port=8080),periodSeconds=1)
         old = status()["metadata"]["annotations"]["deployment.kubernetes.io/revision"]
