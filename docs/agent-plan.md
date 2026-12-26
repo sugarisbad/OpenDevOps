@@ -173,3 +173,9 @@ Repeat on the branch SHA. [Observe suite](../scripts/test-observe.py) exercises 
 - F3 partial. Embedded binary installation and a [configuration rollback smoke test](../scripts/test_task_upgrade.py) cover a single build. Cross-version restore and disconnected registry distribution remain open.
 
 - F verification on Windows: all eleven Go packages, vet, static browser CLI and connected Chrome tests passed. The browser used real local broker and runner processes, checked both languages, mobile width, reconnect, evidence stream and cancellation. The local AI test used a loopback simulator. The same-build install, rejected configuration and restore test passed. No hosted deployment or external task endpoint was exercised.
+
+## Release candidate review scope after bff8255
+
+Freeze the review at the commit adding release init. Use the Actions results for that exact SHA. See [onboarding](regional.md). Review clean install, duplicate refusal, Git evidence, signed artifact, dry-run approval, connected report, RU/EN WASM, restore and failure paths. Native Linux ARM64 checks CLI and Go packages on public repositories only. The kind job checks both rule files with promtool and queries synthetic series on real Prometheus. This does not establish real ingress traffic, live ARM Kubernetes or production readiness.
+
+Hosted provider tests remain deferred by owner decision. Keep Russian provider coverage at documented contract/fixture level unless separately evidenced. No external accounts requested. Retain existing VM, model-quality and release signing limitations. Check macOS explicitly on the candidate SHA. Cancelled or queued jobs give no pass. No publication, tag or main merge in this review.

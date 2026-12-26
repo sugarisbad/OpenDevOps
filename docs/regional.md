@@ -300,3 +300,32 @@ Add a prometheus object to post.json only for an explicitly scoped loopback Prom
 Each exact metric must expose one series with namespace and deployment labels in a dedicated cluster source. Use dimensionless error fractions, latency gauges in seconds and a stable cumulative workload restart counter. No arbitrary PromQL or credentials. Two adjacent equal windows end at rollout and rollout plus windowSeconds. Run after the second window closes and within maxGapSeconds. Report arithmetic sample means for gauges, the last counter value per window and their difference. This is separate from the current Pod restart total. Missing, sparse, non-finite, duplicated or reset series yield unknown. Optional maxErrorIncrease, maxLatencyIncrease and maxRestartDelta compare absolute increases in the same units. Without configured limits changes are descriptive only.
 
 Подпишите точные байты манифеста или индекса. До развёртывания соберите комплект и проверьте план. После него укажите ожидаемую ревизию и запросите отчёт. Для нескольких архитектур разрешите чтение Node через доверенный прокси. При неполной выборке или неопределённой платформе результат не подтверждается. Для сравнения метрик задайте реальные имена рядов и момент начала развёртывания. Два равных окна сравниваются по средней доле ошибок, средней задержке и приросту счётчика перезапусков. Пороговые значения задаёт оператор. Без раздела prometheus отчёт отражает только текущее состояние.
+
+## First run from source / Первый запуск из исходников
+
+Build from develop/agent. Use an existing private absolute root outside Git, owned by the verifier. The commands below use a disposable directory on Unix.
+
+~~~sh
+go build -o ./opendevops ./cmd/opendevops
+ROOT="$(mktemp -d)"
+./opendevops ru release init --project demo --build-root "$ROOT" --profile istio
+./opendevops ru release collect --help
+~~~
+
+1. Inspect `$ROOT/demo`. Init creates only inactive examples and refuses existing directories. No tokens, keys or live queries. If interrupted inspect the partial directory and choose another slug. Use `--profile none` (default) without telemetry or `--profile ingress-nginx` for a dedicated ingress.
+2. Use job.json.example on a trusted build runner. Sign the exact OCI manifest or index with `ru sign-build job.json artifact` using a private key on stdin. Keep the key out of the review directory. Transfer signed.json and artifact. Independently configure expected.json and trusted.pem from trusted policy and release metadata. Match the full commit, issuer, repository, workflow, run and digest.
+3. Populate workload.json with the exact namespace, Deployment, container, repository and trusted loopback Kubernetes proxy port. Supply plan.json. Follow [collection and preflight](manual.md) with the local repository and target. A reviewer approves only the dry run.
+4. After an external rollout, set post.json service, service port, expected revision and, if enabled, actual UTC rollout time in whole seconds. Use `./opendevops ru release report --project demo --build-root "$ROOT" --json`. Unknown policy fields fail. Browser users need the connected panel for server evidence. Offline WASM cannot query local infrastructure.
+
+В приватном каталоге появятся только образцы. При повторном запуске выберите новое имя проекта. Подпишите сборку в доверенном CI. Получите ожидаемые параметры и открытый ключ независимо от подписанного файла. Сохраните заполненные копии без суффикса .example. Для проверки нужны исходный план, точный артефакт, локальная копия Git и прокси Kubernetes. После отдельного развёртывания задайте ожидаемую ревизию и время. Подключённая панель показывает отчёт, автономная версия работает без сети.
+
+### Recording rules / Правила Prometheus
+
+Review prometheus.rules.yml.example offline with `promtool check rules`. Adapt **all** occurrences of demo and api, including output labels. Install separately only after verifying target ownership, single-cluster coverage and complete scrapes. The CLI reads recording results only, never installs rules. See [ingress-nginx](https://kubernetes.github.io/ingress-nginx/user-guide/monitoring/), [Istio](https://istio.io/latest/docs/reference/config/metrics/) and [kube-state-metrics](https://github.com/kubernetes/kube-state-metrics/tree/main/docs/metrics/workload).
+
+- ingress-nginx assumes a dedicated ingress with namespace, ingress and status labels. Uses nginx_ingress_controller_requests and nginx_ingress_controller_request_duration_seconds histogram sum/count.
+- Istio uses destination reporter, destination workload and namespace, istio_requests_total by response_code and istio_request_duration_milliseconds sum/count divided by 1000.
+- Both compute 5-minute rates for 5xx fraction and mean latency in seconds. The first five minutes after rollout include earlier traffic. Restart totals join kube_pod_container_status_restarts_total through Pod and ReplicaSet owners. Pod churn may hide restarts. Use a stable cohort or supply independent custom counters. Partial upstream coverage cannot be inferred from an aggregate.
+- Each output requires exactly namespace, deployment and profile labels plus its metric name. Missing 5xx series, missing metrics, invalid ratios, counter drops and stale windows yield unknown. No implicit zero or automatic thresholds. With the example policy evaluate 600–660 seconds after rollout.
+
+Проверьте правила и привязку источника к одному сервису перед установкой. Замените demo и api во всех выражениях и метках. При отсутствии ряда 5xx отчёт покажет unknown. Смена состава Pod может скрыть перезапуски. Пороги задаёт оператор. Для примера окно проверки открывается через 10 минут и длится минуту.

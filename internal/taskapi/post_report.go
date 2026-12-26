@@ -121,7 +121,9 @@ func PostReport(ctx context.Context, root, name string) Report {
 	w, ok := loadWorkload(dir)
 	var p postPolicy
 	cfg := boundedFile(dir, "post.json")
-	if !ok || !analysis.UniqueJSON(cfg) || json.Unmarshal(cfg, &p) != nil || !dnsPart.MatchString(p.Service) || p.Port < 1 || p.Port > 65535 || p.Revision < 1 || p.MaxRestarts != nil && *p.MaxRestarts < 0 {
+	decoder := json.NewDecoder(strings.NewReader(string(cfg)))
+	decoder.DisallowUnknownFields()
+	if !ok || !analysis.UniqueJSON(cfg) || decoder.Decode(&p) != nil || !dnsPart.MatchString(p.Service) || p.Port < 1 || p.Port > 65535 || p.Revision < 1 || p.MaxRestarts != nil && *p.MaxRestarts < 0 {
 		return r.stop("unknown", "missing_or_invalid_policy")
 	}
 	r.Target = w.Namespace + "/" + w.Name

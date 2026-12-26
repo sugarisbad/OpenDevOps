@@ -67,7 +67,7 @@ type regionalCapability struct {
 
 var regionalCapabilities = []regionalCapability{
 	{"ru inspect --snapshot", "offline", "local JSON"},
-	{"ru fleet mws", "read", "contract only, project clusters"}, {"ru fleet timeweb", "read", "contract only, account list filtered locally"}, {"ru cloudru-plan", "offline", "fixture only, Evolution VM plan scope"}, {"ru sign-build", "offline", "Ed25519 signing from stdin"}, {"ru verify-build", "offline", "one-use local replay marker"}, {"ru release", "offline", "cluster, node conditions, CI run and image consistency"}, {"ru fleet vk", "offline", "OpenStack Nova server detail export"}, {"yandex", "read", "MKS cluster and node groups"},
+	{"ru fleet mws", "read", "contract only, project clusters"}, {"ru fleet timeweb", "read", "contract only, account list filtered locally"}, {"ru cloudru-plan", "offline", "fixture only, Evolution VM plan scope"}, {"ru sign-build", "offline", "Ed25519 signing from stdin"}, {"ru verify-build", "offline", "one-use local replay marker"}, {"ru release init", "offline", "new local templates only"}, {"ru release", "offline", "cluster, node conditions, CI run and image consistency"}, {"ru fleet vk", "offline", "OpenStack Nova server detail export"}, {"yandex", "read", "MKS cluster and node groups"},
 	{"selectel", "read", "project-scoped MKS v2"},
 	{"kubectl", "read", "deployment, replica sets and pods"},
 	{"gitflic", "read", "Enterprise API v4 pipelines"},
@@ -83,7 +83,7 @@ var regionalCapabilities = []regionalCapability{
 
 func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | sign-build TARGET ARTIFACT | verify-build POLICY PUBLIC RECORD STORE | release report --project NAME --build-root DIR [--json] | release collect --help | release [--verify POLICY PUBLIC RECORD STORE] | cloudru-plan PROJECT | fleet mws|timeweb PROJECT [--run] | fleet vk PROJECT | gitverse | triage --help | sourcecraft | sourcecraft-status | inspect --help")
+		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | sign-build TARGET ARTIFACT | verify-build POLICY PUBLIC RECORD STORE | release init --help | release report --project NAME --build-root DIR [--json] | release collect --help | release [--verify POLICY PUBLIC RECORD STORE] | cloudru-plan PROJECT | fleet mws|timeweb PROJECT [--run] | fleet vk PROJECT | gitverse | triage --help | sourcecraft | sourcecraft-status | inspect --help")
 		return 0
 	}
 	fail := func(msg string) int { fmt.Fprintln(stderr, "opendevops ru:", msg); return 2 }
@@ -106,6 +106,27 @@ func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr i
 		}
 		return 0
 	case "release":
+		if len(args) > 1 && (args[1] == "--help" || args[1] == "-h") {
+			fmt.Fprintln(out, "Usage: opendevops ru release init|collect|report --help or release [--verify POLICY PUBLIC RECORD STORE] < export.json")
+			return 0
+		}
+		if len(args) > 1 && args[1] == "init" {
+			fs := flag.NewFlagSet("release init", flag.ContinueOnError)
+			fs.SetOutput(stderr)
+			root := fs.String("build-root", "", "absolute existing trusted directory")
+			project := fs.String("project", "", "new project slug")
+			profile := fs.String("profile", "none", "none, ingress-nginx or istio")
+			if err := fs.Parse(args[2:]); err == flag.ErrHelp {
+				return 0
+			} else if err != nil || fs.NArg() != 0 {
+				return fail("see release init --help")
+			}
+			if err := taskapi.InitRelease(*root, *project, *profile); err != nil {
+				return fail(err.Error())
+			}
+			fmt.Fprintln(out, "Created inactive .example files. Set independent expected build, workload and post policy. Supply trusted.pem, signed.json, artifact and plan.json. See ru release collect --help and docs/regional.md.")
+			return 0
+		}
 		if len(args) > 1 && args[1] == "report" {
 			fs := flag.NewFlagSet("release report", flag.ContinueOnError)
 			fs.SetOutput(stderr)

@@ -163,6 +163,10 @@ try{
      const {mkdir}=await import("node:fs/promises")
      const {generateKeyPairSync}=await import("node:crypto")
      const dir=join(profile,"demo")
+     const init=["ru","release","init","--project","demo","--build-root",profile]
+     execFileSync(binary,init,{cwd:profile,windowsHide:true})
+     assert.throws(()=>execFileSync(binary,init,{cwd:profile,windowsHide:true,stdio:"ignore"}))
+     const template=JSON.parse(await readFile(join(dir,"job.json.example"),"utf8"))
      await mkdir(join(dir,"used"),{recursive:true})
      const git=(...args)=>execFileSync("git",args,{cwd:dir,windowsHide:true,encoding:"utf8"})
      git("init","-q")
@@ -173,7 +177,7 @@ try{
      const pair=generateKeyPairSync("ed25519")
 
      async function publish(run){
-       const job={issuer:"local-test",provider:"github",project:"demo/app",workflow:"ci.yml",run,sha:commit}
+       const job={...template,run,sha:commit}
        for(const [name,value] of Object.entries({"job.json":JSON.stringify(job),"expected.json":JSON.stringify({...job,digest:"sha256:"+hash(artifact)}),"trusted.pem":pair.publicKey.export({type:"spki",format:"pem"}),"workload.json":workload,artifact}))await writeFile(join(dir,name),value)
        const signed=execFileSync(binary,["ru","sign-build","job.json","artifact"],{cwd:dir,windowsHide:true,input:pair.privateKey.export({type:"pkcs8",format:"pem"})})
        await writeFile(join(dir,"signed.json"),signed)

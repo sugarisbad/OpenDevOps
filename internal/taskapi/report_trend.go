@@ -15,6 +15,7 @@ import (
 
 // Only exact recording-rule names are accepted, never arbitrary PromQL.
 type TrendPolicy struct {
+	Profile                                               string
 	Port                                                  int
 	Rollout                                               time.Time
 	WindowSeconds, MaxGapSeconds                          int
@@ -48,6 +49,9 @@ func samples(raw object, name string, w Workload, p TrendPolicy, index int) (Cha
 	series := obj(rows[0])
 	labels := obj(series["metric"])
 	if labels["__name__"] != name || labels["namespace"] != w.Namespace || labels["deployment"] != w.Name {
+		return fail, false
+	}
+	if p.Profile != "" && (len(labels) != 4 || labels["profile"] != p.Profile) {
 		return fail, false
 	}
 	values := items(series["values"])
@@ -102,6 +106,12 @@ func samples(raw object, name string, w Workload, p TrendPolicy, index int) (Cha
 }
 
 func trend(ctx context.Context, client *http.Client, w Workload, p TrendPolicy, now time.Time) (*Trend, string) {
+	if p.Profile != "" {
+		prefix := seriesPrefix(p.Profile)
+		if prefix == "" || p.ErrorRatio != prefix+"error_ratio" || p.LatencySeconds != prefix+"latency_seconds" || p.RestartCounter != prefix+"restarts_total" {
+			return nil, "invalid_series_policy"
+		}
+	}
 	if p.Port < 1024 || p.Port > 65535 || p.WindowSeconds < 2 || p.WindowSeconds > 1800 || p.MaxGapSeconds < 1 || p.MaxGapSeconds > p.WindowSeconds/2 || p.Rollout.IsZero() || p.Rollout.Nanosecond() != 0 {
 		return nil, "invalid_window"
 	}

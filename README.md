@@ -120,3 +120,7 @@ Run `opendevops` in a terminal. Press **Enter** to skip optional [setup](docs/se
 Diagnostics are read-only. In a plan, `yes` authorizes collection. Scaling a Deployment or publishing a GitHub draft requires a [separate `approve ID`](docs/manual.md#confirmation-and-access) for the reviewed change.
 
 [Full knowledge base](docs/README.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache 2.0](LICENSE)
+
+## Release verification preview
+
+Build develop/agent from source. Start with `opendevops ru release init --help`. See [first run and Prometheus profiles](docs/regional.md). Templates are inactive. No deployment is performed.

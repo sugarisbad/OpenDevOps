@@ -9,9 +9,12 @@ import tarfile
 root = Path(os.environ["OBSERVE_TEST_DIR"]).resolve()
 binary = root / "opendevops"
 work = root / "release-check"
-work.mkdir()
 if os.environ.get("GITHUB_ACTIONS") != "true" or Path(os.environ["KUBECONFIG"]).resolve() != root / "kubeconfig":
     raise SystemExit("disposable kind required")
+
+
+for slug, profile in (("release-check","istio"),("ingress","ingress-nginx")):
+    subprocess.run([binary,"ru","release","init","--project",slug,"--build-root",root,"--profile",profile],cwd=root,check=True,timeout=15)
 
 
 def run(*args, data=None):
@@ -201,6 +204,12 @@ try:
     expr: vector(0)
     labels: {namespace: default, deployment: proof-demo}
 """)
+    image = "docker.io/prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
+    for folder in (work,root/"ingress"):
+        example = folder/"prometheus.rules.yml.example"
+        example.chmod(0o644)
+        run("docker","run","--rm","--network","none","-v",f"{example}:/tmp/check.yml:ro","--entrypoint=/bin/promtool",image,"check","rules","/tmp/check.yml")
+    rules.write_text(rules.read_text().replace("fixture_", "od_istio_").replace("deployment: proof-demo}", "deployment: proof-demo, profile: istio}"))
     config = work / "prom.yml"
     config.write_text("global:\n  evaluation_interval: 1s\nrule_files: [/etc/prometheus/rules.yml]\n")
     for path in (config, rules):
@@ -212,9 +221,9 @@ try:
         from datetime import datetime, timezone
         metrics_port = int(run("docker","port",prom,"9090/tcp").decode().strip().split(":")[-1])
         time.sleep(21)
-        source = dict(port=metrics_port,rollout=datetime.fromtimestamp(int(time.time())-7,timezone.utc).isoformat(),
-                      windowSeconds=6,maxGapSeconds=3,errorRatio="fixture_error_ratio",
-                      latencySeconds="fixture_latency_seconds",restartCounter="fixture_restarts_total")
+        source = dict(profile="istio",port=metrics_port,rollout=datetime.fromtimestamp(int(time.time())-7,timezone.utc).isoformat(),
+                      windowSeconds=6,maxGapSeconds=3,errorRatio="od_istio_error_ratio",
+                      latencySeconds="od_istio_latency_seconds",restartCounter="od_istio_restarts_total")
         cfg = json.loads((work/"post.json").read_bytes())
         (work/"post.json").write_text(json.dumps(dict(cfg,prometheus=source)))
         sample = report("ok")["trend"]
