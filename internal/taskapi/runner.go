@@ -93,6 +93,9 @@ func ServeJournal(ctx context.Context, addr, cert, key string, config io.Reader,
 }
 
 func evaluate(kind string, b []byte) (string, int) {
+	if kind == "iac-plan" && parseObject(b)["kind"] == "Deployment" {
+		return "blocked", 1
+	}
 	if kind == "iac" || kind == "iac-plan" {
 		r, e := analysis.ReviewSavedPlan(b)
 		if e != nil {
@@ -134,7 +137,7 @@ func PlanFingerprint(project, target, state string, b []byte) (string, error) {
 	if !projectName.MatchString(project) || !projectName.MatchString(target) || !tokenPattern.MatchString(state) {
 		return "", invalid
 	}
-	if _, err := analysis.ReviewSavedPlan(b); err != nil {
+	if _, err := analysis.ReviewSavedPlan(b); err != nil && planned(b) == nil {
 		return "", invalid
 	}
 	return digest("iac-plan-v1/" + project + "/" + target + "/" + state + "/" + digest(string(b))), nil

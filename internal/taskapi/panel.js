@@ -54,6 +54,7 @@ function evidenceSummary(kind,doc){
   return lines.join('\n')
  }
  if(!['iac','iac-plan'].includes(kind))throw Error()
+ if(kind==='iac-plan'&&doc.kind==='Deployment')return t('Deployment render, manual review only','Рендер Deployment, требуется ручная проверка')
  const numeric=new Set(['replicas','desired_size','min_size','max_size','port','byte_length'])
  const allowed=new Set(['create','update','delete','read','no-op','forget'])
  const plans=Object.hasOwn(doc,'plan')?[['plan',doc.plan],...(Object.hasOwn(doc,'baseline')?[['baseline',doc.baseline]]:[])]:[['plan',doc]]
@@ -163,6 +164,9 @@ function render(){
  const info=document.createElement('code')
  info.className='proof'
  const reasons={
+ image_mismatch:t('Unsupported plan, extra container, volume or image mismatch','Неподдерживаемый план, лишний контейнер, том или неверный образ'),
+ invalid_workload:t('Check workload policy','Проверьте параметры Deployment'),
+ read_failed:t('Cannot read the local Deployment','Не удалось прочитать локальный Deployment'),
  state_changed:t('State snapshot changed','Изменился снимок состояния'),
  plan_changed:t('Plan or target changed','Изменился план или цель'),
  source_changed:t('Artifact, commit or trusted source changed','Изменился артефакт, коммит или источник доверия'),
@@ -175,8 +179,9 @@ function render(){
  invalid_policy:t('Invalid local policy','Недействительная локальная политика')
  }
  const proof=row.proof,b=proof?.build
- const warning=t('Dry run only. State is an unverified export.','Только анализ. Состояние взято из неподтверждённого экспорта.')
+ const warning=row.proof?t('Dry run. Local proxy checked at review, no backend lock.','Только анализ. Прокси проверен при сверке, блокировки состояния нет.'):t('Dry run only. Unverified export.','Только анализ. Неподтверждённый экспорт.')
  info.textContent=warning+' '+(row.refusal?(reasons[row.refusal]||t('Verification refused','Проверка отклонена')):row.state==='expired'?t('Approval expired','Срок согласования истёк'):row.state==='cancelled'?t('Cancelled or revoked','Отменено или доступ отозван'):b?t('Broker checked signature and artifact','Брокер проверил подпись и артефакт'):t('No signed artifact','Нет подписанного артефакта'))
+ if(!row.refusal&&proof?.workload)info.textContent+=' · '+t('Deployment checked via local proxy','Deployment проверен через локальный прокси')+' '+[proof.workload.namespace,proof.workload.name,proof.workload.container].join('/')+' · '+proof.workload.repository
  if(b)info.textContent+=' · '+[b.issuer,b.provider,b.project,b.workflow,'#'+b.run,b.sha,b.digest,proof.target,'state '+proof.state,'plan '+proof.plan,'key '+b.key].join(' · ')
  line.append(info)
  }

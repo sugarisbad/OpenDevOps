@@ -19,11 +19,9 @@ import (
 func TestSignedPlanClaim(t *testing.T) {
 	reviewer := strings.Repeat("e", 64)
 	config := "demo operator " + digest(operator) + " alice\ndemo approver " + digest(reviewer) + " bob\ndemo runner " + digest(runner) + " bot"
-	plan, e := os.ReadFile("../../examples/iac/risk.json")
-	if e != nil {
-		t.Fatal(e)
-	}
-	h, e := PlanFingerprint("demo", "lab", digest("state"), plan)
+	plan := []byte(deploymentFixture("sha256:" + digest("manifest")))
+	state := deploymentFixture("sha256:" + digest("previous"))
+	h, e := PlanFingerprint("demo", "lab", digest(state), plan)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -33,7 +31,7 @@ func TestSignedPlanClaim(t *testing.T) {
 	}
 	der, _ := x509.MarshalPKIXPublicKey(pub)
 	priv, _ := x509.MarshalPKCS8PrivateKey(key)
-	for _, change := range []string{"artifact", "expected.json", "trusted.pem", "signed.json", "state", "commit", "target", "plan.json", "revoke", "expiry", "ok"} {
+	for _, change := range []string{"artifact", "expected.json", "trusted.pem", "signed.json", "state", "commit", "target", "plan.json", "drift", "revoke", "expiry", "ok"} {
 		t.Run(change, func(t *testing.T) {
 			s, e := New("localhost", false, strings.NewReader(config))
 			if e != nil {
@@ -67,8 +65,9 @@ func TestSignedPlanClaim(t *testing.T) {
 			}
 			write("signed.json", signed.String())
 			write("commit", strings.Repeat("a", 40))
-			write("state", "state")
-			write("state.sha256", digest("state"))
+			testProxy(t, dir, state)
+			write("state", state)
+			write("state.sha256", digest(state))
 			write("plan.json", string(plan))
 			write("plan.sha256", digest(string(plan)))
 			write("target", "lab")

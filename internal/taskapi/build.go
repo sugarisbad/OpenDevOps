@@ -11,11 +11,12 @@ import (
 )
 
 type BuildReview struct {
-	Build   source.CheckedBuild `json:"build"`
-	Target  string              `json:"target"`
-	State   string              `json:"state"`
-	Plan    string              `json:"plan"`
-	Binding string              `json:"binding"`
+	Workload Workload            `json:"workload"`
+	Build    source.CheckedBuild `json:"build"`
+	Target   string              `json:"target"`
+	State    string              `json:"state"`
+	Plan     string              `json:"plan"`
+	Binding  string              `json:"binding"`
 }
 
 func (p *project) inspectBuild(t *Task, consume bool) (*BuildReview, string) {
@@ -52,15 +53,23 @@ func (p *project) inspectBuild(t *Task, consume bool) (*BuildReview, string) {
 	}
 	var review BuildReview
 	review.Target, review.State, review.Plan = target, state, plan
+	var reason string
 	status := source.CheckTaskBuild(dir, func(b source.CheckedBuild) bool {
 		review.Build = b
 		if read("commit") != b.SHA || !matchSnapshot(filepath.Join(dir, "artifact"), strings.TrimPrefix(b.Digest, "sha256:")) {
+			return false
+		}
+		review.Workload, reason = inspectImage(dir, plan, state, b.Digest)
+		if reason != "" {
 			return false
 		}
 		data, _ := json.Marshal([]any{"signed-plan-v1", p.name, t.ID, t.Actor, t.Input, review})
 		review.Binding = digest(string(data))
 		return t.Proof == nil || *t.Proof == review
 	}, consume)
+	if reason != "" {
+		return nil, reason
+	}
 	if status != "ok" {
 		return nil, status
 	}

@@ -770,13 +770,25 @@ For project demo, an independent verifier prepares /private/reviews/demo on trus
 | commit | Expected full lowercase Git SHA from a trusted checkout |
 | target | Reviewed alias such as lab |
 | plan.json, plan.sha256 | Exact saved plan input up to 2 MiB and its lowercase SHA-256 hex |
-| state, state.sha256 | Isolated state snapshot up to 16 MiB and its lowercase SHA-256 hex |
+| state, state.sha256 | Deployment JSON up to 2 MiB and its lowercase SHA-256 hex |
 | used/ | Existing private persistent directory for one-use run markers |
 
 Use the scoped fingerprint and runner commands above. Compare the repository, run, issuer, key fingerprint and artifact digest against independent records before approving. Only non-secret identifiers belong in the policy. Project members can see these fields. The broker checks at submission, approval and matching claim. Approval commits to actor, task ID, project, target, plan, state and signed build. Drift cancels the task. A successful claim consumes the run even if analysis fails. A new approval needs a fresh run after consumption. Approval is valid for at most 60 seconds. The broker journal records the binding and refusal code. A mismatched runner fingerprint gets no task.
 
 Запустите брокер с --build-root и отдельными именованными ролями. В каталоге проекта подготовьте проверенные файлы из таблицы. Оператор подаёт отпечаток плана. Второй участник самостоятельно сверяет файл, цель, состояние и реквизиты сборки в панели. При подмене данных брокер отменяет задачу. После выдачи запуск считается использованным. Для повторного анализа с подписью нужна новая сборка.
 
-**Trust boundary.** The issuer signs the artifact, not the infrastructure plan. The approver associates the two. The broker checks local bytes at discrete points. It cannot prove that the plan deploys that artifact, that Git HEAD or a remote backend still matches the export, or that the files never changed between reads. No backend lock, deployment or apply. Подпись относится к артефакту. Связь с планом подтверждает согласующий. Файлы состояния и коммита остаются локальными снимками. Доступа к живой инфраструктуре нет.
+**Trust boundary.** The issuer signs the artifact, not the infrastructure plan. The approver associates the two. The broker checks local bytes at discrete points. It checks the intended image reference, without proving a successful rollout, authenticating Git HEAD or preventing changes between reads. No backend lock, deployment or apply. Подпись относится к артефакту. Связь с планом подтверждает согласующий. Файлы состояния и коммита остаются локальными снимками. Доступа к живой инфраструктуре нет.
 
 Reproduce with the [browser test](../scripts/test_web_cli.mjs) after building the website and setting OPENDEVOPS_TASK_BINARY to the CLI path. It creates a disposable Git commit and ephemeral key, signs a synthetic manifest with the CLI, reviews a masked plan and checks the one-use claim. [API tests](../internal/taskapi/build_test.go) exercise drift, expiry and revocation.
+
+### Deployment verification / Проверка образа
+
+Signed plan review now requires workload.json in the same project directory. A previously accepted generic Terraform plan needs manual review. The broker checks only one apps/v1 Deployment JSON (including a single Helm render converted to JSON) or one complete Terraform update of a managed kubernetes_manifest with before.manifest and after.manifest. Other formats, multiple changes, unresolved manifests, extra containers, init containers, volume mounts and volumes fail closed. Raw renders remain blocked for manual assessment by the runner. No apply path is added.
+
+~~~json
+{"namespace":"demo","name":"api","container":"app","repository":"registry.test/demo","port":18081}
+~~~
+
+Use a trusted loopback-only Kubernetes proxy bound to the intended cluster with permission to get the named Deployment. Restrict the proxy to that exact API path. The broker makes one bounded GET at submission, approval and claim without redirects, shell, credentials or external network access. Save the original GET response in state and hash its exact bytes. Each re-read must match the UID, resourceVersion, namespace, workload, container and current image. A rollout or even a status update may require a new review. The planned image must equal the configured repository plus @ and the signed manifest digest. This does not check the safety of every other field or authenticate the local proxy. Never expose the proxy or broker to untrusted local processes.
+
+Для подписанного согласования добавьте workload.json из примера. В state сохраните JSON Deployment из доверенного локального прокси и пересчитайте state.sha256. Брокер сравнивает UID, resourceVersion и текущий образ при подаче заявки, согласовании и выдаче. После изменения снимка заново соберите данные. Принимается только указанный контейнер с точной ссылкой на подписанный digest. Если у приложения есть дополнительные контейнеры или тома, требуется ручная проверка. Сам рендер не даёт права на развёртывание.

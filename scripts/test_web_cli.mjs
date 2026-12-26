@@ -93,6 +93,7 @@ try{
    const secret=()=>randomBytes(32).toString("hex")
    const operator=secret(),runner=secret(),reviewer=secret()
    const hash=v=>createHash("sha256").update(v).digest("hex")
+   let proxy
    const api=spawn(binary,["tasks","serve","--listen","127.0.0.1:0","--journal",join(profile,"task-audit"),"--init-journal","--build-root",profile],{windowsHide:true,stdio:["pipe","pipe","inherit"]})
    try{
      api.stdin.end("demo operator "+hash(operator)+" alice\ndemo runner "+hash(runner)+"\ndemo approver "+hash(reviewer)+" bob\n")
@@ -115,14 +116,21 @@ try{
        assert.equal(await evaluate("document.documentElement.lang"),lang)
        assert(await evaluate("document.documentElement.scrollWidth<=innerWidth"))
      }
-     const plan=JSON.parse(await readFile("examples/iac/risk.json","utf8"))
-     const change=plan.plan.resource_changes[0].change
-     change.before.replicas=1
-     change.before.port=456789
-     change.before_sensitive={port:true}
-     change.after={replicas:3,port:456790}
+     const artifact=JSON.stringify({schemaVersion:2,mediaType:"application/vnd.oci.image.manifest.v1+json",config:{mediaType:"application/vnd.oci.image.config.v1+json",digest:"sha256:"+hash("{}"),size:2},layers:[]})
+     const deploy=digest=>({apiVersion:"apps/v1",kind:"Deployment",metadata:{namespace:"demo",name:"api"},spec:{template:{spec:{containers:[{name:"app",image:"registry.test/demo@sha256:"+digest}]}}}})
+     const old=deploy(hash("old"))
+     const snapshot=JSON.stringify({...old,metadata:{...old.metadata,uid:"demo-id",resourceVersion:"10"}})
+     proxy=createServer((req,res)=>{
+       assert.equal(req.method,"GET")
+       assert.equal(req.url,"/apis/apps/v1/namespaces/demo/deployments/api")
+       res.end(snapshot)
+     })
+     await new Promise(done=>proxy.listen(0,"127.0.0.1",done))
+     const workload=JSON.stringify({namespace:"demo",name:"api",container:"app",repository:"registry.test/demo",port:proxy.address().port})
+     const change={actions:["update"],before:{manifest:old},after:{manifest:deploy(hash(artifact))}}
+     const plan={format_version:"1.2",resource_changes:[{address:"kubernetes_manifest.api",mode:"managed",type:"kubernetes_manifest",change}]}
      const raw=JSON.stringify(plan)
-     const state=hash("synthetic-backend")
+     const state=hash(snapshot)
      const {execFileSync}=await import("node:child_process")
      const {mkdir}=await import("node:fs/promises")
      const {generateKeyPairSync}=await import("node:crypto")
@@ -135,10 +143,10 @@ try{
      git("-c","user.name=Test","-c","user.email=test@example.invalid","-c","commit.gpgsign=false","-c","core.hooksPath=empty-hooks","commit","-qm","fixture")
      const commit=git("rev-parse","HEAD").trim()
      const pair=generateKeyPairSync("ed25519")
-     const artifact="synthetic manifest"
+
      async function publish(run){
        const job={issuer:"local-test",provider:"github",project:"demo/app",workflow:"ci.yml",run,sha:commit}
-       for(const [name,value] of Object.entries({"job.json":JSON.stringify(job),"expected.json":JSON.stringify({...job,digest:"sha256:"+hash(artifact)}),"trusted.pem":pair.publicKey.export({type:"spki",format:"pem"}),state:"synthetic-backend","state.sha256":state,"plan.sha256":hash(raw),target:"lab",artifact,commit}))await writeFile(join(dir,name),value)
+       for(const [name,value] of Object.entries({"job.json":JSON.stringify(job),"expected.json":JSON.stringify({...job,digest:"sha256:"+hash(artifact)}),"trusted.pem":pair.publicKey.export({type:"spki",format:"pem"}),state:snapshot,"workload.json":workload,"state.sha256":state,"plan.sha256":hash(raw),target:"lab",artifact,commit}))await writeFile(join(dir,name),value)
        const signed=execFileSync(binary,["ru","sign-build","job.json","artifact"],{cwd:dir,windowsHide:true,input:pair.privateKey.export({type:"pkcs8",format:"pem"})})
        await writeFile(join(dir,"signed.json"),signed)
      }
@@ -164,7 +172,7 @@ try{
      assert(await evaluate("document.querySelector('.approve').disabled"))
      await choose(raw)
      await until("!document.querySelector('.approve').disabled")
-     assert(await evaluate("document.querySelector('.evidence').textContent.includes('replicas  1 -> 3') && document.querySelector('.evidence').textContent.includes('create -> delete') && !document.body.textContent.includes('CANARY') && !document.body.textContent.includes('456789') && document.documentElement.scrollWidth<=innerWidth"))
+     assert(await evaluate("document.querySelector('.evidence').textContent.includes('update') && document.querySelector('.proof').textContent.includes('demo/api/app') && !document.body.textContent.includes('CANARY') && !document.body.textContent.includes('456789') && document.documentElement.scrollWidth<=innerWidth"))
      await choose(raw+" ")
      await until("document.querySelector('.evidence').textContent.includes('mismatch')")
      assert(await evaluate("document.querySelector('.approve').disabled"))
@@ -181,7 +189,7 @@ try{
      const finished=once(worker,"exit")
      worker.stdin.end(raw)
      assert.equal((await finished)[0],0)
-     await until("document.querySelector('#tasks').textContent.includes('blocked')")
+     await until("document.querySelector('#tasks').textContent.includes('clear')")
      assert(await evaluate("document.querySelector('#events').textContent.includes('leased') && !document.body.textContent.includes('CANARY')"))
      await click("disconnect")
      assert(await evaluate("!document.querySelector('#tasks').textContent"))
@@ -193,15 +201,15 @@ try{
      await click("disconnect")
      await publish("12")
      await login()
-     await until("document.querySelector('#tasks').textContent.includes('blocked')")
+     await until("document.querySelector('#tasks').textContent.includes('clear')")
      await evaluate("document.querySelector('#sha').value="+JSON.stringify(sha)+";true")
      await click("submit")
      await until("!!document.querySelector('#tasks button')")
      await evaluate("document.querySelector('#tasks button').click();true")
      await until("document.querySelector('#tasks').textContent.includes('cancelled')")
      await click("disconnect")
-     console.log("PASS loopback tasks: signed Git fixture, replay refusal, RU/EN, mobile, masked diff, altered input/state refusal, runner, stream, history, reconnect, cancellation")
-   }finally{api.kill()}
+     console.log("PASS loopback tasks: signed Git fixture, replay refusal, RU/EN, local Deployment GET, mobile, masked diff, altered input/state refusal, runner, stream, history, reconnect, cancellation")
+   }finally{proxy?.close();api.kill()}
  }
  // Optional sibling OPSMITH build: test product links without contacting production.
  if(process.env.OPSMITH_PREVIEW_DIR){

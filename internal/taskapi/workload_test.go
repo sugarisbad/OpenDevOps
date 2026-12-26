@@ -1,0 +1,94 @@
+package taskapi
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+)
+
+func deploymentFixture(pin string) string {
+	return `{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"uid":"uid","resourceVersion":"5","namespace":"demo","name":"api"},"spec":{"template":{"spec":{"containers":[{"name":"app","image":"registry.test/demo@` + pin + `"}]}}}}`
+}
+
+func TestImageBinding(t *testing.T) {
+	pin := "sha256:" + digest("manifest")
+	raw := deploymentFixture(pin)
+	for _, v := range []string{
+		strings.Replace(raw, "demo", "wrong", 1), strings.Replace(raw, "api\"", "other\"", 1),
+		strings.Replace(raw, "app\"", "wrong\"", 1), strings.Replace(raw, pin, "latest", 1),
+		strings.Replace(raw, `"containers":[`, `"containers":[{"name":"side"},`, 1),
+		strings.Replace(raw, `"containers":`, `"volumes":[{}],"containers":`, 1),
+		strings.Replace(raw, `"containers":`, `"initContainers":[{}],"containers":`, 1),
+		strings.Replace(raw, `"image":`, `"image":"fake","image":`, 1),
+	} {
+		w := Workload{Namespace: "demo", Name: "api", Container: "app"}
+		if w.image(planned([]byte(v))) == "registry.test/demo@"+pin {
+			t.Fatal("accepted malformed workload")
+		}
+	}
+	plan := `{"format_version":"1.2","resource_changes":[{"mode":"managed","type":"kubernetes_manifest","address":"kubernetes_manifest.demo","change":{"actions":["update"],"after":{"manifest":` + raw + `}}}]}`
+	if planned([]byte(plan)) == nil || planned([]byte(strings.Replace(plan, `"after":`, `"after_unknown":{"manifest":true},"after":`, 1))) != nil {
+		t.Fatal("manifest plan")
+	}
+}
+
+func testProxy(t *testing.T, dir, state string) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.URL.Path != "/apis/apps/v1/namespaces/demo/deployments/api" {
+			t.Error("unexpected request")
+			w.WriteHeader(400)
+			return
+		}
+		if _, e := os.Stat(filepath.Join(dir, "drift")); e == nil {
+			fmt.Fprint(w, strings.Replace(state, `"resourceVersion":"5"`, `"resourceVersion":"6"`, 1))
+			return
+		}
+		fmt.Fprint(w, state)
+	}))
+	t.Cleanup(srv.Close)
+	cfg := fmt.Sprintf(`{"namespace":"demo","name":"api","container":"app","repository":"registry.test/demo","port":%s}`, strings.TrimPrefix(srv.URL, "http://127.0.0.1:"))
+	if !json.Valid([]byte(cfg)) || os.WriteFile(filepath.Join(dir, "workload.json"), []byte(cfg), 0600) != nil {
+		t.Fatal("proxy config")
+	}
+}
+
+// TestKindImage runs only against the private loopback proxy of the disposable CI cluster.
+func TestKindImage(t *testing.T) {
+	dir := os.Getenv("OPENDEVOPS_KIND_REVIEW")
+	if dir == "" {
+		t.Skip("disposable kind only")
+	}
+	plan := boundedFile(dir, "plan.json")
+	state := boundedFile(dir, "state")
+	status := source.CheckTaskBuild(dir, func(b source.CheckedBuild) bool {
+		if !matchSnapshot(filepath.Join(dir, "artifact"), strings.TrimPrefix(b.Digest, "sha256:")) {
+			return false
+		}
+		if _, reason := inspectImage(dir, digest(string(plan)), digest(string(state)), b.Digest); reason != "" {
+			t.Fatal(reason)
+		}
+		snapshot := parseObject(state)
+		obj(snapshot["metadata"])["resourceVersion"] = "stale"
+		stale, _ := json.Marshal(snapshot)
+		copyDir := t.TempDir()
+		for name, content := range map[string][]byte{"plan.json": plan, "state": stale, "workload.json": boundedFile(dir, "workload.json")} {
+			if os.WriteFile(filepath.Join(copyDir, name), content, 0600) != nil {
+				t.Fatal("fixture")
+			}
+		}
+		if _, reason := inspectImage(copyDir, digest(string(plan)), digest(string(stale)), b.Digest); reason != "state_changed" {
+			t.Fatal("stale snapshot accepted", reason)
+		}
+		return true
+	}, true)
+	if status != "ok" {
+		t.Fatal(status)
+	}
+}

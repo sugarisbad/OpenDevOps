@@ -6,6 +6,8 @@ on:
     paths: &observe-paths
       - .github/workflows/observe-integration.yml
       - scripts/test-observe.py
+      - scripts/test_kind_review.py
+      - internal/taskapi/**
       - cmd/opendevops/**
       - internal/analysis/**
       - internal/change/**
@@ -58,6 +60,9 @@ jobs:
       - name: Prepare pinned images and exercise observe approval, service APIs, recovery and read-only ops
         timeout-minutes: 25
         run: python3.12 -u scripts/test-observe.py
+      - name: Check signed OCI artifact against Helm render and fresh Deployment
+        timeout-minutes: 5
+        run: python3.12 -u scripts/test_kind_review.py
       - name: Delete cluster and test directory
         if: always() && env.OBSERVE_TEST_DIR != ''
         timeout-minutes: 2
