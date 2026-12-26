@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -11,6 +12,7 @@ import (
 )
 
 const browserHelp = `OpenDevOps browser CLI — offline, read-only
+agent investigate f1 [f2] (incident log, follow-up)
 help | version | demo [ci|terraform|diagnose|review|ansible]
 ci f1 | terraform f1 [f2] | opentofu f1
 cluster NAMESPACE f1 f2 f3 (pods, events, releases)
@@ -69,6 +71,23 @@ func cli(command string, files map[string]string) (any, error) {
 		default:
 			return nil, errors.New("unknown demo; type help")
 		}
+	}
+	if a[0] == "agent" {
+		if len(a) < 3 || len(a) > 4 || a[1] != "investigate" {
+			return nil, errors.New("expected agent investigate f1 [f2]")
+		}
+		first, ok := files[a[2]]
+		if !ok {
+			return nil, errors.New("incident log missing")
+		}
+		var next string
+		if len(a) == 4 {
+			next, ok = files[a[3]]
+			if !ok || a[2] == a[3] {
+				return nil, errors.New("attach a separate follow-up")
+			}
+		}
+		return analysis.Investigate(context.Background(), first, next, analysis.IncidentPolicy{Budget: 5}, nil), nil
 	}
 	var r request
 	switch a[0] {

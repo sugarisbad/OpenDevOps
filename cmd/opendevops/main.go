@@ -23,6 +23,7 @@ const version = "2.9.0"
 const usage = `OpenDevOps — review changes and diagnose deployment failures
 
 Usage:
+  opendevops agent investigate --help
   opendevops                              Start chat in a terminal
   opendevops "Check the health of my containers"
   opendevops "Scale the deployment to three replicas"
@@ -136,6 +137,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 	}
 	cmd := args[0]
 	switch cmd {
+	case "agent":
+		return runInvestigation(ctx, args[1:], in, out, stderr)
 	case "project":
 		return projectScan(ctx, args[1:], in, out, stderr)
 	case "ru":

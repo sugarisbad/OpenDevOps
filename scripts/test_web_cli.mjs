@@ -48,6 +48,7 @@ try{
  await evaluate(`(()=>{const dt=new DataTransfer();dt.items.add(new File(['Warning CrashLoopBackOff: OOMKilled'],'sample.log'));const x=document.querySelector('#attach');x.files=dt.files;x.dispatchEvent(new Event('change'));return true})()`)
  await until("document.querySelector('#filelist').textContent.includes('f1')")
  await run("diagnose f1","findings");
+ await run("agent investigate f1","provide_followup_log");
  await run("ci f1","jobs");
  await run("ci missing","file alias not attached");
  await evaluate(`document.querySelector('#command').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp'}));true`);
