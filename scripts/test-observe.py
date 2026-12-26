@@ -334,7 +334,7 @@ def service_checks(env, password):
         conn = HTTPConnection("127.0.0.1", port, timeout=5)
         try:
             conn.request("POST", "/api/v2/alerts", json.dumps([{
-                "labels": {"namespace": NAMESPACE, "service": "test", "alertname": "Synthetic"},
+                "labels": {"namespace": NAMESPACE, "service": "test", "alertname": "Synthetic", "pod": "api-0"},
                 "annotations": {"summary": "PRIVATE_CANARY"}
             }]), {"Content-Type": "application/json"})
             if conn.getresponse().status != 200:
@@ -382,6 +382,68 @@ def replace_pods(env):
     eventually(recovered, timeout=150)
 
 
+def correlate(env, password):
+    # Run after inventory assertions. An additional pinned Prometheus scrapes
+    # only its own closed loopback port, producing a real up=0 sample.
+    from datetime import datetime, timezone
+    config = Path.cwd() / "down.yml"
+    config.write_text("""global:
+  scrape_interval: 1s
+scrape_configs:
+  - job_name: synthetic
+    static_configs:
+      - targets: ['127.0.0.1:1']
+        labels: {namespace: observe-test, pod: api-0}
+""")
+    config.chmod(0o644)
+    image = "docker.io/prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c"
+    cid = subprocess.check_output([
+        "docker", "run", "-d", "-p", "127.0.0.1::9090", "-v",
+        f"{config}:/etc/prometheus/prometheus.yml:ro", image
+    ], env=env, timeout=120).decode().strip()
+    try:
+        port = int(subprocess.check_output(["docker", "port", cid, "9090/tcp"],
+                                           env=env, timeout=10).decode().strip().split(":")[-1])
+        canary = "PRIVATE_CANARY"
+        with forward(env, "demo-loki") as loki, forward(env, "demo-grafana") as graf, forward(env, "demo-alertmanager") as am:
+            request(loki, "/loki/api/v1/push", expected=204, body={"streams": [{
+                "stream": {"namespace": NAMESPACE, "pod": "api-0"},
+                "values": [[str(time.time_ns()), "error " + canary]]
+            }]})
+            auth = "Basic " + base64.b64encode(f"admin:{password}".encode()).decode()
+            request(graf, "/api/annotations", auth=auth, body={
+                "tags": ["namespace:" + NAMESPACE, "pod:api-0"], "text": canary,
+                "time": int(time.time() * 1000)
+            })
+
+            def verify():
+                end = int(time.time())
+                frame = {
+                    "namespace": NAMESPACE,
+                    "at": datetime.fromtimestamp(end, timezone.utc).isoformat(),
+                    "alerts": request(am, "/api/v2/alerts?" + urlencode({"filter": 'alertname="Synthetic"'})),
+                    "prometheus": request(port, "/api/v1/query_range?" + urlencode({
+                        "query": 'up{namespace="observe-test",pod="api-0"}', "start": end-60, "end": end, "step": 10})),
+                    "loki": request(loki, "/loki/api/v1/query_range?" + urlencode({
+                        "query": '{namespace="observe-test",pod="api-0"} |= "error"',
+                        "start": (end-60)*10**9, "end": end*10**9, "limit": 10})),
+                    "grafana": request(graf, "/api/annotations?" + urlencode({
+                        "tags": "namespace:" + NAMESPACE, "from": (end-60)*1000, "to": end*1000, "limit": 10}), auth=auth),
+                }
+                result = subprocess.run(["./opendevops", "alerts"], env=env, timeout=10, capture_output=True,
+                                        input=json.dumps([frame]).encode())
+                if result.returncode or canary.encode() in result.stdout + result.stderr:
+                    raise CheckFailed("Correlation failed or exposed raw data")
+                incidents = json.loads(result.stdout)[0]["incidents"]
+                if len(incidents) != 1 or incidents[0]["next_check"] != "align_pod_timeline" or incidents[0]["annotations"] != 1 or incidents[0]["correlated_pods"] != 1:
+                    raise CheckFailed("Expected one correlated incident with annotation")
+
+            eventually(verify, timeout=50)
+            print("PASS one incident across four real APIs")
+    finally:
+        subprocess.run(["docker", "rm", "-f", cid], env=env, check=True, timeout=20)
+
+
 def exercise(env):
     kubectl(env, "create", "namespace", NAMESPACE)
     kubectl(env, "label", "namespace", NAMESPACE, "pod-security.kubernetes.io/enforce=restricted")
@@ -400,6 +462,7 @@ def exercise(env):
         raise CheckFailed("Observe retry replaced a verified resource")
     service_checks(env, password)
     print("Verified service recovery with nine stable resource UIDs")
+    correlate(env,password)
     run_cli(env, "ops")
     log = Path(env["XDG_CONFIG_HOME"]) / "opendevops" / "changes.jsonl"
     events = [json.loads(line) for line in log.read_bytes().splitlines()]

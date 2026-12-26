@@ -97,6 +97,38 @@ jobs:
         run: |
           file="$RUNNER_TEMP/compose-test.yaml"
           if test -f "$file"; then docker compose -p odcheck -f "$file" down -v; fi
+      - name: Verify a local Ansible check and review its diff
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          binary="$PWD/opendevops"
+          work=$(mktemp -d "$RUNNER_TEMP/ansible.XXXXXXXX")
+          cd "$work"
+          python3 -m venv venv
+          source venv/bin/activate
+          pip install --disable-pip-version-check 'ansible==11.13.0' 'ansible-lint==25.9.2'
+          export HOME="$work" ANSIBLE_CONFIG="$work/ansible.cfg"
+          printf '[defaults]\n' > ansible.cfg
+          printf 'localhost ansible_connection=local\n' > inventory.ini
+          cat > review.yml <<'EOF'
+          ---
+          - name: Exercise local check mode
+            hosts: localhost
+            gather_facts: false
+            tasks:
+              - name: Preview a throwaway file
+                ansible.builtin.copy:
+                  content: "SYNTHETIC_CANARY\n"
+                  dest: "{{ playbook_dir }}/never-written"
+                  mode: "0600"
+          EOF
+          ansible-lint --offline review.yml
+          ansible-inventory -i inventory.ini --list > hosts.json
+          ANSIBLE_STDOUT_CALLBACK=ansible.posix.json ansible-playbook -i inventory.ini review.yml --check --diff > check.json
+          test ! -e never-written
+          grep -q SYNTHETIC_CANARY check.json
+          python3 -c 'import json; print(json.dumps(dict(inventory=json.load(open("hosts.json")),check=json.load(open("check.json")))))' | "$binary" ansible-check > report.json
+          python3 -c 'import json; raw=open("report.json").read(); r=json.loads(raw); assert "CANARY" not in raw and r["diff_records"]==1 and r["changed"]==1 and not r["blocked"]'
       - name: Race detector
         if: runner.os == 'Linux'
         run: go test -race ./...

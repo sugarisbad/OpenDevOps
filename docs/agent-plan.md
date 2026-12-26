@@ -59,6 +59,11 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 - G2/F. [Journal tests](../internal/taskapi/journal_test.go) cover restart, emergency stop, corruption, write failure, scoped submission and simultaneous claims. Viewer observes, advisor queues triage, automation-iac queues offline plan analysis only. Independent approval now covers offline input hashes only. Infrastructure change approval, tamper-resistant external audit and credential lifecycle remain open. Do not enable production writes.
 - G3. [Deterministic matrix](evaluations.md#alert-replay-matrix) covers 144 synthetic combinations. Freeze a separate blinded incident corpus, compare paired model runs and publish measured critical errors, cost and timing before acceptance. Keep all D/E/F live gates open.
 
+### Disposable verification
+
+- On db8fc1c [Windows, Linux race and Compose](https://github.com/sugarisbad/OpenDevOps/actions/runs/51984399304), [monitoring](https://github.com/sugarisbad/OpenDevOps/actions/runs/51984399308) and [delivery](https://github.com/sugarisbad/OpenDevOps/actions/runs/51984399341) passed. macOS remained queued. Do not infer release readiness.
+- Pending CI evidence for one correlated incident from four real API responses and local-only Ansible lint, inventory, check and diff. The CLI receives bounded exported evidence. No Ansible module execution is delegated to the agent.
+
 ### F/G review and integration gates
 
 - [x] [Separate reviewer](manual.md#independent-review-for-offline-tasks) with task, actor role, project, action and exact input binding. [Negative and recovery tests](../internal/taskapi/review_test.go) cover mismatches, expiry, cancellation, single claim, lost grants on restart and audit recovery. Chrome exercises two credentials and a real CLI runner.
