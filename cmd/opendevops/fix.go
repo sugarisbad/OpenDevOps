@@ -17,12 +17,17 @@ import (
 
 const fixUsage = `Usage: opendevops fix --repo DIR --base BRANCH --file Dockerfile --line N --digest sha256:HEX [--patch | --json] [--publish OWNER/REPO]
 
+       opendevops fix batch --repo DIR --base BRANCH --commit SHA < edits.json
+
 Test a one-line FROM :latest pin against a local commit. The working tree
 and index are not edited. Verify the digest independently before use.
 --publish uses GH_TOKEN or the GitHub token from setup --connections to review a new branch, commit and draft PR.
 Publication requires the exact approval ID.`
 
 func runFix(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "batch" {
+		return runBatch(ctx, args[1:], in, out, stderr)
+	}
 	fs := flag.NewFlagSet("fix", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() { fmt.Fprintln(stderr, fixUsage); fs.PrintDefaults() }

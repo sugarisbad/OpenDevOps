@@ -563,3 +563,16 @@ History is chronological. Records expire after seven days by default (1h through
 The chat comparison uses an explicit project, environment and event together. It displays historical counts and matching statuses locally. It never restores permissions, runs historical commands, infers that two targets are identical or includes saved data in model requests. Use independent checks before acting.
 
 Storage decision: immutable JSON events reuse the existing session directory and private file checks. For bounded single-user histories they allow offline inspection and independent corruption recovery without a database driver. Reassess SQLite when concurrent writers, cross-project search or larger indexed histories are required.
+
+## Batch fixes
+
+Run `opendevops fix batch --repo . --base main --commit FULL_SHA < edits.json` in a POSIX shell or pipe `Get-Content -Raw edits.json` to that command without redirection in PowerShell. Example input (replace the placeholder digest with one independently verified for the image):
+
+```json
+[{"path":"Dockerfile","line":1,"digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+ {"path":"deployment.yaml","line":12,"port":8080}]
+```
+
+Supply 2-8 distinct committed files, one edit per file, up to 16 KiB of JSON. Only literal Dockerfile FROM :latest pins and numeric HTTP readiness ports in a single apps/v1 Deployment named deployment.yaml or deployment.yml are supported. The target port must match the container's sole declared TCP port. Verify the intended endpoint independently. The validator cannot prove registry availability, runtime health or application behavior.
+
+The preview uses the exact local branch SHA and ignores staged and unstaged edits. It runs static checks and Git apply in a new temporary Git worktree without repository hooks, executable project tests, inherited credentials or checkout filters. A failed edit rejects the entire set. The worktree is discarded on return. Review stdout as a zero-context diff before sharing it, as image references and paths can be private. Regenerate against a fresh SHA after conflicts.
