@@ -816,3 +816,13 @@ Optional explicit workload.json example. The sidecar digest below is illustrativ
 The map lists every extra container and every allowed emptyDir name, consumer and mount path. Up to eight sidecars and eight scratch volumes. All images including the previous deployment require digest pins without tags. Extra fields in sidecars are restricted to ordinary API defaults. Init and ephemeral containers, other volume types, subpaths and volume devices require manual review. The broker compares policy, plan, prior IaC manifest, projected state and fresh GET. The projection omits environment values, arguments and annotations. This check covers topology and image references only. It cannot establish safety of the main process or attest a running sidecar.
 
 В каталоге проекта разместите исходный план, артефакт и подпись. Доверенную политику сборки, публичный ключ и параметры Deployment задайте независимо. Команда сама сверит Git HEAD, сформирует снимок и контрольные суммы. Для подачи заявки используйте fingerprint, для проверки состояния — state_sha256. Команда не перезаписывает предыдущий комплект. Сохраняйте каталог used/ между проверками. В sidecars перечислите дополнительные контейнеры с точными digest, в scratch — имена emptyDir, потребителей и пути. При отсутствии этих полей дополнительные контейнеры и тома запрещены. Данные окружения из Deployment в снимок не попадают. Исходные файлы плана и сборки храните отдельно от публичного репозитория.
+
+### Local change review in the 3.0 development branch
+
+Run `opendevops agent lab-adapter` with this synthetic JSON array on stdin to inspect the scope.
+
+```json
+["repair","11111111-1111-4111-8111-111111111111","22222222-2222-4222-8222-222222222222","7","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","terraform","7","cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"]
+```
+
+The CLI only projects the change. Example hashes carry no authority. For terraform or tofu read the two UUIDs as state lineage and resource ID. For ansible they identify a disposable directory and fixture. The serial must match the revision. The remaining hashes bind the state, source and saved plan or check diff. Review the incident, target and port (8081 → 8080) in the local tasks panel. Reject unexplained changes. Rollback reverses those ports and needs a fresh review. Only a trusted CI harness checks the actual bytes. A verified result here covers local state or file contents only.

@@ -271,15 +271,15 @@ try{
      await until("document.querySelector('#tasks').textContent.includes('cancelled')")
      await click("disconnect")
      const epochLab=await (await fetch(base+"/epoch")).text()
-     for(const adapter of ["helm","compose","kind"]){
-     const extra=adapter==="kind"?[]:[adapter,"1",hash("source"),hash("render")]
+     for(const adapter of ["helm","compose","terraform","tofu","ansible","kind"]){
+     const extra=adapter==="kind"?[]:[adapter,"10",hash("source"),hash("render")]
      const propose=await fetch(base+"/v1/demo/lab-propose",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+operator,"X-Request-ID":epochLab.trim()+"."+Math.floor(Date.now()/1000)+"."+secret().slice(0,32)},body:JSON.stringify(["repair",crypto.randomUUID(),crypto.randomUUID(),"10",hash("fixture"),secret().slice(0,32),...extra])})
      assert.equal(propose.status,200)
      }
      await login(reviewer)
      for(const lang of ["ru","en"]){
        if(await evaluate("document.documentElement.lang")!==lang)await click("lang")
-       await until("document.querySelector('.labdiff')?.textContent.includes('8081') && document.querySelector('.labdiff').textContent.includes('od-probe/deployment/api') && document.querySelector('#tasks').textContent.includes('od-helm/release/api') && document.querySelector('#tasks').textContent.includes('odcompose/service/api') && document.querySelector('#tasks').textContent.includes('"+hash("render")+"')")
+       await until("document.querySelector('.labdiff')?.textContent.includes('8081') && document.querySelector('.labdiff').textContent.includes('od-probe/deployment/api') && document.querySelector('#tasks').textContent.includes('od-helm/release/api') && ['odcompose/service/api','terraform/local/terraform_data.probe','tofu/local/terraform_data.probe','ansible/localhost/probe.port'].every(x=>document.querySelector('#tasks').textContent.includes(x)) && document.querySelector('#tasks').textContent.includes('"+hash("render")+"')")
      }
      await evaluate("document.querySelector('.labapprove').click();true")
      await until("document.querySelector('.labdiff')?.parentNode.textContent.includes('queued')")

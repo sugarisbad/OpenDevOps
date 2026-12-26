@@ -278,6 +278,9 @@ jobs:
           grep -q SYNTHETIC_CANARY check.json
           python3 -c 'import json; print(json.dumps(dict(inventory=json.load(open("hosts.json")),check=json.load(open("check.json")))))' | "$binary" ansible-check > report.json
           python3 -c 'import json; raw=open("report.json").read(); r=json.loads(raw); assert "CANARY" not in raw and r["diff_records"]==1 and r["changed"]==1 and not r["blocked"]'
+          if [[ "$GITHUB_REF" == refs/heads/develop/3.0 && "$GITHUB_EVENT_NAME" == push ]]; then
+            OD_LOCAL_LAB=disposable-only python3 "$GITHUB_WORKSPACE/scripts/test_local_ansible.py" "$binary"
+          fi
       - name: Race detector
         if: runner.os == 'Linux'
         run: go test -race ./...

@@ -111,11 +111,15 @@ The command `opendevops agent lab-adapter < evidence.json` projects an untrusted
 
 В одноразовой лаборатории проверяются только заданные параметры проб. Веб-панель показывает ревизию, хеши и направление изменения. Отдельное согласование обратной операции обязательно. Доступа к рабочей инфраструктуре эти команды не дают.
 
-### Next isolated adapter tests
+### Local adapter acceptance tests
 
 - Terraform/OpenTofu — use a pinned local provider, offline lockfile and local state. Permit one fixture attribute change only. Reject replacement, delete, changed serial or lineage. Bind any future apply to exact saved plan bytes.
 - Ansible — localhost-only inventory in a disposable filesystem. Allow one reviewed file module task. Require lint, check and diff, reject dynamic includes, shell, plugins and delegation. Check idempotence and independently approve restore.
 
-Terraform/OpenTofu and Ansible remain pending and require separate execution evidence.
+On a push to develop/3.0 check the Linux CI log for repair and rollback PASS lines for terraform, tofu and ansible separately. scripts/approved_local.py uses three distinct test principals controlled by one process. This tests role separation, not independent human consent. Each incident links optional investigation memory to task history and journal. Stop on uncertainty and discard the fixture. No automatic retries.
+
+scripts/test_local_iac.py runs without external networking. Only the built-in terraform_data.probe input changes. The pinned random provider exercises lock verification only. scripts/test_local_ansible.py checks a fixed local copy and replays it expecting zero changes. The harness trusts its private temporary directory, CI tools and host. No untrusted worktrees, concurrent local attackers or remote hosts are supported. CLI and panel review cannot execute these scripts.
+
+Этап 3 ограничен одноразовыми стендами. Проверяйте обе операции каждого инструмента по журналу Linux CI. Один сценарий имитирует три разные роли. Боевой доступ и независимое подтверждение человеком не проверялись. Этап 4 начинается со сверки проекта, запуска и коммита российских Git-платформ с подписанным OCI-артефактом и экспортом целевого окружения.
 
 В панели согласования показаны точный объект, направление, порт, UID, версия и хеш снимка. Запись расследования служит только для сопоставления. Откат требует нового согласования. Изменение доступно исключительно тестовому сценарию в одноразовом кластере.

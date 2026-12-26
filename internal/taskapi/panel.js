@@ -236,9 +236,10 @@ function render(){
  }
  if(row.lab){
  const l=row.lab,info=document.createElement('code')
+ const local=['terraform','tofu','ansible'].includes(l.adapter)
  info.className='labdiff'
- info.textContent=[t('Disposable lab only','Только одноразовый стенд'),l.operation==='repair'?t('Repair','Исправление'):t('Revert to failed probe','Вернуть неисправную пробу'),l.target,l.path,l.before+' → '+l.after,'namespace UID '+l.namespace_uid,'UID '+l.uid,'RV '+l.resource_version,t('Snapshot','Снимок')+' '+l.snapshot,t('Incident','Инцидент')+' '+l.incident].join(' / ')
- if(l.adapter)info.textContent+=' / '+[l.adapter,t('Revision','Ревизия')+' '+l.revision,t('Source','Исходник')+' '+l.source,t('Render','Рендер')+' '+l.render].join(' / ')
+ info.textContent=[t('Disposable lab only','Только одноразовый стенд'),l.operation==='repair'?t('Repair','Исправление'):t('Revert to failed probe','Вернуть неисправную пробу'),l.target,l.path,l.before+' → '+l.after,(local?(l.adapter==='ansible'?t('Lab ID','ID стенда'):'Lineage'):'namespace UID')+' '+l.namespace_uid,'UID '+l.uid,(local?t('Serial','Номер состояния'):'RV')+' '+l.resource_version,t('Snapshot','Снимок')+' '+l.snapshot,t('Incident','Инцидент')+' '+l.incident].join(' / ')
+ if(l.adapter)info.textContent+=' / '+[l.adapter,t('Revision','Ревизия')+' '+l.revision,t('Source','Исходник')+' '+l.source,(local?t('Plan / diff','План / изменения'):t('Render','Рендер'))+' '+l.render].join(' / ')
  line.append(info)
  if(row.state==='pending'&&records.role==='approver'){
  const consent=document.createElement('button')
