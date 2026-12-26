@@ -129,6 +129,16 @@ func (r FixRunner) Run(ctx context.Context, req FixRequest) (FixResult, error) {
 		return result, errors.New("tested file exceeds the 1 MiB publication limit; nothing published")
 	}
 
+	return r.publish(ctx, result, snapshot, nil, updated)
+}
+
+type batchPublisher interface {
+	CommitBatch(context.Context, string, string, []source.PatchFile) (string, error)
+}
+
+func (r FixRunner) publish(ctx context.Context, result FixResult, snapshot source.FixSnapshot, files []source.PatchFile, updated string) (FixResult, error) {
+	req := result.FixRequest
+	root := req.Repo
 	// A random create-only branch is also the single-use review nonce.
 	var nonce [16]byte
 	rand.Read(nonce[:])
@@ -219,7 +229,12 @@ func (r FixRunner) Run(ctx context.Context, req FixRequest) (FixResult, error) {
 	if err := guard(snapshot.Commit, refID, "commit_started"); err != nil {
 		return result, err
 	}
-	sha, err := r.GitHub.CommitPin(ctx, refID, snapshot.Commit, req.File, updated)
+	var sha string
+	if len(files) > 0 {
+		sha, err = r.GitHub.(batchPublisher).CommitBatch(ctx, refID, snapshot.Commit, files)
+	} else {
+		sha, err = r.GitHub.CommitPin(ctx, refID, snapshot.Commit, req.File, updated)
+	}
 	if err != nil || sha == "" || sha == snapshot.Commit {
 		return stop("commit_uncertain", "cannot confirm commit; inspect the branch before retrying")
 	}

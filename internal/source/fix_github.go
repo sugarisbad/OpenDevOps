@@ -221,6 +221,36 @@ func (g FixGitHub) CommitPin(ctx context.Context, refID, expectedSHA, path, upda
 		"ref": refID, "expected": expectedSHA,
 		"path": path, "contents": base64.StdEncoding.EncodeToString([]byte(updated)),
 	}
+	return g.commitFiles(ctx, query, vars, expectedSHA)
+}
+
+func (g FixGitHub) CommitBatch(ctx context.Context, refID, expectedSHA string, files []PatchFile) (string, error) {
+	bad := errors.New("invalid GitHub batch")
+	if !gitHubID.MatchString(refID) || !validGitHubOID(expectedSHA) || len(files) < 2 || len(files) > 8 {
+		return "", bad
+	}
+	vars := map[string]string{"ref": refID, "expected": expectedSHA}
+	seen := map[string]bool{}
+	var args, adds []string
+	size := 0
+	for i, f := range files {
+		size += len(f.Updated)
+		key := strings.ToLower(f.Path)
+		if seen[key] || !validFixPath(f.Path) || !validFixDiff(f.Path, f.Diff) || f.Updated == "" || size > MaxFixPublishBytes {
+			return "", bad
+		}
+		seen[key] = true
+		k := fmt.Sprint(i)
+		vars["path"+k] = f.Path
+		vars["body"+k] = base64.StdEncoding.EncodeToString([]byte(f.Updated))
+		args = append(args, "$path"+k+": String!, $body"+k+": Base64String!")
+		adds = append(adds, "{path:$path"+k+", contents:$body"+k+"}")
+	}
+	query := "mutation Batch($ref:ID!, $expected:GitObjectID!, " + strings.Join(args, ",") + ") { createCommitOnBranch(input:{branch:{id:$ref}, expectedHeadOid:$expected, message:{headline:\"Apply reviewed container fixes\"}, fileChanges:{additions:[" + strings.Join(adds, ",") + "]}}){commit{oid parents(first:2){nodes{oid}}}}}"
+	return g.commitFiles(ctx, query, vars, expectedSHA)
+}
+
+func (g FixGitHub) commitFiles(ctx context.Context, query string, vars map[string]string, expectedSHA string) (string, error) {
 	var data struct {
 		CreateCommitOnBranch struct {
 			Commit struct {
@@ -252,14 +282,14 @@ func (g FixGitHub) Draft(ctx context.Context, repoID, base, branch, baseSHA, hea
 			repositoryId: $repo, headRepositoryId: $repo
 			baseRefName: $base, headRefName: $head
 			draft: true, maintainerCanModify: false
-			title: "Pin the container image by digest", body: $body
+			title: "Review container configuration fixes", body: $body
 		}) {
 			pullRequest { number isDraft baseRefName headRefName baseRefOid headRefOid }
 		}
 	}`
 	vars := map[string]string{
 		"repo": repoID, "base": base, "head": branch,
-		"body": "OpenDevOps proposes pinning the container image by digest.\n\nReviewed base: `" + baseSHA + "`\n\nReviewed head: `" + headSHA + "`",
+		"body": "OpenDevOps proposes reviewed container configuration fixes.\n\nReviewed base: `" + baseSHA + "`\n\nReviewed head: `" + headSHA + "`",
 	}
 	var data struct {
 		CreatePullRequest struct {
@@ -279,4 +309,35 @@ func (g FixGitHub) Draft(ctx context.Context, repoID, base, branch, baseSHA, hea
 		return 0, errors.New("cannot confirm the GitHub draft and reviewed branch tips")
 	}
 	return pr.Number, nil
+}
+
+// Checks reads a single commit's aggregate status. This is not a merge gate.
+func (g FixGitHub) Checks(ctx context.Context, repo, sha string) (string, error) {
+	bad := errors.New("cannot verify GitHub check target")
+	if ValidateFixRepo(repo) != nil || !validGitHubOID(sha) {
+		return "", bad
+	}
+	owner, name, _ := strings.Cut(repo, "/")
+	const query = `query Checks($owner:String!, $name:String!, $sha:GitObjectID!) {
+repository(owner:$owner,name:$name){object(oid:$sha){... on Commit {oid statusCheckRollup{state}}}}}`
+	var data struct {
+		Repository struct {
+			Object struct {
+				OID               string
+				StatusCheckRollup struct{ State string }
+			}
+		}
+	}
+	if err := g.graphql(ctx, query, map[string]string{"owner": owner, "name": name, "sha": sha}, &data); err != nil {
+		return "", err
+	}
+	if data.Repository.Object.OID != sha {
+		return "", bad
+	}
+	state := data.Repository.Object.StatusCheckRollup.State
+	switch state {
+	case "EXPECTED", "PENDING", "SUCCESS", "FAILURE", "ERROR":
+		return state, nil
+	}
+	return "UNKNOWN", nil
 }

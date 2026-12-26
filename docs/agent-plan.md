@@ -27,7 +27,7 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 ### C. Safe workspace changes (after A3 and B1)
 
 - [x] C1. Generate a multi-file patch in a disposable Git worktree. Display a diff, validate paths, pin the base SHA, reject changed preconditions, preserve dirty work and never execute instructions embedded in project files or logs.
-- [ ] C2. Run allowlisted validators without inherited credentials in an isolated runner. Report tests and residual risk. Support explicit branch and draft PR approval, CI follow-up, cleanup and conflict recovery. Demonstrate a bad image reference and a broken readiness probe with passing and failing tests. No automatic merge.
+- [x] C2. Run allowlisted validators without inherited credentials in an isolated runner. Report tests and residual risk. Support explicit branch and draft PR approval, CI follow-up, cleanup and conflict recovery. Demonstrate a bad image reference and a broken readiness probe with passing and failing tests. No automatic merge.
 
 ### D. Runtime and delivery (after A2, C1)
 
@@ -81,3 +81,5 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 - B2 completed. [Local project memory](manual.md#local-project-memory) supports explicit saves, migration, scoped comparisons, expiry and deletion. [Storage tests](../internal/session/project_test.go) and [CLI tests](../cmd/opendevops/project_memory_test.go) cover isolation and failure cases. Windows CLI smoke retained five edges, compared a synthetic incident in offline chat, showed no events in another environment and confirmed deletion. All ten Go packages and the Chrome WASM regression passed. History is never approval.
 
 - C1 completed. [Batch preview](manual.md#batch-fixes) and [CLI regression](../cmd/opendevops/batch_test.go) checked two changes together, rejected stale commits and wrong ports, and preserved staged and unstaged work. The private Git worktree contains only the selected committed files.
+
+- C2 implemented for [reviewed batch publication](manual.md#reviewed-batch-publication). Fixed validators only, no project shell. [Approval tests](../internal/change/batch_test.go) cover refusal, drift and uncertain commit. [GraphQL fixtures](../internal/source/batch_github_test.go) check a single expected-head mutation and SHA-scoped rollup. Full Windows Go suite, vet, synthetic CLI and Chrome WASM passed. Remote cleanup remains manual by design. No live PR, registry pull, endpoint probe or hosted CI result was used as evidence.

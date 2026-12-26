@@ -18,6 +18,7 @@ import (
 const fixUsage = `Usage: opendevops fix --repo DIR --base BRANCH --file Dockerfile --line N --digest sha256:HEX [--patch | --json] [--publish OWNER/REPO]
 
        opendevops fix batch --repo DIR --base BRANCH --commit SHA < edits.json
+       opendevops fix checks OWNER/REPO SHA
 
 Test a one-line FROM :latest pin against a local commit. The working tree
 and index are not edited. Verify the digest independently before use.
@@ -25,6 +26,22 @@ and index are not edited. Verify the digest independently before use.
 Publication requires the exact approval ID.`
 
 func runFix(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "checks" {
+		if len(args) != 3 {
+			fmt.Fprintln(stderr, "Usage: opendevops fix checks OWNER/REPO SHA")
+			return 2
+		}
+		state, err := (source.FixGitHub{}).Checks(ctx, args[1], args[2])
+		if err != nil {
+			fmt.Fprintln(stderr, "Cannot verify commit checks")
+			return 1
+		}
+		fmt.Fprintln(out, args[2], state)
+		if state != "SUCCESS" {
+			return 1
+		}
+		return 0
+	}
 	if len(args) > 0 && args[0] == "batch" {
 		return runBatch(ctx, args[1:], in, out, stderr)
 	}
@@ -116,6 +133,9 @@ func runFix(ctx context.Context, args []string, in io.Reader, out, stderr io.Wri
 }
 
 func describeFix(p change.FixProposal) string {
+	if p.Line == 0 {
+		return fmt.Sprintf("Repository %q | %s @ %s\n%sTests: %s (static rules, isolated Git apply, byte comparison). Runtime unverified.", p.Repo, p.Base, p.BaseSHA, printable(p.Diff), p.Tests)
+	}
 	return fmt.Sprintf("Repository %q | %s @ %s\n%sTests: %s (IMG001 and isolated Git patch comparison)\nImage availability and build not tested.", p.Repo, p.Base, p.BaseSHA, printable(p.Diff), p.Tests)
 }
 
