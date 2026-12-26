@@ -1,0 +1,193 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+)
+
+const gitVerseWorkflow = `name: OpenDevOps
+on: [push]
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Review HEAD against its first parent
+        run: |
+          set -eu
+          command -v opendevops
+          patch=$(mktemp)
+          trap 'rm -f "$patch"' EXIT
+          if git rev-parse --verify HEAD^ >/dev/null 2>&1; then
+            git diff --no-ext-diff --no-textconv HEAD^ HEAD > "$patch"
+          else
+            test "$(git rev-parse --is-shallow-repository)" = false
+            git show --format= --no-ext-diff --no-textconv HEAD > "$patch"
+          fi
+          opendevops review --file "$patch" --fail-on-finding
+`
+
+type regionalCapability struct {
+	Name   string `json:"name"`
+	Mode   string `json:"mode"`
+	Access string `json:"access"`
+}
+
+var regionalCapabilities = []regionalCapability{
+	{"ru inspect --snapshot", "offline", "local JSON"},
+	{"yandex", "read", "MKS cluster and node groups"},
+	{"selectel", "read", "project-scoped MKS v2"},
+	{"kubectl", "read", "deployment, replica sets and pods"},
+	{"gitflic", "read", "Enterprise API v4 pipelines"},
+	{"ru gitverse", "export", "workflow YAML to stdout"},
+	{"infra", "export", "local Terraform project"},
+	{"delivery", "export", "local CI and GitOps files"},
+	{"provision", "write", "Yandex Cloud after separate approval"},
+	{"change scale", "write", "Kubernetes after separate approval"},
+}
+
+func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
+	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
+		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | gitverse | inspect --help")
+		return 0
+	}
+	fail := func(msg string) int { fmt.Fprintln(stderr, "opendevops ru:", msg); return 2 }
+	switch args[0] {
+	case "capabilities":
+		if len(args) == 2 && args[1] == "--json" {
+			if json.NewEncoder(out).Encode(regionalCapabilities) != nil {
+				return 2
+			}
+			return 0
+		}
+		if len(args) != 1 {
+			return fail("expected capabilities [--json]")
+		}
+		for _, v := range regionalCapabilities {
+			fmt.Fprintf(out, "%-22s %-8s %s\n", v.Name, v.Mode, v.Access)
+		}
+		return 0
+	case "gitverse":
+		if len(args) != 1 {
+			return fail("gitverse writes YAML to stdout and accepts no flags")
+		}
+		if _, e := io.WriteString(out, gitVerseWorkflow); e != nil {
+			return 2
+		}
+		return 0
+	case "inspect":
+	default:
+		return fail("expected inspect, capabilities or gitverse")
+	}
+	var s source.RegionalScope
+	fs := flag.NewFlagSet("ru inspect", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	for _, v := range []struct {
+		target    *string
+		key, help string
+	}{
+		{&s.Provider, "provider", "yandex or selectel"}, {&s.Cluster, "cluster", "managed cluster ID"},
+		{&s.Context, "context", "trusted kubectl context"}, {&s.Namespace, "namespace", "namespace"},
+		{&s.Deployment, "deployment", "Deployment name"}, {&s.Container, "container", "container name"},
+		{&s.Digest, "digest", "expected sha256 image digest"}, {&s.Project, "project", "GitFlic Enterprise numeric project ID"},
+		{&s.SHA, "sha", "exact lowercase 40-character commit SHA"},
+	} {
+		fs.StringVar(v.target, v.key, "", v.help)
+	}
+	snapshot := fs.String("snapshot", "", "offline JSON containing scope and evidence (or - for stdin)")
+	live := fs.Bool("run", false, "confirm and perform live reads")
+	asJSON := fs.Bool("json", false, "print a structured report")
+	gate := fs.Bool("fail-on-finding", false, "exit 1 for any non-ok check")
+	if e := fs.Parse(args[1:]); errors.Is(e, flag.ErrHelp) {
+		fs.SetOutput(out)
+		fs.PrintDefaults()
+		return 0
+	} else if e != nil || fs.NArg() != 0 {
+		return fail("invalid flags, see inspect --help")
+	}
+	var r analysis.RegionalEvidence
+	mode := "preview"
+	if *snapshot != "" {
+		if *live || s != (source.RegionalScope{}) {
+			return fail("snapshot cannot be combined with live inputs")
+		}
+		raw, e := source.Read(*snapshot, in)
+		var data struct {
+			Scope    source.RegionalScope
+			Evidence analysis.RegionalEvidence
+		}
+		if e != nil || json.Unmarshal([]byte(raw), &data) != nil || !data.Scope.Valid() {
+			return fail("invalid or unreadable snapshot")
+		}
+		s, r, mode = data.Scope, data.Evidence, "snapshot"
+	} else {
+		if !s.Valid() {
+			return fail("invalid scope, see inspect --help")
+		}
+		if *live {
+			fmt.Fprintln(stderr, "Read selected managed cluster, Kubernetes and/or GitFlic metadata? Type yes:")
+			a, e := bufio.NewReader(io.LimitReader(in, 16)).ReadString('\n')
+			if len(a) >= 16 || e != nil && e != io.EOF || strings.TrimSpace(a) != "yes" {
+				return fail("read declined")
+			}
+			mode = "live"
+			r, e = source.ReadRegional(ctx, s)
+			if e != nil {
+				return fail("read failed")
+			}
+		}
+	}
+	checks := []analysis.RegionalCheck{}
+	if mode == "preview" {
+		for _, name := range []string{s.Provider, "kubectl", "gitflic"} {
+			if name == "" || name == "kubectl" && s.Context == "" || name == "gitflic" && s.Project == "" {
+				continue
+			}
+			checks = append(checks, analysis.RegionalCheck{Source: name, State: "planned"})
+		}
+	} else {
+		if s.Provider != "" {
+			checks = append(checks, r.InspectCloud(s.Provider, s.Cluster)...)
+		}
+		if s.Context != "" {
+			if r.CloudError != "" || !strings.EqualFold(s.Cluster, r.Cluster.ID) {
+				checks = append(checks, analysis.RegionalCheck{Source: "kubectl", State: "unverified", Next: "Verify cloud identity first."})
+			} else {
+				checks = append(checks, r.InspectWorkload(s.Provider == "yandex", s.Namespace, s.Deployment, s.Container, s.Digest)...)
+			}
+		}
+		if s.Project != "" {
+			checks = append(checks, r.InspectPipeline(s.SHA))
+		}
+	}
+	if *asJSON {
+		if json.NewEncoder(out).Encode(map[string]any{"command": "ru inspect", "mode": mode, "checks": checks}) != nil {
+			return 2
+		}
+	} else {
+		fmt.Fprintln(out, "OpenDevOps |", mode)
+		for _, c := range checks {
+			fmt.Fprintf(out, "%s: %s %s\n", c.Source, c.State, c.Next)
+		}
+	}
+	if *gate && mode != "preview" {
+		for _, c := range checks {
+			if c.State != "ok" {
+				return 1
+			}
+		}
+	}
+	return 0
+}

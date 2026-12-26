@@ -1,0 +1,102 @@
+{
+  "scope": {
+    "provider": "selectel",
+    "cluster": "11111111-2222-3333-4444-555555555555",
+    "project": "42",
+    "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "context": "lab",
+    "namespace": "demo",
+    "deployment": "api",
+    "container": "app",
+    "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "evidence": {
+    "cluster": {
+      "id": "11111111-2222-3333-4444-555555555555",
+      "status": "ACTIVE",
+      "kube_api_ip": "192.0.2.1"
+    },
+    "groups": [
+      {
+        "id": "pool",
+        "cluster_id": "11111111-2222-3333-4444-555555555555",
+        "status": "ACTIVE"
+      }
+    ],
+    "server": "https://192.0.2.1",
+    "deployment": {
+      "metadata": {
+        "uid": "d",
+        "namespace": "demo",
+        "name": "api"
+      },
+      "spec": {
+        "template": {
+          "spec": {
+            "containers": [
+              {
+                "name": "app",
+                "image": "registry.example/app@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "replicaSets": {
+      "items": [
+        {
+          "metadata": {
+            "uid": "rs",
+            "namespace": "demo",
+            "ownerReferences": [
+              {
+                "kind": "Deployment",
+                "uid": "d",
+                "controller": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "pods": {
+      "items": [
+        {
+          "metadata": {
+            "uid": "p",
+            "namespace": "demo",
+            "ownerReferences": [
+              {
+                "kind": "ReplicaSet",
+                "uid": "rs",
+                "controller": true
+              }
+            ]
+          },
+          "status": {
+            "containerStatuses": [
+              {
+                "name": "app",
+                "imageID": "registry.example/app@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                "ready": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "pipelines": [
+      {
+        "id": 51,
+        "sha": "dddddddddddddddddddddddddddddddddddddddd",
+        "status": "success"
+      },
+      {
+        "id": 50,
+        "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "status": "success"
+      }
+    ]
+  }
+}

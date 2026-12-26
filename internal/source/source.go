@@ -119,7 +119,7 @@ func cloudEnv(s config.Settings) []string {
 	env := slices.DeleteFunc(os.Environ(), func(entry string) bool {
 		name, _, _ := strings.Cut(entry, "=")
 		switch strings.ToUpper(name) {
-		case "GH_TOKEN", "OPENAI_API_KEY", "OPENDEVOPS_PROMETHEUS_TOKEN", "OPENDEVOPS_LOKI_TOKEN", "OPENDEVOPS_GRAFANA_TOKEN":
+		case "OPENDEVOPS_YC_IAM", "OPENDEVOPS_SELECTEL_IAM", "OPENDEVOPS_GITFLIC_TOKEN", "GH_TOKEN", "OPENAI_API_KEY", "OPENDEVOPS_PROMETHEUS_TOKEN", "OPENDEVOPS_LOKI_TOKEN", "OPENDEVOPS_GRAFANA_TOKEN":
 			return true
 		}
 		return false

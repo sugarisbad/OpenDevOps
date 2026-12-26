@@ -1,0 +1,110 @@
+{
+  "scope": {
+    "provider": "yandex",
+    "cluster": "aaaaaaaaaaaaaaaaaaaa",
+    "project": "42",
+    "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "context": "lab",
+    "namespace": "demo",
+    "deployment": "api",
+    "container": "app",
+    "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  },
+  "evidence": {
+    "cluster": {
+      "id": "aaaaaaaaaaaaaaaaaaaa",
+      "status": "RUNNING",
+      "health": "HEALTHY",
+      "master": {
+        "endpoints": {
+          "externalV4Endpoint": "https://192.0.2.1"
+        }
+      }
+    },
+    "groups": [
+      {
+        "id": "pool",
+        "clusterId": "aaaaaaaaaaaaaaaaaaaa",
+        "status": "RUNNING"
+      }
+    ],
+    "server": "https://192.0.2.1",
+    "deployment": {
+      "metadata": {
+        "uid": "d",
+        "namespace": "demo",
+        "name": "api"
+      },
+      "spec": {
+        "template": {
+          "spec": {
+            "containers": [
+              {
+                "name": "app",
+                "image": "registry.example/app@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "replicaSets": {
+      "items": [
+        {
+          "metadata": {
+            "uid": "rs",
+            "namespace": "demo",
+            "ownerReferences": [
+              {
+                "kind": "Deployment",
+                "uid": "d",
+                "controller": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "pods": {
+      "items": [
+        {
+          "metadata": {
+            "uid": "p",
+            "namespace": "demo",
+            "ownerReferences": [
+              {
+                "kind": "ReplicaSet",
+                "uid": "rs",
+                "controller": true
+              }
+            ]
+          },
+          "status": {
+            "containerStatuses": [
+              {
+                "name": "app",
+                "state": {
+                  "waiting": {
+                    "reason": "ImagePullBackOff"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "pipelines": [
+      {
+        "id": 51,
+        "sha": "dddddddddddddddddddddddddddddddddddddddd",
+        "status": "success"
+      },
+      {
+        "id": 50,
+        "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "status": "failed"
+      }
+    ]
+  }
+}

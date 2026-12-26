@@ -1,0 +1,63 @@
+# Regional release checks
+
+[Knowledge base](README.md) · [VM inventory](cloud.md) · [Delivery](delivery.md)
+
+This source build adds an independent CLI report. Existing plan, MCP and JSON v1 reports are unchanged. No model, write operation, cloud provisioning or registry login is involved.
+
+## Try the synthetic incident
+
+From the repository root with Go 1.26 or newer, run these commands. On Windows, use .\opendevops.exe instead of ./opendevops.
+
+~~~sh
+go build ./cmd/opendevops
+./opendevops ru capabilities --json
+./opendevops ru inspect --snapshot examples/cloud/ru-release.json --json
+./opendevops ru inspect --snapshot examples/cloud/ru-release.json --fail-on-finding
+./opendevops ru inspect --snapshot examples/cloud/ru-selectel.json --fail-on-finding
+~~~
+
+The Selectel example passes all six checks. The Yandex fixture includes a healthy control plane and group, the desired image digest, an image pull failure and a failed GitFlic pipeline. A newer success belongs to a different commit. These are independent observations. An operator supplies the expected SHA and digest. The check cannot attest that this pipeline built this image or that a registry contains it.
+
+The snapshot contains scope and evidence. The example defines the accepted structure. For Selectel use the unwrapped cluster object (id, status, kube_api_ip) and groups with cluster_id. For standalone CI keep only project and sha in scope and pipelines in evidence. Use synthetic or minimized input, never store actual kubeconfig, credentials or full production dumps. Files and stdin are limited to 2 MiB. A snapshot is never combined with live flags. Snapshot scope is data only.
+
+## Capability matrix
+
+Use ru capabilities for the machine-readable equivalent with --json. Verification on 2026-12-26 used local fixtures and loopback TLS, without provider or runner access.
+
+| Interface | Mode | Minimum access and boundary | Verification |
+|---|---|---|---|
+| ru inspect --snapshot | offline | Local JSON, no credentials | TestRegionalCLI |
+| ru inspect --provider yandex | read | Cluster.Get and Cluster.ListNodeGroups, IAM token | TestRegionalManaged |
+| ru inspect --provider selectel | read | Project-scoped IAM, MKS v2 cluster and node groups | TestRegionalManaged |
+| ru inspect with --context | read | Trusted kubectl and namespace-scoped Deployment get, ReplicaSet and Pod list | TestRegionalIdentity, TestRegionalContext |
+| ru inspect --project | read | GitFlic Enterprise project pipelines | TestRegionalPagination |
+| ru gitverse | export | Static YAML on stdout. Review before installing | TestRegionalCLI |
+| infra and delivery | export | Separate local export approvals | [Infra](infra.md), [Delivery](delivery.md) |
+| provision and change scale | write | Outside ru. Existing explicit approvals apply | [Provisioning](provision.md), [Scale](changes.md) |
+
+## Preview and controlled reads
+
+These are POSIX shell examples with synthetic IDs. Use your own explicit scope. No remote request occurs until you add --run and type yes. The prompt goes to stderr. Input values, credentials, response bodies and provider diagnostics are excluded from the output. Only use trusted operator-configured HTTPS endpoints, kubeconfig and kubectl plugins. Do not load environment variables from an untrusted project.
+
+~~~sh
+./opendevops ru inspect --provider yandex --cluster aaaaaaaaaaaaaaaaaaaa
+./opendevops ru inspect --provider selectel --cluster 11111111-2222-3333-4444-555555555555
+./opendevops ru inspect --project 42 --sha bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+./opendevops ru inspect --provider yandex --cluster aaaaaaaaaaaaaaaaaaaa \
+  --context lab --namespace demo --deployment api --container app \
+  --digest sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc \
+  --project 42 --sha bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb --json
+~~~
+
+Supply credentials through a trusted process environment only for the duration of the live command. Avoid shell history. Never include tokens in flags or base URLs.
+
+* Yandex uses OPENDEVOPS_YC_IAM as a bearer token at the fixed [cluster endpoint](https://yandex.cloud/ru/docs/managed-kubernetes/managed-kubernetes/api-ref/Cluster/get) and [group endpoint](https://yandex.cloud/ru/docs/managed-kubernetes/managed-kubernetes/api-ref/Cluster/listNodeGroups). Grant only cluster and group reads. Eight pages of 50 at most. Repeated page tokens fail closed.
+* Set OPENDEVOPS_SELECTEL_MKS to the trusted regional [MKS](https://docs.selectel.ru/api/managed-kubernetes/) base URL including /v2 from your service catalog. OPENDEVOPS_SELECTEL_IAM must be a [project-scoped token](https://docs.selectel.ru/en/api/authorization/). Reads /clusters/{id} and /clusters/{id}/nodegroups. The documented group operation returns a single collection.
+* Set OPENDEVOPS_GITFLIC_URL to your trusted [Enterprise](https://docs.gitflic.ru/latest/api/gitlab/intro/) installation root without /api/v4. OPENDEVOPS_GITFLIC_TOKEN is sent as PRIVATE-TOKEN. The [pipeline list](https://docs.gitflic.ru/latest/api/gitlab/cicd/) is filtered by full SHA, ordered by descending ID, bounded to eight pages. The highest matching numeric ID wins. Numeric project IDs avoid encoded-slash routing. No jobs, logs or variables are requested.
+* With all five workload flags, kubectl reads the minified server address first. It must match a Yandex endpoint or Selectel kube_api_ip over HTTPS. Proxies and DNS aliases may fail closed. This is an address check, not a cryptographic identity proof. Avoid overlapping private IP ranges and insecure TLS settings. Lists are namespace-wide and bounded. Only controller UID links from the selected Deployment through ReplicaSets count. A different runtime digest is unverified because a platform manifest can differ from an OCI index. No registry requests are made.
+
+Each HTTP read has an eight-second timeout and 2 MiB response limit. The combined live budget is 40 seconds. Redirects are refused. Unauthorized, forbidden, not_found, rate_limited, timeout, unavailable, incomplete and unknown states are not successful checks. Missing endpoint or token yields configuration. Check the access scope before retrying. Results use command, mode and checks with source, state and optional next. Exit 0 means a report or preview was produced. Use --fail-on-finding for exit 1 on any non-ok observation, including missing evidence. Exit 2 denotes invalid input, refusal or command failure. Never use preview as a CI gate.
+
+## GitVerse workflow export
+
+Run ./opendevops ru gitverse and inspect stdout. Save as UTF-8 in a new .gitverse/workflows/opendevops.yaml only after review. The [GitVerse quick start](https://gitverse.ru/docs/cicd/quick-start/) documents push, ubuntu-latest and checkout@v4. The runner must already have a trusted opendevops binary on PATH. Adapt the runner label and pin checkout to a reviewed immutable revision before production. The template reviews HEAD against its first parent, not an entire multi-commit push. No checkout publishing, workflow activation or remote runner test is performed.

@@ -91,3 +91,5 @@ Diagnosing a problem and approving a write are separate decisions. For Deploymen
 - **Community:** [Governance](../GOVERNANCE.md) · [Code of conduct](../CODE_OF_CONDUCT.md) · [Apache 2.0 license](../LICENSE)
 
 [Back to the task paths](#start-by-task) · [OpenDevOps in English](../README.md) · [OpenDevOps на русском](../README.ru.md)
+
+[Yandex, Selectel, GitFlic and GitVerse](regional.md)

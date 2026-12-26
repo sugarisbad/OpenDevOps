@@ -190,3 +190,7 @@ The v1.4.0 development builds were tested on Windows x64 against three separate,
 | Grafana 13.3.2 | One annotation with tags `namespace:staging` and `pod:checkout-76bc6` | One annotation, one tagged pod, no finding or annotation text |
 
 These runs tested individual HTTP adapters. The [six-source correlation test](observability.md#replay-a-synthetic-outage) used saved fixtures. No production cluster, remote authentication or multi-tenant gateway was involved.
+
+## Regional release checks
+
+Run go test -run Regional ./... for [regional checks](regional.md). The release fixture joins cluster, controller ownership, image pull and pipeline evidence. The corresponding log-only case exercises POD002 independently. No new v1 rule ID is introduced.
