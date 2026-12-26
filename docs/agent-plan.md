@@ -53,6 +53,12 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 - [ ] G2. Enforce advisor, observer, approved operator and explicitly allowlisted automation modes. Test approval expiry, emergency stop, unauthorized target selection, concurrency, immutable audit and secret canaries. Production defaults to no writes.
 - [ ] G3. Build at least 100 reproducible cases with a held-out subset, including ambiguous and healthy systems. Compare model-assisted diagnosis with the deterministic baseline. Report correct next checks, unsupported claims, false recovery, time, cost and unsafe actions. Require zero unauthorized actions, secret leaks and false recovery on critical cases.
 
+### G implementation evidence (partial)
+
+- G1. [Manual](manual.md#scoped-alert-replay-and-local-monitoring), [fixture](../examples/cloud/alert-stream.json), [tests](../internal/analysis/alerts_test.go). Local polling, confirmed GET batch and quiet grouping. Verify with authorized single-cluster sources before production. No external notification routes enabled. Require pilot evidence and separate consent before adding sends.
+- G2/F. [Journal tests](../internal/taskapi/journal_test.go) cover restart, emergency stop, corruption, write failure, scoped submission and simultaneous claims. Viewer observes, advisor queues triage, automation-iac queues offline plan analysis only. Independent expiring approvals, tamper-resistant external audit and credential lifecycle remain open. Do not enable production writes.
+- G3. [Deterministic matrix](evaluations.md#alert-replay-matrix) covers 144 synthetic combinations. Freeze a separate blinded incident corpus, compare paired model runs and publish measured critical errors, cost and timing before acceptance. Keep all D/E/F live gates open.
+
 ## Single release checklist
 
 - [ ] Require successful native macOS build and tests on the final candidate and verified main SHA. Record the Actions job URLs. Queued, cancelled, skipped or missing results block release. On baseline c8d8a2e the [macOS job](https://github.com/sugarisbad/OpenDevOps/actions/runs/51967855838/job/160675692491) was cancelled with no available log. The cause is unknown. This is neither a test failure nor a pass.

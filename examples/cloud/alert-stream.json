@@ -1,0 +1,131 @@
+[
+  {
+    "namespace": "demo",
+    "at": "2026-01-01T00:05:00Z",
+    "alerts": [
+      {
+        "labels": {
+          "namespace": "demo",
+          "pod": "api-0",
+          "alertname": "Down",
+          "service": "api"
+        },
+        "status": {
+          "state": "active"
+        },
+        "fingerprint": "aaaaaaaaaaaaaaaa",
+        "startsAt": "2026-01-01T00:00:00Z",
+        "endsAt": "2026-01-01T01:00:00Z",
+        "annotations": {
+          "summary": "SECRET_CANARY"
+        }
+      },
+      {
+        "labels": {
+          "namespace": "demo",
+          "pod": "api-0",
+          "alertname": "Down",
+          "service": "api"
+        },
+        "status": {
+          "state": "active"
+        },
+        "fingerprint": "aaaaaaaaaaaaaaaa",
+        "startsAt": "2026-01-01T00:00:00Z",
+        "endsAt": "2026-01-01T01:00:00Z",
+        "annotations": {
+          "summary": "SECRET_CANARY"
+        }
+      }
+    ],
+    "prometheus": {
+      "status": "success",
+      "data": {
+        "resultType": "matrix",
+        "result": [
+          {
+            "metric": {
+              "namespace": "demo",
+              "pod": "api-0"
+            },
+            "values": [
+              [
+                1767225840,
+                "0"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    "loki": {
+      "status": "success",
+      "data": {
+        "resultType": "streams",
+        "result": [
+          {
+            "stream": {
+              "namespace": "demo",
+              "pod": "api-0"
+            },
+            "values": [
+              [
+                "1767225840000000000",
+                "error SECRET_CANARY"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    "grafana": [
+      {
+        "time": 1767225840000,
+        "tags": [
+          "namespace:demo",
+          "pod:api-0"
+        ]
+      }
+    ]
+  },
+  {
+    "namespace": "demo",
+    "at": "2026-01-01T00:06:00Z",
+    "alerts": [
+      {
+        "labels": {
+          "namespace": "demo",
+          "pod": "api-0",
+          "alertname": "Down",
+          "service": "api"
+        },
+        "status": {
+          "state": "active"
+        },
+        "fingerprint": "aaaaaaaaaaaaaaaa",
+        "startsAt": "2026-01-01T00:00:00Z",
+        "endsAt": "2026-01-01T01:00:00Z",
+        "annotations": {
+          "summary": "SECRET_CANARY"
+        }
+      },
+      {
+        "labels": {
+          "namespace": "demo",
+          "pod": "api-0",
+          "alertname": "Down",
+          "service": "api"
+        },
+        "status": {
+          "state": "active"
+        },
+        "fingerprint": "aaaaaaaaaaaaaaaa",
+        "startsAt": "2026-01-01T00:00:00Z",
+        "endsAt": "2026-01-01T01:00:00Z",
+        "annotations": {
+          "summary": "SECRET_CANARY"
+        }
+      }
+    ]
+  }
+]

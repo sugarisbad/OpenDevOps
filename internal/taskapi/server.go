@@ -43,6 +43,8 @@ type Event struct {
 	State string    `json:"state"`
 }
 type project struct {
+	name    string
+	j       *journal
 	tasks   []Task
 	events  []Event
 	revoked bool
@@ -75,7 +77,7 @@ func New(host string, tls bool, config io.Reader) (*Server, error) {
 	roles := map[string]bool{}
 	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
 		f := strings.Fields(line)
-		if len(f) != 3 || !projectName.MatchString(f[0]) || (f[1] != "operator" && f[1] != "viewer" && f[1] != "runner") || !tokenPattern.MatchString(f[2]) || s.keys[f[2]] != nil || roles[f[0]+"/"+f[1]] {
+		if len(f) != 3 || !projectName.MatchString(f[0]) || (f[1] != "operator" && f[1] != "viewer" && f[1] != "runner" && f[1] != "advisor" && f[1] != "automation-iac") || !tokenPattern.MatchString(f[2]) || s.keys[f[2]] != nil || roles[f[0]+"/"+f[1]] {
 			return nil, invalid
 		}
 		roles[f[0]+"/"+f[1]] = true
@@ -87,7 +89,11 @@ func New(host string, tls bool, config io.Reader) (*Server, error) {
 	return s, nil
 }
 func (p *project) record(now time.Time, id, role, state string) {
-	p.events = append(p.events, Event{now.UTC(), id, role, state})
+	e := Event{now.UTC(), id, role, state}
+	if p.j != nil {
+		p.j.append(p.name, e)
+	}
+	p.events = append(p.events, e)
 	if len(p.events) > 256 {
 		p.events = p.events[1:]
 	}
@@ -205,9 +211,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
+	if a.p.j != nil && a.p.j.failed {
+		s.mu.Unlock()
+		w.WriteHeader(503)
+		return
+	}
 	status, reply := s.route(a, parts[3], args, r.Header.Get("X-Request-ID"))
 	if status == 403 || status == 409 {
 		a.p.record(s.now(), "", a.role, "rejected")
+	}
+	if a.p.j != nil && a.p.j.failed {
+		status, reply = 503, nil
 	}
 	s.mu.Unlock()
 	w.WriteHeader(status)
@@ -225,7 +239,8 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 		return encode(map[string]any{"tasks": p.tasks, "audit": p.events})
 	}
 	runner := op == "claim" || op == "finish"
-	if runner && (a.role != "runner" || p.revoked) || !runner && a.role != "operator" {
+	scoped := op == "submit" && len(args) == 1 && (a.role == "advisor" && args[0] == "triage" || a.role == "automation-iac" && args[0] == "iac")
+	if runner && (a.role != "runner" || p.revoked) || !runner && a.role != "operator" && !scoped {
 		return 403, nil
 	}
 	n := strings.Split(nonce, ".")
@@ -326,6 +341,7 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 			return 409, nil
 		}
 		p.revoked = true
+		p.record(now, "", a.role, "runner_revoked")
 		for i := range p.tasks {
 			t := &p.tasks[i]
 			if t.active() {
@@ -334,7 +350,7 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 				p.record(now, t.ID, a.role, t.State)
 			}
 		}
-		p.record(now, "", a.role, "runner_revoked")
+
 		return 204, nil
 	}
 	return 400, nil
@@ -350,6 +366,13 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, p *project, id s
 	for {
 		s.mu.Lock()
 		p.expire(s.now())
+		if p.j != nil && p.j.failed {
+			s.mu.Unlock()
+			if last == "" {
+				w.WriteHeader(503)
+			}
+			return
+		}
 		var t Task
 		if v := p.find(id); v != nil {
 			t = *v

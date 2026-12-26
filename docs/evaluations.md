@@ -200,3 +200,9 @@ Run `go test -run RegionalAgent ./cmd/opendevops` to check regional parity, appr
 ### Release evidence matrix
 
 Run `go test -run TestRegionalIncidentMatrix -v ./internal/analysis`. Nine synthetic cases cover failure, healthy state, nonmatching SHA, IAM refusal, missing topology, unavailable collection, changed observations, duplicate pipeline identity and ambiguous cluster. The priority is a suggestion for what to check next. Each suggestion references its exact source and state. No test asserts actual service recovery or the accuracy of free-form generated prose.
+
+## Alert replay matrix
+
+Run `go test -count=1 -v ./internal/analysis -run 'TestAlert(Matrix|Storm)'`. The matrix crosses six states (active, suppressed, expired, unknown, empty and duplicated), eight telemetry subsets and three scopes. The first 96 cases use matching or unrelated pods. Reserve the final 48 mixed-pod cases for regression evaluation (Loki from a different pod). All expectations are public. This split is not a blind benchmark. Empty input represents no active signals, without asserting system health.
+
+48 cases require exactly one incident and the expected next check. 96 require abstention. Every case rejects canary exposure and recovery wording. A separate 1000-row replay requires one incident and 999 duplicates. No model, tools, paid services or mutation paths run in this analysis test. Measure time separately from compilation. Model cost, unsupported claims and operator outcomes remain unmeasured.

@@ -670,7 +670,7 @@ GET /epoch returns a public per-process nonce. POST /v1/PROJECT/OP uses Content-
 | stream | operator or viewer | task ID, 15-second NDJSON window |
 | submit | operator | iac, ansible or triage |
 | cancel | operator | active task ID |
-| revoke | operator | empty, cancels pending work and disables this project's runner for the process lifetime |
+| revoke | operator | empty, cancels pending work and disables this project's runner until restart by default, across restarts with the same journal |
 | claim | runner | chosen action |
 | finish | runner | task ID, one-use lease, state, decimal count or advisory rule ID |
 
@@ -680,6 +680,24 @@ Limits include 60 authenticated requests per minute per identity, three streams 
 
 Copy the verified binary and separately protected access configuration to an isolated host. No registry is required. Keep the listener on loopback. If intentionally deploying on a private network use a literal host IP and port with --listen, --tls-cert and --tls-key. The server requires TLS 1.3 off loopback and rejects wildcard binds. Use an IP SAN certificate, restrict network access and trust the CA explicitly in the browser. Set --server https://IP:PORT and --ca FILE on the runner. Never disable certificate checks. Do not log request headers or bodies.
 
-Before upgrading, drain tasks and preserve the known-good binary, manifests, CA and protected configuration with their checksums. Back up server keys separately in a secret store. Reconcile revoked credentials before every restart or restore. In-memory revocation is lost on restart. Replace compromised digests in all retained configurations. Task history (64 tasks per project), replay windows and audit (256 events per project) are memory only and cannot be restored. This edition does not provide durable audit or high availability.
+Before upgrading, drain tasks and preserve the known-good binary, manifests, CA and protected configuration with their checksums. Back up server keys separately in a secret store. Reconcile revoked credentials before every restart or restore. In-memory revocation is lost on restart. Replace compromised digests in all retained configurations. Task history (64 tasks per project), replay windows and audit (256 events per project) are memory only and cannot be restored. These defaults apply without a journal. See the optional local journal below.
 
 Test the candidate on loopback with isolated credentials first. If startup or authorization fails, stop it and restore the verified previous binary and current reviewed access configuration. Check read-only history and a synthetic task before accepting work. The local smoke test `python scripts/test_task_upgrade.py PATH_TO_TRUSTED_BINARY` simulates a rejected configuration and restore using one build. Real cross-version migration and disconnected image registry delivery remain unverified.
+
+### Scoped alert replay and local monitoring
+
+Run `opendevops alerts < examples/cloud/alert-stream.json` in a shell with stdin redirection. Supply 1–60 ascending UTC observations for one namespace and one cluster (2 MiB total). Each observation embeds the Alertmanager v2 alerts array and optionally Prometheus up matrix, Loki error streams and Grafana annotations for the preceding five minutes. Use one cluster per source. Namespace and pod alone cannot distinguish clusters. Align source clocks. Raw snapshots may contain secrets and must stay private.
+
+For one live batch use `opendevops alerts --run --namespace demo --alertmanager https://alerts.example.org --prometheus https://metrics.example.org --grafana https://grafana.example.org --loki https://logs.example.org`. Remove optional endpoints as needed. Review destinations before typing yes. Use only authorized endpoints. OPENDEVOPS_ALERTMANAGER_TOKEN requires matching OPENDEVOPS_ALERTMANAGER_URL over HTTPS. One GET per configured origin entry, 40 seconds overall, 2 MiB per response, 100 telemetry results per source. At limit, treat evidence as incomplete. No notification or remediation is sent.
+
+For bounded local polling run `opendevops alerts --watch frame.json --every 10s --rounds 6`. Atomically replace the regular file with one observation object and a newer timestamp. Intervals range from 10 seconds to one hour, up to 60 polls. Equal timestamps are skipped. Ctrl-C stops the process. No scheduler is installed. Each process starts a fresh window.
+
+At most 1000 rows per observation and 256 groups per window. Fingerprints deduplicate within observations. Groups use cluster, alert name and service (pod fallback). Quiet marks repeats within ten minutes of the last non-quiet observation. Group IDs are local to the window. Counts support next checks only. Missing or expired alerts never establish recovery.
+
+### Task roles and optional local journal
+
+In addition to viewer, operator and runner, configure advisor for triage submissions only or automation-iac for iac submissions only. Both can read project history and streams. Neither can cancel, revoke or claim. Only offline analysis is available. A signed-in operator request is not independent approval for infrastructure changes.
+
+Use `opendevops tasks serve --journal /absolute/private/audit.log --init-journal` with the normal accounts on stdin once. Use a native absolute path on Windows. On restart omit --init-journal and keep the same protected path and project names. Restrict the directory to the service account. The append-only application log records project, UTC, role, task ID and state. The broker syncs events before acknowledgement, restores the last 256 events per project and preserves runner revocation. Tasks and leases are never resumed. A missing log, invalid record or existing lock prevents startup. After an abrupt exit verify no broker is running and inspect the log before removing a stale .lock sidecar.
+
+At 8 MiB or on write failure stop service, preserve evidence and reconcile revocations before recovery. The broker rejects further task operations after a failed append. Monitor size proactively. Checksums detect accidental changes but cannot prevent privileged rewrites or removal of complete trailing records. Protect backups separately. No automated rotation, immutable storage or HA is provided.

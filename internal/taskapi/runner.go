@@ -22,6 +22,9 @@ import (
 )
 
 func Serve(ctx context.Context, addr, cert, key string, config io.Reader, out io.Writer) error {
+	return ServeJournal(ctx, addr, cert, key, config, out, "", false)
+}
+func ServeJournal(ctx context.Context, addr, cert, key string, config io.Reader, out io.Writer, path string, create bool) error {
 	host, _, err := net.SplitHostPort(addr)
 	ip := net.ParseIP(host)
 	if err != nil || ip == nil || ip.IsUnspecified() || !ip.IsLoopback() && cert == "" || (cert == "") != (key == "") {
@@ -30,6 +33,15 @@ func Serve(ctx context.Context, addr, cert, key string, config io.Reader, out io
 	s, err := New(addr, cert != "", config)
 	if err != nil {
 		return err
+	}
+	if path != "" {
+		j, e := s.attach(path, create)
+		if e != nil {
+			return invalid
+		}
+		defer func() { s.mu.Lock(); defer s.mu.Unlock(); j.close() }()
+	} else if create {
+		return invalid
 	}
 	var pair tls.Certificate
 	if cert != "" {

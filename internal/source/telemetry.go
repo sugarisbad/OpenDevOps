@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -85,6 +86,9 @@ func Telemetry(ctx context.Context, kind, base, namespace string, start, end tim
 	q := url.Values{"limit": {strconv.Itoa(maxResults)}}
 	selector := `{namespace="` + namespace + `",pod!=""}`
 	switch kind {
+	case "alertmanager":
+		path = "/api/v2/alerts"
+		q = url.Values{"filter": {`namespace="` + namespace + `"`}}
 	case "prometheus":
 		path = "/api/v1/query_range"
 		q.Set("query", "up"+selector)
@@ -113,7 +117,17 @@ func Telemetry(ctx context.Context, kind, base, namespace string, start, end tim
 	if err != nil {
 		return "", errors.New("invalid telemetry request")
 	}
-	token, err := config.ServiceToken(kind, base)
+	var token string
+	if kind == "alertmanager" {
+		if os.Getenv("OPENDEVOPS_ALERTMANAGER_TOKEN") != "" {
+			if base != os.Getenv("OPENDEVOPS_ALERTMANAGER_URL") || !strings.HasPrefix(base, "https://") {
+				return "", errors.New("invalid alertmanager credential scope")
+			}
+			token = os.Getenv("OPENDEVOPS_ALERTMANAGER_TOKEN")
+		}
+	} else {
+		token, err = config.ServiceToken(kind, base)
+	}
 	if err != nil {
 		return "", err
 	}

@@ -57,6 +57,7 @@ Usage:
   opendevops observe --kubeconfig ABS --context NAME --namespace NS --name NAME --admin-secret NAME
       [--slack-secret NAME] [--telegram-secret NAME --telegram-chat-id ID] [--run] [--json]
   opendevops ansible-check < recap.json
+  opendevops alerts < frames.json | alerts --help
   opendevops tasks serve | runner
   opendevops image-check < image.json
   opendevops selectel-check (--project UUID --cluster UUID | --domain HOST --bucket NAME --url ROOT)
@@ -178,6 +179,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		return runRecap(args[1:], in, out, stderr)
 	case "selectel-check", "image-check", "yc-check", "vkcs-check":
 		return runEvidenceCheck(ctx, cmd, args[1:], in, out, stderr)
+	case "alerts":
+		return runAlerts(ctx, args[1:], in, out, stderr)
 	case "iac-check":
 		return runIaCCheck(ctx, args[1:], in, out, stderr)
 	case "runtime-check":
