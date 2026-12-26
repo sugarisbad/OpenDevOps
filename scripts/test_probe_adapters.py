@@ -44,6 +44,7 @@ def exercise(root,binary,run,post,wait,env,node,digest):
             exact(job["lab"],view)
             approval=[job["id"],job["action"],job["input"],job["actor"]]
             post("operator","approve",approval,403)
+            post("approver","approve",[job["id"],job["action"],sha(b"altered render"),job["actor"]],409)
             post("approver","approve",approval)
             take=[job["id"],job["input"],state]
             post("runner","lab-take",take[:2]+[sha(b"drift")],409)
@@ -66,6 +67,9 @@ def exercise(root,binary,run,post,wait,env,node,digest):
             print("PASS",adapter,operation,"revision",newrev,"one-use approval and post-state")
         assert any(r["id"]==incident for r in post("operator","incidents",[])["records"])
 
+    # Keep Helm history in ConfigMaps. No Secret objects in the lab.
+    os.environ["HELM_DRIVER"]="configmap"
+    os.environ["HELM_NO_PLUGINS"]="1"
     namespace="od-helm"
     k=["kubectl","--context","kind-opendevops-observe","-n",namespace]
     scope=json.loads(run(*k,"create","namespace",namespace,"-o","json"))["metadata"]["uid"]
@@ -173,6 +177,9 @@ def exercise(root,binary,run,post,wait,env,node,digest):
     incident=remember(helm_verify(8081))
     cycle("helm",scope,identity,incident,helm_read,helm_prepare,helm_apply,helm_verify)
 
+    exact(run(*k,"get","secrets","-o","name"),b"")
+    print("PASS Helm configmap history, zero lab Secrets")
+
     # A fresh project with no networks, mounts, plugins or host environment.
     workspace=root/"compose-probe"
     workspace.mkdir()
@@ -242,7 +249,7 @@ def exercise(root,binary,run,post,wait,env,node,digest):
         assert metrics[:3]==[b"HTTP",b"200",b"probe_health_requests_total"] and int(metrics[3])>=1
         print("PASS Compose",item["State"]["Health"]["Status"],"HTTP 200 requests",int(metrics[3]))
 
-    for forbidden in ({"privileged":True},{"volumes":["/:/host"]},{"secrets":["token"]},{"post_start":[{"command":"denied"}]}):
+    for forbidden in ({"network_mode":"host"},{"command":["denied"]},{"privileged":True},{"volumes":["/:/host"]},{"secrets":["token"]},{"post_start":[{"command":"denied"}]}):
         rejected=json.loads(compose_source(8080))
         rejected["services"]["api"].update(forbidden)
         try:

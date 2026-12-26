@@ -30,6 +30,8 @@ Record commit and job links per milestone. Require clean vet, tests, race, nativ
 - Stage 2 storage ec2a77d and connected history. Verified local restart across CLI processes, four scope axes, concurrency, retention, migration, tamper and conflict rejection, API nonce and role checks, Chrome RU/EN and disconnect clearing. Stage 3 follows below.
 - Stage 3 kind pilot implemented from e0dd2fc. Local broker negatives and RU/EN Chrome approval exercised. Require successful Observe jobs on both architectures for the final revision. The first run saw an empty EndpointSlice during reversal. The new check waits for a matching replacement Pod and explicit negative readiness. [Both native kind runs at c79bc6b](https://github.com/sugarisbad/OpenDevOps/actions/runs/52019057347) verified HTTP 200, a counter of 2 and separately approved reversal. Memory now serializes local contenders before acquiring its interprocess lock.
 
+- Stage 3 extensions at 01ae03d and 6613aeb add isolated Helm and Compose cycles. See the [first combined integration run](https://github.com/sugarisbad/OpenDevOps/actions/runs/52021165108). Require the same checks after switching Helm history to ConfigMaps.
+
 ## Stage 1 operator guide
 
 Build from this branch with Go 1.26+. The stable binary and public app still identify as 2.9.0. Use a local build to try the new command.
@@ -97,13 +99,23 @@ Only [the test harness](../scripts/test_kind_probe.py) executes a patch. It requ
 4. Verify observed generation, readiness, HTTP 200 and a positive application request counter. Reject changes to the post-state. A separate rollback proposal requires the previously verified post-state digest and incident. Verify the replacement Pod's failure event and explicit unready EndpointSlice. Empty endpoints are inconclusive. Preserve broker audit events and correlate via task and incident ID. Do not mark the memory entry resolved automatically.
 5. Negative cases cover wrong namespace/UID, stale snapshot, conflict, initiator self-approval, cancellation, expiry, uncertain completion and replay. Run `go test ./internal/taskapi -run TestLabScope` and the branch Observe integration workflow. The lab is single-run and approvals do not survive a broker restart.
 
+### Helm and Compose lab adapters
+
+Only the [disposable harness](../scripts/test_probe_adapters.py) owns these executors. Never pass project charts, Compose files or production credentials. The [kind driver](../scripts/test_kind_probe.py) checks runner, namespace creation, context and API port before starting. The three roles are test identities controlled by CI. The connected task panel displays direction, actor, deadline, source and render hashes, revision, incident, target fingerprint and exact port change in both languages.
+
+The command `opendevops agent lab-adapter < evidence.json` projects an untrusted JSON string array locally. In order, supply repair or rollback, scope UUID, object UUID, resource version, state SHA-256, remembered incident ID, helm or compose, revision, source SHA-256 and render SHA-256. The broker reconstructs this fixed shape on proposal. Neither the projection nor an approval authorizes an external executor. The fixture computes evidence itself and compares the broker response with its own plan. It rechecks before and after one-use consumption. A failed postcheck is uncertain and never causes automatic reversal.
+
+- **Helm.** A fresh od-helm namespace, release api, generated chart with exactly one Deployment. No hooks, dependencies, plugins, supplied values or Secret payloads. Helm uses ConfigMaps in this test namespace. Require exact rendered object, server dry-run, current manifest, namespace UID, Deployment UID, resourceVersion and Helm revision. An upgrade fixes only the probe port. A second separately approved upgrade restores the original chart value. Check HTTP and the application's request counter after repair and an actual replacement Pod failure event on reversal.
+- **Compose.** Fresh odcompose project and random scope labels. Feed exact JSON by stdin. No external network, environment interpolation, host mounts, privileged mode, builds, pulls or user commands. The locally built image ID and live container fingerprint are checked. Revision is the fixture's monotonic counter. Validate normalized config and Compose dry-run. Recreate only api with the fixed healthcheck argument. Require Docker healthy and an in-container HTTP and counter check. Reversal deliberately restores unhealthy while the application can still answer HTTP.
+- **Limits.** Helm and Compose CLIs lack an atomic compare-and-swap across all affected resources. Only run these in an exclusive lab with one writer. History is scoped to this disposable broker and correlated by remembered incident ID. Synthetic local metrics are not a production SLO. No production executor or arbitrary manifest support.
+
+В одноразовой лаборатории проверяются только заданные параметры проб. Веб-панель показывает ревизию, хеши и направление изменения. Отдельное согласование обратной операции обязательно. Доступа к рабочей инфраструктуре эти команды не дают.
+
 ### Next isolated adapter tests
 
-- Helm — render an allowlisted local chart at two pinned revisions. Compare only the probe path. Guard the release revision and rendered digest. Rehearse a separate reversal with hooks disabled.
-- Docker Compose — one disposable project with a pinned local image. Reject host mounts, privileged mode and external networks. Validate config, service health and container identity before a separately approved recreation.
 - Terraform/OpenTofu — use a pinned local provider, offline lockfile and local state. Permit one fixture attribute change only. Reject replacement, delete, changed serial or lineage. Bind any future apply to exact saved plan bytes.
 - Ansible — localhost-only inventory in a disposable filesystem. Allow one reviewed file module task. Require lint, check and diff, reject dynamic includes, shell, plugins and delegation. Check idempotence and independently approve restore.
 
-These are pending adapter-specific tests. Kubernetes results do not count as their acceptance evidence.
+Terraform/OpenTofu and Ansible remain pending and require separate execution evidence.
 
 В панели согласования показаны точный объект, направление, порт, UID, версия и хеш снимка. Запись расследования служит только для сопоставления. Откат требует нового согласования. Изменение доступно исключительно тестовому сценарию в одноразовом кластере.
