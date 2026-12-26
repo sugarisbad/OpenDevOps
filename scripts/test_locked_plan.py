@@ -9,7 +9,12 @@ import tempfile
 import zipfile
 
 ROOT = Path("/lab")
-PROVIDER = "7b8434212eef0f8c83f5a90c6d76feaf850f6502b61b53c329e85b3b281cba34"
+PROVIDERS = {
+    "terraform": ("registry.terraform.io/hashicorp/random",
+                  "7b8434212eef0f8c83f5a90c6d76feaf850f6502b61b53c329e85b3b281cba34"),
+    "tofu": ("registry.opentofu.org/hashicorp/random",
+             "9b0ac4c1d8e36a86b59ced94fa517ae9b015b1d044b3455465cc6f0eab70915d"),
+}
 TOOLS = {
     "terraform": "1eaed12ca41fcfe094da3d76a7e9aa0639ad3409c43be0103ee9f5a1ff4b7437",
     "tofu": "15b7bed76420b50da3e121769c43341df8cd57d751ca14e6dbe9c850124c6dac",
@@ -33,11 +38,11 @@ def exercise(tool, checksum, work):
     with zipfile.ZipFile(io.BytesIO(archive(tool + ".zip", checksum))) as package:
         exe.write_bytes(package.read(tool))
     exe.chmod(0o500)
-    provider = "registry.terraform.io/hashicorp/random"
+    provider, provider_sha = PROVIDERS[tool]
     mirror = work / "mirror"
     registry = mirror / provider
     registry.mkdir(parents=True)
-    (registry / "terraform-provider-random_3.7.2_linux_amd64.zip").write_bytes(archive("provider.zip", PROVIDER))
+    (registry / "terraform-provider-random_3.7.2_linux_amd64.zip").write_bytes(archive(tool + "-provider.zip", provider_sha))
     config = work / "tools.rc"
     config.write_text('provider_installation {\n filesystem_mirror {\n path = "' + str(mirror) + '"\n }\n}\n')
     env = {"HOME": str(work), "TF_CLI_CONFIG_FILE": str(config), "CHECKPOINT_DISABLE": "1",
@@ -48,7 +53,7 @@ def exercise(tool, checksum, work):
   }
   required_providers {
     random = {
-      source  = "registry.terraform.io/hashicorp/random"
+      source  = "PROVIDER_ADDRESS"
       version = "= 3.7.2"
     }
   }
@@ -56,7 +61,7 @@ def exercise(tool, checksum, work):
 resource "random_id" "sandbox" {
   byte_length = 4
 }
-''')
+'''.replace('PROVIDER_ADDRESS', provider))
     state = work / "sandbox.tfstate"
     initial = dict(version=4, terraform_version="1.0.0", serial=7,
                    lineage="11111111-2222-4333-8444-555555555555", outputs={}, resources=[])
@@ -78,12 +83,12 @@ resource "random_id" "sandbox" {
     init = ("init", "-input=false", "-no-color", "-lockfile=readonly")
     lock.write_text(lockfile("0"*64))
     run(*init, fail=True)
-    lock.write_text(lockfile(PROVIDER))
+    lock.write_text(lockfile(provider_sha))
     # The verified zip authenticates installation. Validation subsequently
     # hashes the unpacked directory and needs the engine-generated h1 entry.
     run("init", "-input=false", "-no-color")
     approved_lock = lock.read_bytes()
-    assert b"h1:" in approved_lock and PROVIDER.encode() in approved_lock
+    assert b"h1:" in approved_lock and provider_sha.encode() in approved_lock
     run(*init)
     run("validate", "-no-color")
     run("plan", "-input=false", "-refresh=false", "-no-color", "-out=review.bin")

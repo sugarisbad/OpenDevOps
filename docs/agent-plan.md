@@ -107,6 +107,8 @@ Repeat on the branch SHA. [Observe suite](../scripts/test-observe.py) exercises 
 
 - Require [isolated provider checks](../scripts/test_locked_plan.py) for both engines, negative lock verification, state serial and lineage binding, and no apply. [Linux CI](../.github/workflows/ci.yml) also verifies a local disposable Ed25519 signature and rejects changed checksums and binaries before the upgrade rehearsal. A test key cannot establish release authenticity.
 
+- [3a12060 macOS](https://github.com/sugarisbad/OpenDevOps/actions/runs/51991325808/job/160750019621) passed. Linux confirmed the Terraform fixture but OpenTofu rejected a shared Terraform registry address under read-only initialization. A Windows reproduction with the official OpenTofu release of random 3.7.2 and native registry address passed initialization, validate, plan, show and fingerprint. Require both native provider packages to pass in isolated CI.
+
 ### Approval security review
 
 - [Browser exercise](../scripts/test_web_cli.mjs) uses a scoped plan, independent file selection, changed file and state refusal, masked values, a real runner and cancellation. [CLI exercise](../scripts/test_task_audit.py) rejects stale local state before the lease. [Operator instructions](manual.md#local-approval-evidence).

@@ -99,7 +99,8 @@ jobs:
           fetch() { curl --proto '=https' --max-filesize 120000000 --max-time 100 -fsSL "$1" -o "$2"; }
           fetch https://releases.hashicorp.com/terraform/1.12.2/terraform_1.12.2_linux_amd64.zip terraform.zip
           fetch https://github.com/opentofu/opentofu/releases/download/v1.10.6/tofu_1.10.6_linux_amd64.zip tofu.zip
-          fetch https://releases.hashicorp.com/terraform-provider-random/3.7.2/terraform-provider-random_3.7.2_linux_amd64.zip provider.zip
+          fetch https://releases.hashicorp.com/terraform-provider-random/3.7.2/terraform-provider-random_3.7.2_linux_amd64.zip terraform-provider.zip
+          fetch https://github.com/opentofu/terraform-provider-random/releases/download/v3.7.2/terraform-provider-random_3.7.2_linux_amd64.zip tofu-provider.zip
           chmod 644 ./*.zip check.py
           docker run --rm --network none --read-only --user 65532:65532 --security-opt no-new-privileges \
             --cap-drop ALL --pids-limit 128 --memory 2g --tmpfs /tmp:rw,exec,nosuid,nodev,size=900m \
