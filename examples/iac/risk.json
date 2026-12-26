@@ -1,0 +1,73 @@
+{
+  "plan": {
+    "format_version": "1.2",
+    "resource_changes": [
+      {
+        "address": "module.api.example.web",
+        "module_address": "module.api",
+        "change": {
+          "actions": [
+            "create",
+            "delete"
+          ],
+          "before": {
+            "value": "SECRET_CANARY"
+          }
+        }
+      },
+      {
+        "address": "example.old",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "value": "SECRET_CANARY"
+          }
+        }
+      }
+    ],
+    "resource_drift": [
+      {
+        "address": "example.old",
+        "change": {
+          "actions": [
+            "update"
+          ],
+          "before": {
+            "value": "SECRET_CANARY"
+          }
+        }
+      }
+    ]
+  },
+  "baseline": {
+    "format_version": "1.2",
+    "resource_changes": [
+      {
+        "address": "module.api.example.web",
+        "module_address": "module.api",
+        "change": {
+          "actions": [
+            "delete",
+            "create"
+          ],
+          "before": {
+            "value": "SECRET_CANARY"
+          }
+        }
+      },
+      {
+        "address": "example.old",
+        "change": {
+          "actions": [
+            "delete"
+          ],
+          "before": {
+            "value": "SECRET_CANARY"
+          }
+        }
+      }
+    ]
+  }
+}

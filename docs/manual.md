@@ -618,3 +618,19 @@ Linux samples accept raw stdout of one check at a time. For remote use, append `
 | certificate | openssl x509 -noout -enddate output in GMT | --target demo.crt |
 
 Memory below 10 percent available is flagged. The certificate check accepts only .crt or .pem basenames under /etc/ssl/certs and evaluates the first certificate against the local clock with a 30-day warning window. It does not verify a remote TLS endpoint or chain. Missing PSI, non-systemd hosts, inaccessible files, unsupported /usr/bin paths and nonstandard OpenSSL output can prevent a reading. Astra Linux, ALT and RED OS each require independent test runs before claiming support.
+
+## IaC and Ansible review
+
+Use stdin for these local checks. Limit input to 2 MiB. Exit 0 means no blocking rule matched, 1 means review required and 2 means invalid input or tool failure. No result authorizes apply. Keep original exports private, including show JSON with sensitive values and Ansible results. Only aggregate evidence is printed.
+
+### Saved-plan risk
+
+Run `opendevops iac-check < examples/iac/risk.json` or `Get-Content -Raw examples/iac/risk.json | opendevops iac-check`. Supply Terraform or OpenTofu show JSON from a saved plan (format 1.x) or a [pair](../examples/iac/risk.json) with plan and baseline. The baseline must come from a separately reviewed plan for the same scope. The tool cannot authenticate it or verify state freshness. Use the raw plan without a baseline for a stricter check.
+
+A delete, replacement in either order or forget requires an identical ordered action list for the same resource address and deposed key in the baseline. Every unmatched destructive operation and each reported resource drift entry blocks the check. Module groups are returned in order of first occurrence, without addresses. The check covers resource actions, not field-level changes, output changes or provider behavior. Incomplete, errored, deferred, ambiguous duplicate-key and unknown-action inputs are rejected. Empty resource_changes arrays are allowed. Case-insensitive duplicate detection can reject case-distinct user keys.
+
+For a disposable local tool test use `opendevops iac-check --local-tool ABSOLUTE_PATH --sha256 TRUSTED_LOWERCASE_SHA256 --replicas 2`. Use a trusted Terraform or tofu executable and an independently verified digest. Only a generated terraform_data resource with numeric input is supported. A private copy of the pinned executable runs fmt -check, validate, plan with refresh disabled, then show -json on the saved plan. No project files, external providers, remote state or apply are used. The temporary directory is removed on return. This checks the local toolchain only.
+
+### Inventory and recap
+
+Run `opendevops ansible-check < examples/ansible/recap.json` with an [inventory and check pair](../examples/ansible/recap.json). Provide already exported ansible-inventory --list groups with hosts arrays scoped to the expected targets and ansible.posix.json results under check. Task failures, unreachable results, failed recap counters or missing inventory hosts block the check. Unexpected hosts and incomplete counters invalidate it. Diff records are counted without showing content. Host aliases must match exactly. This does not run inventory plugins or playbooks or establish that a supplied result came from check mode.
