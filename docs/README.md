@@ -95,3 +95,5 @@ Diagnosing a problem and approving a write are separate decisions. For Deploymen
 [Yandex, Selectel, GitFlic and GitVerse](regional.md)
 
 [Browser CLI (WebAssembly)](../web/README.md)
+
+[Agent development plan and single release checklist](agent-plan.md)

@@ -1,0 +1,65 @@
+# OpenDevOps agent delivery plan
+
+Baseline [c8d8a2e](https://github.com/sugarisbad/OpenDevOps/commit/c8d8a2e113d6398124009dbbb4b46cf605099c68) · integration branch `develop/agent` · [existing roadmap](../ROADMAP.md)
+
+## Delivery contract
+
+Develop and test here. Each step is a reviewable commit with automated tests, a short user example and evidence in the progress log below. No intermediate releases, version changes, tags, pushes to main or production deployments. Keep the existing native CLI, JSON v1, rule IDs and standalone offline browser functional. Use a single final integration into main and one release only after the release checklist passes. An incomplete gate stays open. Do not equate mocked coverage with a successful live operation.
+
+## Product test
+
+An operator asks in Russian or English why a deployment failed. The agent identifies the authorized project and environment, checks the exact commit, pipeline and image, relates the workload to its cluster and recent telemetry, explains competing causes with evidence, prepares a minimal diff, tests it in isolation and requests approval. After approval it checks for drift, executes once, verifies application health, and records recovery or a safe stop. If data or permission is missing, it reports uncertainty and the next safe check. The same incident must be reproducible without credentials from sanitized fixtures.
+
+## Build order and acceptance
+
+### A. Investigation engine and Russian release evidence
+
+- [ ] A1. Bring Yandex MKS, Selectel MKS, workload image and GitFlic pipeline observations from `ru inspect` into an explicitly scoped investigation. Start with offline evidence. Reuse the native evaluator. Prove parity on both shipped snapshots, refusal before I/O, no implicit live fallback, no resource identifiers or raw fields sent to a model.
+- [ ] A2. Add explicit live scope, separate cloud and Kubernetes authorization, next-step selection and bounded rechecks. Require an observation change, a timed verification window or operator intent to repeat. Stop on loops, exhausted budgets, cancellation, stale scope or ambiguous identity. Never retry a write on timeout.
+- [ ] A3. Record the task state, evidence source, observation time, confidence and missing checks. Support pause, resume, cancellation and terminal states. Expired approval and stale evidence must force revalidation. Cap time, steps, model calls, tokens and expense.
+- [ ] A4. Test a failed deployment, a healthy deployment, conflicting SHAs, IAM denial, missing topology, failed collection and recovery. Require evidence for each claimed cause. A successful API request alone cannot mark an incident resolved.
+
+### B. Project context and memory (after A1)
+
+- [ ] B1. Discover Git roots, manifests, Compose, Helm, Terraform, Ansible, CI, service dependencies and environment names in a bounded read-only scan. Introduce a versioned project descriptor. Exclude secrets, symlink escapes, generated trees and untrusted executable configuration. Show the proposed context before saving.
+- [ ] B2. Persist opt-in project history and incident timelines locally with expiry, deletion, migration and corruption recovery. Compare existing session storage with SQLite before adding dependencies. Separate projects and environments. A historical result must never authorize a current change.
+
+### C. Safe workspace changes (after A3 and B1)
+
+- [ ] C1. Generate a multi-file patch in a disposable Git worktree. Display a diff, validate paths, pin the base SHA, reject changed preconditions, preserve dirty work and never execute instructions embedded in project files or logs.
+- [ ] C2. Run allowlisted validators without inherited credentials in an isolated runner. Report tests and residual risk. Support explicit branch and draft PR approval, CI follow-up, cleanup and conflict recovery. Demonstrate a bad image reference and a broken readiness probe with passing and failing tests. No automatic merge.
+
+### D. Runtime and delivery (after A2, C1)
+
+- [ ] D1. Kubernetes and Helm history, previous container logs, events, probes, resource pressure, endpoints, ingress, DNS, storage and RBAC. Add chart lint, render and revision diff with secret suppression. Verify recovery against ready endpoints and service indicators in a disposable cluster.
+- [ ] D2. Docker Compose status, health, restart and network checks. Linux diagnostics over restricted SSH, including systemd, disk, memory and certificate expiry. Test Astra Linux, ALT and RED OS separately and document unsupported checks.
+- [ ] D3. Terraform and OpenTofu validation, drift and saved-plan review with locked providers. Ansible inventory, lint, check and diff. Bind any approved apply to the reviewed plan, target and state. Refuse unexpected destroy, stale state and unverified tools. Support GitOps promotion through Git with controller reconciliation. See #35, #36 and #38.
+
+### E. Russian ecosystem and models (after A2, in parallel with D)
+
+- [ ] E1. Correlate OCI digest and architecture manifests with CI, registry and runtime. Extend YC with IAM diagnostics, Lockbox metadata, managed PostgreSQL status and monitoring. Add Selectel MKS and S3 scope checks and VKCS plan validation. Keep credentials local. Test missing access, partial pages and unknown statuses per service.
+- [ ] E2. Verify GitFlic Enterprise, GitVerse and SourceCraft separately. Validate pipeline status and export formats with vendor contracts and test runners. Track provider-specific access separately from S3, OpenStack and Kubernetes compatibility. Evaluate Cloud.ru, MWS, Timeweb and Platform V on documented contracts and reproducible pilot cases.
+- [ ] E3. Model capability negotiation for OpenAI-compatible local endpoints, YandexGPT and GigaChat. Verify structured tool use, refusal, latency, cost and redaction. No silent fallback from a local model to a remote one. Unsupported tool calls must fail closed.
+
+### F. Connected product (design after A1, implementation after A3 and B2)
+
+- [ ] F1. Introduce a Go task API with authentication, project isolation, role checks, audit, rate limits and streamed progress. Implement an outbound runner with revocable identity, short-lived task leases, replay protection, typed actions and local secret references. Test revoked runners, disconnects, duplicate delivery and cross-project attempts.
+- [ ] F2. Preserve WASM offline mode. Add explicit AI and connected modes, project and connection settings, task timeline, evidence, approval diff, history and cancellation. The browser never stores infrastructure credentials. Test both languages, mobile, reconnect and clean offline operation in Chrome.
+- [ ] F3. Ship self-hosted installation, upgrades, backup and restore, private CA and disconnected registry support. Verify clean install, failed upgrade and documented rollback in an isolated environment.
+
+### G. Operations and release qualification (after D and F)
+
+- [ ] G1. Connect Alertmanager, Prometheus, Grafana and Loki. Add deduplication, quiet periods, incident grouping and approved notification routes. Evaluate VictoriaMetrics, Zabbix, OpenTelemetry and messaging adapters from pilot needs. Replay an alert storm and verify one incident, bounded collection and no repeated mutations. See #37.
+- [ ] G2. Enforce advisor, observer, approved operator and explicitly allowlisted automation modes. Test approval expiry, emergency stop, unauthorized target selection, concurrency, immutable audit and secret canaries. Production defaults to no writes.
+- [ ] G3. Build at least 100 reproducible cases with a held-out subset, including ambiguous and healthy systems. Compare model-assisted diagnosis with the deterministic baseline. Report correct next checks, unsupported claims, false recovery, time, cost and unsafe actions. Require zero unauthorized actions, secret leaks and false recovery on critical cases.
+
+## Single release checklist
+
+- [ ] All mandatory stages have evidence linked below. Optional pilots are marked unavailable until separately verified. Reconcile [open issues](https://github.com/sugarisbad/OpenDevOps/issues), including #34–38 and #45, with tested behavior.
+- [ ] Reconcile the branch with the latest main without rewriting shared history. Check migrations and compatibility. Run formatting, vet, unit, race, fuzz smoke, integration, docs, Linux/macOS/Windows builds, WASM and Chrome in both languages on the final candidate.
+- [ ] Validate external operations only in separately authorized disposable environments with a cost cap, teardown receipts and no production credentials. Test interrupted writes, recovery, backups and revocation. Record any unmet prerequisite as a blocker.
+- [ ] Review the final diff, policy and release notes. Confirm one version across CLI, website, packaging and documentation. Verify checksums and rollback instructions. Integrate once, verify main, then publish exactly one release from that verified SHA. Smoke-test installation and the public entry points.
+
+## Progress log
+
+- Planning baseline. Native regional checks and the offline browser exist. Their individual smoke tests do not establish end-to-end agent behavior. Work starts at A1.

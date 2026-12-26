@@ -83,3 +83,5 @@ Use the [GitHub milestones](https://github.com/sugarisbad/OpenDevOps/milestones)
 - [ ] Publish a held-out comparison of rule-based and model-assisted next checks, including unsupported claims and token usage.
 
 Want to help? [Open an issue](https://github.com/sugarisbad/OpenDevOps/issues/new/choose) with a synthetic example and follow the [contribution guide](CONTRIBUTING.md).
+
+[Agent development plan and single release checklist](docs/agent-plan.md)
