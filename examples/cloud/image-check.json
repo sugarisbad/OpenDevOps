@@ -1,0 +1,9 @@
+{
+  "repository": "cr.yandex/demo/app",
+  "ci": "sha256:fb209a340bdb0efd15884af71fd2bb0556447ea344aa88e692f2855a6bf96d56",
+  "deployment": "cr.yandex/demo/app@sha256:fb209a340bdb0efd15884af71fd2bb0556447ea344aa88e692f2855a6bf96d56",
+  "runtime": "cr.yandex/demo/app@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "os": "linux",
+  "architecture": "amd64",
+  "manifest": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.index.v1+json\",\"manifests\":[{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":321,\"platform\":{\"os\":\"linux\",\"architecture\":\"amd64\"}}]}"
+}

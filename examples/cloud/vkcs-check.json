@@ -1,0 +1,19 @@
+{
+  "format_version": "1.2",
+  "resource_changes": [
+    {
+      "address": "vkcs_kubernetes_cluster_v2.demo",
+      "type": "vkcs_kubernetes_cluster_v2",
+      "provider_name": "registry.terraform.io/vk-cs/vkcs",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "after": {
+          "public_ip": true,
+          "loadbalancer_allowed_cidrs": []
+        }
+      }
+    }
+  ]
+}

@@ -101,3 +101,35 @@ opendevops chat --agent --provider offline --regional-snapshot examples/cloud/ru
 Pause at the collection boundary before any inference. Use a new file in a private directory. The one-hour comparison record holds hashes, counts and UTC collection time. It stores no approval, credentials, question, raw evidence or model response. Hashes are linkable. Keep the file private and delete it when finished. A checkpoint is an untrusted comparison hint, not a signed audit record. Resume requires explicit scope, a new question, fresh confirmation and fresh reads. The CLI rejects changed identity or expired records. It never trusts saved content to select tools. Collection time for snapshots is the read time, not the source event time.
 
 Each invocation runs at most five minutes, two live passes and four model calls. Lower the call limit with --regional-calls. Set --regional-output-tokens up to 3600. The agent reserves 900 generated tokens per request. The question is bounded to 16 KiB. The optional --regional-max-micros limit uses micro-USD. Set zero to prohibit all model requests or supply --regional-call-micros as a conservative cost ceiling per call including input. For example 10000 and 4000 allow two calls. The default monetary cap is unset. This is a local reservation based on your declared ceiling. Enforce an actual billing limit with the provider. The CLI cannot verify model pricing or meter remote invoices. Budget exhaustion keeps local observations and returns exit 2. Ctrl+C cancels the investigation. New invocations get new budgets.
+
+
+## Image and provider checks
+
+These independent commands return normalized JSON. Exit 0 indicates a positive match within the documented scope, 1 denotes unmatched or incomplete evidence and 2 denotes invalid or cancelled input. They never authorize changes. Only use trusted local credentials and review each network prompt. Production accounts were not used in tests.
+
+### OCI digest verification
+
+Use `opendevops image-check < examples/cloud/image-check.json` or pipe `Get-Content -Raw examples/cloud/image-check.json` to the command on PowerShell. The [example](../examples/cloud/image-check.json) carries the original manifest bytes as a JSON string. The 2 MiB input limit includes escaping. Reformatting those bytes changes the digest. Supply the CI digest, exact pinned Deployment image and matching container imageID from the same workload and rollout. The operator establishes that association. The tool does not attest the build or read the workload itself.
+
+For an anonymous [OCI manifest GET](https://github.com/opencontainers/distribution-spec/blob/main/spec.md) use `opendevops image-check --run --repository cr.yandex/REGISTRY/IMAGE --ci DIGEST --deployment REPO@DIGEST --runtime REPO@CHILD_DIGEST --os linux --arch amd64` with actual lowercase repository values. Only cr.yandex, ghcr.io and registry-1.docker.io are supported. No credentials, redirect following, tag resolution, token exchange or layer downloads. Private registries can return unauthorized. Use offline evidence in that case.
+
+A match requires the SHA-256 of the returned index bytes to match CI, a matching Deployment pin, exactly one [platform descriptor](https://github.com/opencontainers/image-spec/blob/main/image-index.md) including variant if specified, and the runtime image reference pinned to that descriptor. Bare config IDs, missing platforms, ambiguous descriptors and standalone image manifests cannot establish a full platform match. Child manifest content and signatures are not verified.
+
+### Yandex Cloud
+
+`opendevops yc-check --kind KIND --folder FOLDER_ID --id ID` reads one target using OPENDEVOPS_YC_IAM. For resource metadata both the returned ID and folder must match. Outputs exclude names, descriptions, labels, keys and payloads.
+
+| Kind | Contract and limits |
+|---|---|
+| service-account | [Get account](https://yandex.cloud/en/docs/iam/api-ref/ServiceAccount/get) verifies visibility only, without inferring effective roles |
+| lockbox | [Get secret metadata](https://yandex.cloud/en/docs/lockbox/api-ref/Secret/get) reports ACTIVE or INACTIVE and never requests a payload |
+| postgresql | [Get cluster](https://yandex.cloud/en/docs/managed-postgresql/api-ref/Cluster/get) requires RUNNING and ALIVE for success |
+| metric | [Monium metric names](https://github.com/yandex-cloud/docs/blob/master/en/monium/api-ref/MetricsMeta/listMetricNames.md) takes an exact metric name as ID, filters by folder and compares names locally. Index visibility says nothing about freshness or metric values |
+
+### Selectel and VK Cloud
+
+`opendevops selectel-check --project UUID --cluster UUID` uses the existing Selectel regional base URL and token. It checks the exact cluster ID and project_id from the [MKS v2 response](https://docs.selectel.ru/api/managed-kubernetes/). Use ru inspect for control plane and node groups.
+
+`opendevops selectel-check --domain HOST --bucket NAME --url ROOT` compares a credential-free bucket root with the exact regional S3 domain supplied from the trusted catalog using [Selectel addressing rules](https://docs.selectel.ru/s3/buckets/addressing-types/). Use simple lowercase DNS bucket labels. This is an offline URL check only. It cannot verify ownership, permissions or the catalog itself.
+
+`opendevops vkcs-check < examples/cloud/vkcs-check.json` adds a narrow check for [VKCS Kubernetes v2](https://github.com/vk-cs/terraform-provider-vkcs/blob/v0.19.1/docs/resources/kubernetes_cluster_v2.md) to [saved-plan review](manual.md#saved-plan-risk). The [example](../examples/cloud/vkcs-check.json) intentionally fails. Public API endpoints with an empty allowlist or a /0, unknown scope and destructive plan findings block the review. This cannot establish network reachability, validate a provider binary or prove that a nonempty CIDR set is sufficiently restrictive.

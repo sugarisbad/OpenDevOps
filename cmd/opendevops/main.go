@@ -57,6 +57,10 @@ Usage:
   opendevops observe --kubeconfig ABS --context NAME --namespace NS --name NAME --admin-secret NAME
       [--slack-secret NAME] [--telegram-secret NAME --telegram-chat-id ID] [--run] [--json]
   opendevops ansible-check < recap.json
+  opendevops image-check < image.json
+  opendevops selectel-check (--project UUID --cluster UUID | --domain HOST --bucket NAME --url ROOT)
+  opendevops yc-check --kind service-account|lockbox|postgresql|metric --folder ID --id ID
+  opendevops vkcs-check < plan.json
   opendevops iac-check [--local-tool ABS --sha256 HEX --replicas N]
   opendevops runtime-check --kind compose|service|disk|pressure|memory|certificate [--run ...]
   opendevops chart-check < charts.json
@@ -168,6 +172,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		return runObserve(ctx, args[1:], in, out, stderr)
 	case "ansible-check":
 		return runRecap(args[1:], in, out, stderr)
+	case "selectel-check", "image-check", "yc-check", "vkcs-check":
+		return runEvidenceCheck(ctx, cmd, args[1:], in, out, stderr)
 	case "iac-check":
 		return runIaCCheck(ctx, args[1:], in, out, stderr)
 	case "runtime-check":
