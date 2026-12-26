@@ -4,7 +4,7 @@ Baseline [c8d8a2e](https://github.com/sugarisbad/OpenDevOps/commit/c8d8a2e113d63
 
 ## Regional evidence update
 
-Owner decision supersedes earlier scheduling. Hosted tests are deferred and do not block development. They remain unverified. See the [regional support matrix](regional.md) for evidence by operation. MWS and Timeweb list collectors use local TLS contracts and offline snapshots. No production qualification or release approval follows from these tests.
+Owner decision supersedes earlier scheduling. Hosted tests are deferred and do not block development. They remain unverified. See the [regional support matrix](regional.md) for evidence by operation. Cloud.ru Evolution VM project checks reuse the saved-plan gate with synthetic JSON. MWS and Timeweb list collectors use local TLS contracts and offline snapshots. No production qualification or release approval follows from these tests.
 
 ## Delivery contract
 

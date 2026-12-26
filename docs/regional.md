@@ -163,6 +163,7 @@ Hosted tests are deferred by owner decision. No hosted service in this table is 
 
 | Platform | Evidence | Scope / Ограничение |
 |---|---|---|
+| Cloud.ru Evolution | fixture | Terraform VM plan only / no hosted API |
 | MWS Cloud Platform | contract | Managed Kubernetes reconciliation / состояние сверки ресурсов |
 | Timeweb Cloud | contract | Kubernetes inventory only / количество кластеров без оценки здоровья |
 | Yandex Cloud, Selectel | contract | MKS read / чтение MKS |
@@ -182,3 +183,13 @@ Add `--run` instead of redirection only to authorize a GET with a short-lived re
 Для сетевого запроса замените перенаправление на `--run`. Timeweb запрашивает **весь аккаунт** и фильтрует по числовому проекту локально. При отсутствии project_id сбор прекращается. MWS принимает простой идентификатор проекта и только путь metadata.id вида `mk8s/projects/demo/clusters/test`. Это ограничение импортёра требует проверки на реальном ответе. Состояние OK не гарантирует доступность приложения. Неизвестные состояния входят в unknown. Не публикуйте исходные выгрузки.
 
 Sources: [MWS ListMk8sClusters, OpenAPI 0.18.0](https://mws.ru/docs/cloud-platform/api/mk8s/operations/ListMk8sClusters.html), [Timeweb GetClusters](https://github.com/timeweb-cloud/sdk-go/blob/main/docs/KubernetesAPI.md#getclusters), [ClusterOut](https://github.com/timeweb-cloud/sdk-go/blob/main/docs/ClusterOut.md).
+
+### Cloud.ru Evolution VM review / Проверка ВМ
+
+~~~sh
+opendevops ru cloudru-plan 405d8375-3514-45ef-a649-92f41d709523 < examples/cloud/evolution-plan.json
+~~~
+
+The fixture replaces one VM and returns exit 1. Feed a complete saved plan exported by `terraform show -json PLAN` via stdin, up to 2 MiB. Treat that stream as secret. Exit 2 means invalid or unsupported input. Exit 0 means no destructive actions or drift detected by the existing plan gate. It grants no permission to apply. The source address in a plan is a claim, not binary provenance.
+
+Команда проверяет project_id ВМ до и после изменения по [официальному примеру Evolution](https://cloud.ru/docs/terraform-evolution/ug/topics/guides/vm_create_full). При неизвестном проекте, несовпадении или отсутствии ВМ возвращает 2. Для остальных ресурсов учитывается общий риск плана без подтверждения проекта. Пример возвращает 1 из-за замены ВМ. Это локальная проверка файла, без входа в Cloud.ru, запуска провайдера или apply.

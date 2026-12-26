@@ -66,7 +66,7 @@ type regionalCapability struct {
 
 var regionalCapabilities = []regionalCapability{
 	{"ru inspect --snapshot", "offline", "local JSON"},
-	{"ru fleet mws", "read", "contract only, project clusters"}, {"ru fleet timeweb", "read", "contract only, account list filtered locally"}, {"yandex", "read", "MKS cluster and node groups"},
+	{"ru fleet mws", "read", "contract only, project clusters"}, {"ru fleet timeweb", "read", "contract only, account list filtered locally"}, {"ru cloudru-plan", "offline", "fixture only, Evolution VM plan scope"}, {"yandex", "read", "MKS cluster and node groups"},
 	{"selectel", "read", "project-scoped MKS v2"},
 	{"kubectl", "read", "deployment, replica sets and pods"},
 	{"gitflic", "read", "Enterprise API v4 pipelines"},
@@ -82,11 +82,30 @@ var regionalCapabilities = []regionalCapability{
 
 func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | fleet mws|timeweb PROJECT [--run] | gitverse | triage --help | sourcecraft | sourcecraft-status | inspect --help")
+		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | cloudru-plan PROJECT | fleet mws|timeweb PROJECT [--run] | gitverse | triage --help | sourcecraft | sourcecraft-status | inspect --help")
 		return 0
 	}
 	fail := func(msg string) int { fmt.Fprintln(stderr, "opendevops ru:", msg); return 2 }
 	switch args[0] {
+	case "cloudru-plan":
+		if len(args) != 2 {
+			return fail("expected cloudru-plan PROJECT with terraform show -json on stdin")
+		}
+		b, e := io.ReadAll(io.LimitReader(in, (2<<20)+1))
+		if e != nil {
+			return fail("plan read failed")
+		}
+		report, e := analysis.ReviewEvolutionVMs(args[1], b)
+		if e != nil {
+			return fail("invalid or out-of-scope Evolution plan")
+		}
+		if json.NewEncoder(out).Encode(report) != nil {
+			return 2
+		}
+		if report.PlanBlocked {
+			return 1
+		}
+		return 0
 	case "fleet":
 		if len(args) != 3 && (len(args) != 4 || args[3] != "--run") {
 			return fail("expected fleet mws|timeweb PROJECT [--run], default reads a single JSON page from stdin")
