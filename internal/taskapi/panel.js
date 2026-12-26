@@ -151,12 +151,19 @@ function approvalControls(line,row){
  for(const el of [target,state,verify])if(el)el.oninput=()=>check(false)
  approve.onclick=()=>{if(!approve.disabled)check(true)}
 }
-let trace
+let trace,traceRequest
 $('trace').onclick=()=>perform(async()=>{
  const v=version
+ if(traceRequest){traceRequest.abort();traceRequest=null;drawReport();return}
+ const request=new AbortController()
+ traceRequest=request
  trace=null;drawReport()
- const data=await post('trace',[])
- if(v===version){trace=data;drawReport()}
+ try{
+ const data=await post('trace',[],request.signal)
+ if(v===version&&traceRequest===request)trace=data
+ }finally{
+ if(traceRequest===request){traceRequest=null;drawReport()}
+ }
 })
 let observation
 $('incidents').onclick=()=>perform(async()=>{
@@ -170,7 +177,7 @@ $('incidents').onclick=()=>perform(async()=>{
 })
 function drawReport(){
  $('trace').hidden=records.role!=='operator'
- $('trace').textContent=t('Trace release','Проверить цепочку релиза')
+ $('trace').textContent=traceRequest?t('Cancel trace','Отменить проверку'):t('Trace release','Проверить цепочку релиза')
  $('chain').hidden=!trace
  $('chain').textContent=trace?[t('Preview · offline export','Предпросмотр · локальная выгрузка'),trace.at,
  trace.state==='consistent'?t('Evidence agrees','Данные согласуются'):trace.state==='conflict'?t('Conflicting evidence','Противоречие в данных'):t('Incomplete evidence','Недостаточно данных'),
@@ -298,6 +305,7 @@ async function refresh(){
  render()
 }
 function reset(){
+ traceRequest?.abort();traceRequest=null
  trace=null
  $('past').hidden=true
  $('past').textContent=''

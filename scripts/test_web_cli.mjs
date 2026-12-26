@@ -289,6 +289,35 @@ try{
      await evaluate("document.querySelector('.labapprove').click();true")
      await until("document.querySelector('.labdiff')?.parentNode.textContent.includes('queued')")
      await click("disconnect")
+     {
+     // Fresh signed synthetic export in the isolated browser profile.
+     const snapshot=JSON.parse(await readFile("examples/cloud/release-check.json","utf8"))
+     const job={...snapshot.build,run:String(snapshot.build.run),issuer:"local-test"}
+     delete job.digest
+     const signedDigest="sha256:"+hash(artifact)
+     const scoped=JSON.parse(JSON.stringify(snapshot).replaceAll(snapshot.build.digest,signedDigest))
+     scoped.ci.pages[0].workflow_runs[0].status="success"
+     scoped.evidence.cluster.folderId="f".repeat(20)
+     scoped.evidence.cluster.secret="CANARY"
+     const {provider,cluster,context,namespace,deployment,container}=scoped.scope
+     const target={provider,cluster,context,namespace,deployment,container,owner:scoped.evidence.cluster.folderId,uid:"d",server:scoped.evidence.server}
+     for(const [name,obj] of Object.entries({"job.json":job,"expected.json":{...job,digest:signedDigest},"regional.json":target,"export.json":scoped,"inventory.json":[{nodeGroups:scoped.evidence.groups}]}))
+       await writeFile(join(dir,name),JSON.stringify(obj))
+     await writeFile(join(dir,"signed.json"),execFileSync(binary,["ru","sign-build","job.json","artifact"],{cwd:dir,windowsHide:true,input:pair.privateKey.export({type:"pkcs8",format:"pem"})}))
+     await login()
+     assert(await evaluate("(()=>{const b=document.querySelector('#trace');b.click();b.click();return document.querySelector('#chain').hidden})()"))
+     await click("trace")
+     await until("document.querySelector('#chain').textContent.includes('pods.image · ok') && document.querySelector('#chain').textContent.includes('build.provenance · ok')")
+     assert(await evaluate("!document.body.textContent.includes('CANARY')"))
+     await click("lang")
+     assert(await evaluate("document.querySelector('#chain').textContent.includes('Данные согласуются') || document.querySelector('#chain').textContent.includes('Evidence agrees')"))
+     await writeFile(join(dir,"regional.json"),JSON.stringify({...target,namespace:"other"}))
+     await click("trace")
+     await until("document.querySelector('#chain').textContent.includes('scope_mismatch')")
+     await click("disconnect")
+     assert(await evaluate("!document.querySelector('#chain').textContent"))
+     console.log("PASS signed offline operator trace, cancel, scope conflict and disconnect")
+     }
      console.log("PASS loopback tasks: post-report and degraded signals, collected signed Git fixture, replay refusal, RU/EN, local Deployment GET, mobile, masked diff, altered input/state refusal, runner, stream, history, reconnect, cancellation")
    }finally{proxy?.close();api.kill()}
  }
