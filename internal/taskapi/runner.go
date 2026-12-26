@@ -16,7 +16,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sugarisbad/OpenDevOps/v2/internal/advisor"
 	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
 )
 
 func Serve(ctx context.Context, addr, cert, key string, config io.Reader, out io.Writer) error {
@@ -96,6 +98,18 @@ func evaluate(kind string, b []byte) (string, int) {
 // RunOnce consumes one locally supplied observation for one explicitly chosen
 // action. No paths, credentials, executable code or input data arrive via API.
 func RunOnce(ctx context.Context, base, project, kind, ca, token string, in io.Reader) (string, error) {
+	return RunConfigured(ctx, base, project, kind, ca, token, in, "", "")
+}
+
+func RunConfigured(ctx context.Context, base, project, kind, ca, token string, in io.Reader, local, model string) (string, error) {
+	if kind == "triage" {
+		if config.ValidateLocalURL(local) != nil || model == "" {
+			return "", invalid
+		}
+	} else if local != "" || model != "" {
+		return "", invalid
+	}
+
 	u, e := url.Parse(base)
 	if e != nil || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Path != "" || !projectName.MatchString(project) || !action(kind) || !tokenPattern.MatchString(token) {
 		return "", invalid
@@ -163,9 +177,24 @@ func RunOnce(ctx context.Context, base, project, kind, ca, token string, in io.R
 		return "", invalid
 	}
 	result, count := evaluate(kind, b)
-	raw, status = post("finish", job.ID, job.Lease, result, strconv.Itoa(count))
+	value := strconv.Itoa(count)
+	priority := ""
+	if kind == "triage" {
+		aiCtx, stop := context.WithTimeout(ctx, 10*time.Second)
+		defer stop()
+		var ids []string
+		if len(b) <= 1024 && json.Unmarshal(b, &ids) == nil {
+			v, err := advisor.RankRules(aiCtx, "local", "", local, model, ids, func(string) bool { return true })
+			if err == nil && v.State == "advisory" {
+				result = "advisory"
+				value = v.Priority
+				priority = v.Priority
+			}
+		}
+	}
+	raw, status = post("finish", job.ID, job.Lease, result, value)
 	var ack Task
-	if status != 200 || json.Unmarshal(raw, &ack) != nil || ack.ID != job.ID || ack.Action != kind || ack.State != result || ack.Findings != count {
+	if status != 200 || json.Unmarshal(raw, &ack) != nil || ack.ID != job.ID || ack.Action != kind || ack.State != result || ack.Findings != count || ack.Priority != priority {
 		return "", invalid
 	}
 	return result, nil

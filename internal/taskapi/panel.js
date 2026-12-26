@@ -6,7 +6,7 @@ const t=(en,local)=>ru?local:en
 function labels(){
  document.documentElement.lang=ru?'ru':'en'
  for(const [id,en,local] of [
- ['lang','RU','EN'],['title','Connected checks','Подключённые проверки'],['hint','Same-origin task API. Only counts leave the runner. Never enter cloud credentials.','API на этом сервере. Исполнитель отправляет только счётчики. Не вводите облачные ключи.'],
+ ['ai','Local AI · priority','Локальный ИИ · приоритет'],['lang','RU','EN'],['title','Connected checks','Подключённые проверки'],['hint','Same-origin task API. Only counts or one rule ID leave the runner. Never enter cloud credentials.','API на этом сервере. Исполнитель отправляет только счётчики или код правила. Не вводите облачные ключи.'],
  ['pl','Project','Проект'],['tl','Task access token','Токен доступа к задачам'],['connect','Connect','Подключиться'],['disconnect','Disconnect','Отключиться'],['submit','Queue review','Поставить в очередь'],['reload','Refresh','Обновить'],['history','Task history','История задач'],['audit','Activity','Журнал']])$(id).textContent=t(en,local)
  render()
 }
@@ -14,7 +14,7 @@ function render(){
  $('tasks').replaceChildren()
  for(const row of [...(records.tasks||[])].reverse()){
  const line=document.createElement('article')
- line.textContent=row.id.slice(0,8)+' · '+row.action+' · '+row.state+' · '+t('findings','сигналы')+' '+row.findings
+ line.textContent=row.id.slice(0,8)+' · '+row.action+' · '+row.state+' · '+(row.priority||t('findings','сигналы')+' '+row.findings)
  if(['queued','leased'].includes(row.state)){
  const cancel=document.createElement('button')
  cancel.textContent=t('Cancel','Отменить')

@@ -202,3 +202,31 @@ func TestDisconnectedStream(t *testing.T) {
 		t.Fatal("disconnect lost task")
 	}
 }
+
+func TestLoopbackTriage(t *testing.T) {
+	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		if r.URL.Path != "/v1/chat/completions" || r.Header.Get("Authorization") != "" || strings.Contains(string(b), runner) || !strings.Contains(string(b), "CI002") {
+			t.Error("model scope")
+		}
+		fmt.Fprint(w, `{"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":"CI002"}}]}`)
+	}))
+	defer model.Close()
+	srv := httptest.NewUnstartedServer(nil)
+	s, err := New(srv.Listener.Addr().String(), false, accounts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.Config.Handler = s
+	srv.Start()
+	defer srv.Close()
+	call(t, s, operator, "submit", `["triage"]`, 200)
+	ids := `["CI002","ANS001"]`
+	if _, e := RunConfigured(t.Context(), srv.URL, "demo", "triage", "", runner, strings.NewReader(ids), "https://example.org/v1", "demo"); e == nil {
+		t.Fatal("nonlocal model accepted")
+	}
+	r, e := RunConfigured(t.Context(), srv.URL, "demo", "triage", "", runner, strings.NewReader(ids), model.URL+"/v1", "demo")
+	if e != nil || r != "advisory" || !strings.Contains(call(t, s, viewer, "history", "[]", 200), "CI002") {
+		t.Fatal(r, e)
+	}
+}

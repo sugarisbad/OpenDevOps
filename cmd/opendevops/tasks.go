@@ -32,12 +32,14 @@ func runTasks(ctx context.Context, args []string, in io.Reader, out, stderr io.W
 	case "runner":
 		base := fs.String("server", "http://127.0.0.1:8787", "trusted broker IP origin")
 		project := fs.String("project", "", "assigned project")
-		kind := fs.String("action", "", "iac or ansible")
+		kind := fs.String("action", "", "iac, ansible or triage")
+		local := fs.String("local-url", "", "explicit loopback model root for triage only")
+		model := fs.String("model", "", "local model name for triage only")
 		ca := fs.String("ca", "", "private CA bundle")
 		if fs.Parse(args[1:]) != nil || fs.NArg() != 0 {
 			return 2
 		}
-		state, e := taskapi.RunOnce(ctx, *base, *project, *kind, *ca, os.Getenv("OPENDEVOPS_RUNNER_TOKEN"), in)
+		state, e := taskapi.RunConfigured(ctx, *base, *project, *kind, *ca, os.Getenv("OPENDEVOPS_RUNNER_TOKEN"), in, *local, *model)
 		if e != nil {
 			fmt.Fprintln(stderr, "Runner could not confirm delivery. Check task history before retrying.")
 			return 1

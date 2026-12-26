@@ -43,7 +43,7 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 
 ### F. Connected product (design after A1, implementation after A3 and B2)
 
-- [ ] F1. Introduce a Go task API with authentication, project isolation, role checks, audit, rate limits and streamed progress. Implement an outbound runner with revocable identity, short-lived task leases, replay protection, typed actions and local secret references. Test revoked runners, disconnects, duplicate delivery and cross-project attempts.
+- [x] F1. Introduce a Go task API with authentication, project isolation, role checks, audit, rate limits and streamed progress. Implement an outbound runner with revocable identity, short-lived task leases, replay protection, typed actions and local secret references. Test revoked runners, disconnects, duplicate delivery and cross-project attempts.
 - [ ] F2. Preserve WASM offline mode. Add explicit AI and connected modes, project and connection settings, task timeline, evidence, approval diff, history and cancellation. The browser never stores infrastructure credentials. Test both languages, mobile, reconnect and clean offline operation in Chrome.
 - [ ] F3. Ship self-hosted installation, upgrades, backup and restore, private CA and disconnected registry support. Verify clean install, failed upgrade and documented rollback in an isolated environment.
 
@@ -101,3 +101,9 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 - E3 partial. [Advisory triage](regional.md#advisory-rule-prioritization) supports explicit local, YandexGPT and GigaChat selection for fixed rule IDs only. [TLS and local simulations](../internal/advisor/triage_test.go) exercise refusal, redirection, unsupported tools and no fallback. Live capability negotiation, structured tool conformance, measured latency and cost remain open. Model output never grants permissions.
 
 - Open Loop identity integrated into the development branch via efebd2c from 4cef992db8516110ff4b94d38a7afae9bdc3b0da. See [brand assets](../assets/brand/README.md). This does not publish the site or change the release gate.
+
+- F1 implemented for the [single-process broker](manual.md#self-hosted-task-panel) in 7445e33. [Tests](../internal/taskapi/server_test.go) cover role and project separation, timeout, duplicate delivery, cancellation, revocation, disconnection and private CA. History, replay cache and revocation are process-local. Durable audit and key rotation remain deployment gates.
+- F2 partial. An isolated same-origin connected panel leaves static WASM offline. The runner controls evidence and optional loopback AI. Browser approval diffs and write operations are not enabled.
+- F3 partial. Embedded binary installation and a [configuration rollback smoke test](../scripts/test_task_upgrade.py) cover a single build. Cross-version restore and disconnected registry distribution remain open.
+
+- F verification on Windows: all eleven Go packages, vet, static browser CLI and connected Chrome tests passed. The browser used real local broker and runner processes, checked both languages, mobile width, reconnect, evidence stream and cancellation. The local AI test used a loopback simulator. The same-build install, rejected configuration and restore test passed. No hosted deployment or external task endpoint was exercised.

@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
 )
 
 var projectName = regexp.MustCompile("^[a-z][a-z0-9-]{0,31}$")
@@ -23,12 +25,13 @@ var invalid = errors.New("invalid task configuration or response")
 
 func randomID() string           { var b [16]byte; rand.Read(b[:]); return hex.EncodeToString(b[:]) }
 func digest(token string) string { h := sha256.Sum256([]byte(token)); return hex.EncodeToString(h[:]) }
-func action(s string) bool       { return s == "iac" || s == "ansible" }
+func action(s string) bool       { return s == "iac" || s == "ansible" || s == "triage" }
 
 type Task struct {
 	ID       string    `json:"id"`
 	Action   string    `json:"action"`
 	State    string    `json:"state"`
+	Priority string    `json:"priority,omitempty"`
 	Findings int       `json:"findings"`
 	Deadline time.Time `json:"deadline"`
 	lease    string
@@ -285,6 +288,17 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 		t := p.find(args[0])
 		if t == nil || t.State != "leased" || t.lease != args[1] {
 			return 409, nil
+		}
+		if t.Action == "triage" {
+			if args[2] == "advisory" && analysis.RuleTitle(args[3]) != "" {
+				t.Priority = args[3]
+			} else if args[2] != "invalid" || args[3] != "0" {
+				return 400, nil
+			}
+			t.State = args[2]
+			t.lease = ""
+			p.record(now, t.ID, a.role, t.State)
+			return encode(t)
 		}
 		count, e := strconv.Atoi(args[3])
 		if e != nil || count < 0 || count > 1000000 || args[2] != "clear" && args[2] != "blocked" && args[2] != "invalid" || args[2] == "clear" && count != 0 {

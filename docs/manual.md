@@ -634,3 +634,52 @@ For a disposable local tool test use `opendevops iac-check --local-tool ABSOLUTE
 ### Inventory and recap
 
 Run `opendevops ansible-check < examples/ansible/recap.json` with an [inventory and check pair](../examples/ansible/recap.json). Provide already exported ansible-inventory --list groups with hosts arrays scoped to the expected targets and ansible.posix.json results under check. Task failures, unreachable results, failed recap counters or missing inventory hosts block the check. Unexpected hosts and incomplete counters invalidate it. Diff records are counted without showing content. Host aliases must match exactly. This does not run inventory plugins or playbooks or establish that a supplied result came from check mode.
+
+## Self-hosted task panel
+
+The optional panel ships inside the Go binary. It runs separately from the static offline WASM site. No public listener, account, cloud API or external asset is needed. Run one process under a dedicated unprivileged user. Use snapshots you have reviewed locally. The result is an assertion by the selected runner, never proof that an environment is safe.
+
+### Access and first run
+
+1. In a secret manager create three independent random 32-byte values encoded as 64 lowercase hex characters. Keep each value with its intended role. Hash the 64 ASCII characters of each token using SHA-256, without a trailing newline. Store only the lowercase digest in an owner-only configuration file outside the checkout. To compute a digest locally with Python, use `python -c "import getpass,hashlib; print(hashlib.sha256(getpass.getpass().encode('ascii')).hexdigest())"` in a private terminal with hidden input.
+2. Use one whitespace-delimited line per identity. The fields are project, role and digest. For example, replace the placeholders below with hashes. Projects start with a lowercase letter and contain up to 32 lowercase letters, digits or hyphens. Each project supports one credential per role. Do not reuse tokens.
+3. Run `opendevops tasks serve < access.txt` in a POSIX shell or `Get-Content -Raw access.txt | opendevops tasks serve` in PowerShell. Visit the printed origin (default http://127.0.0.1:8787). Sign in with project and operator token. Never enter a runner credential or infrastructure key in the panel. Use a private profile with credential saving disabled. Disconnect clears the panel's in-memory session.
+4. Queue a check. On the trusted runner inject its separate OPENDEVOPS_RUNNER_TOKEN through the local secret manager for this process only. Supply the corresponding local evidence on stdin. The outbound runner claims at most one pending job of that type, oldest first. It never listens for incoming connections.
+
+```text
+demo operator OPERATOR_SHA256
+demo viewer VIEWER_SHA256
+demo runner RUNNER_SHA256
+```
+
+```sh
+opendevops tasks runner --project demo --action iac < examples/iac/risk.json
+opendevops tasks runner --project demo --action ansible < examples/ansible/recap.json
+echo '["CI002","ANS001"]' | opendevops tasks runner --project demo --action triage --local-url http://127.0.0.1:1234/v1 --model LOCAL_MODEL
+```
+
+IaC reports the sum of unexpected destructive actions and drift entries. Ansible counts failures, unreachable results and missing hosts. A blocked task can have zero count when only task-level failures were observed. See [review limitations](#iac-and-ansible-review). An explicit triage invocation authorizes one local AI request using 2-10 catalog IDs chosen on the runner. Only a selected ID may be returned. No remote fallback. The server cannot supply model URLs, files, arguments or commands. Exit 0 on the runner means idle or acknowledged delivery. Inspect the reported state separately.
+
+### Task protocol
+
+GET /epoch returns a public per-process nonce. POST /v1/PROJECT/OP uses Content-Type application/json, Authorization Bearer and a flat JSON array of strings up to 1024 bytes. Use no cookies or query parameters. Mutations require X-Request-ID in the form EPOCH.UNIX_SECONDS.RANDOM_HEX_32. Use a new random value and synchronized clocks within 30 seconds. Repeated IDs and expired requests fail. Never retry uncertain mutations with a fresh ID before inspecting history.
+
+| Operation | Role | Array elements |
+|---|---|---|
+| history | operator or viewer | empty |
+| stream | operator or viewer | task ID, 15-second NDJSON window |
+| submit | operator | iac, ansible or triage |
+| cancel | operator | active task ID |
+| revoke | operator | empty, cancels pending work and disables this project's runner for the process lifetime |
+| claim | runner | chosen action |
+| finish | runner | task ID, one-use lease, state, decimal count or advisory rule ID |
+
+Limits include 60 authenticated requests per minute per identity, three streams per identity and 32 concurrent requests. Tasks expire after two minutes or at most 30 seconds from claim, checked on access. Expired leases are never reassigned automatically. A disconnect may leave work leased until expiry. Cancellation rejects late delivery. It cannot terminate already running local computation. No mutation or approval of infrastructure changes exists in this panel.
+
+### Installation, rollback and trust
+
+Copy the verified binary and separately protected access configuration to an isolated host. No registry is required. Keep the listener on loopback. If intentionally deploying on a private network use a literal host IP and port with --listen, --tls-cert and --tls-key. The server requires TLS 1.3 off loopback and rejects wildcard binds. Use an IP SAN certificate, restrict network access and trust the CA explicitly in the browser. Set --server https://IP:PORT and --ca FILE on the runner. Never disable certificate checks. Do not log request headers or bodies.
+
+Before upgrading, drain tasks and preserve the known-good binary, manifests, CA and protected configuration with their checksums. Back up server keys separately in a secret store. Reconcile revoked credentials before every restart or restore. In-memory revocation is lost on restart. Replace compromised digests in all retained configurations. Task history (64 tasks per project), replay windows and audit (256 events per project) are memory only and cannot be restored. This edition does not provide durable audit or high availability.
+
+Test the candidate on loopback with isolated credentials first. If startup or authorization fails, stop it and restore the verified previous binary and current reviewed access configuration. Check read-only history and a synthetic task before accepting work. The local smoke test `python scripts/test_task_upgrade.py PATH_TO_TRUSTED_BINARY` simulates a rejected configuration and restore using one build. Real cross-version migration and disconnected image registry delivery remain unverified.
