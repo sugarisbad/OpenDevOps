@@ -77,7 +77,7 @@ func HostEvidence(kind, raw string, now time.Time) (HostReport, error) {
 
 // Select only fields needed for a single Compose project's container checks.
 // Do not request Config.Env, health logs, command lines or mount details.
-const composeFormat = `{"id":{{json .Id}},"project":{{json (index .Config.Labels "com.docker.compose.project")}},"service":{{json (index .Config.Labels "com.docker.compose.service")}},"state":{{json .State.Status}},"health":{{if .State.Health}}{{json .State.Health.Status}}{{else}}""{{end}},"restarts":{{.RestartCount}},"networks":[{{range $k,$v := .NetworkSettings.Networks}}{{json $k}},{{end}}""]}`
+const composeFormat = `{"id":{{json .Id}},"project":{{json (index .Config.Labels "com.docker.compose.project")}},"service":{{json (index .Config.Labels "com.docker.compose.service")}},"state":{{json .State.Status}},"health":{{with index .State "Health"}}{{json .Status}}{{else}}""{{end}},"restarts":{{.RestartCount}},"networks":[{{range $k,$v := .NetworkSettings.Networks}}{{json $k}},{{end}}""]}`
 
 type ComposeReport struct {
 	Index    int      `json:"index"`

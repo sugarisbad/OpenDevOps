@@ -71,7 +71,7 @@ func TestComposeEvidence(t *testing.T) {
 	if e != nil || args[4] != "--format" {
 		t.Fatal(e)
 	}
-	tpl := template.Must(template.New("inspect").Funcs(template.FuncMap{"json": func(v any) string { b, _ := json.Marshal(v); return string(b) }}).Parse(args[5]))
+	tpl := template.Must(template.New("inspect").Option("missingkey=error").Funcs(template.FuncMap{"json": func(v any) string { b, _ := json.Marshal(v); return string(b) }}).Parse(args[5]))
 	var obj any
 	if json.Unmarshal([]byte(`{"Id":"`+ids[0]+`","Config":{"Env":["CANARY"],"Labels":{"com.docker.compose.project":"demo","com.docker.compose.service":"web"}},"State":{"Status":"running","Health":{"Status":"healthy","Log":"CANARY"}},"RestartCount":0,"NetworkSettings":{"Networks":{"demo":{"id":"CANARY"}}}}`), &obj) != nil {
 		t.Fatal("fixture")
@@ -82,5 +82,15 @@ func TestComposeEvidence(t *testing.T) {
 	}
 	if _, e := ComposeEvidence("["+out.String()+"]", ids[:1]); e != nil {
 		t.Fatal(e)
+	}
+
+	delete(obj.(map[string]any)["State"].(map[string]any), "Health")
+	out.Reset()
+	if err := tpl.Execute(&out, obj); err != nil {
+		t.Fatal(err)
+	}
+	result, err := ComposeEvidence("["+out.String()+"]", ids[:1])
+	if err != nil || result[0].Health != "unconfigured" {
+		t.Fatal(result, err)
 	}
 }

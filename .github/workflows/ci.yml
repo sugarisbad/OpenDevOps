@@ -70,24 +70,36 @@ jobs:
           docker build -t opendevops:ci .
           docker run --rm -i opendevops:ci diagnose --file - < examples/rollout.log | grep -F POD002
           ./opendevops diagnose --source docker --json
-      - name: Race detector
-        if: runner.os == 'Linux'
-        run: go test -race ./...
-      - name: Inspect a disposable Compose service
+      - name: Start disposable Compose service without health checks
         if: runner.os == 'Linux'
         run: |
           set -euo pipefail
           file="$RUNNER_TEMP/compose-test.yaml"
           cat > "$file" <<'EOF'
           services:
-            metrics:
-              image: docker.io/prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+            worker:
+              image: python:3.13-slim-trixie
+              pull_policy: never
+              command: ["sleep", "300"]
           EOF
-          compose=(docker compose -p odcheck -f "$file")
-          trap '"${compose[@]}" down -v' EXIT
-          "${compose[@]}" up -d --wait
-          id=$(docker inspect --format '{{.Id}}' "$("${compose[@]}" ps -q metrics)")
-          printf 'yes\n' | ./opendevops runtime-check --kind compose --run --docker-context default --ids "$id" | python3 -m json.tool
+          docker compose -p odcheck -f "$file" up -d --wait
+          id=$(docker compose -p odcheck -f "$file" ps -q worker)
+          docker inspect --format '{{.Id}}' "$id" > "$RUNNER_TEMP/od-id"
+      - name: Inspect disposable Compose container through CLI
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          id=$(cat "$RUNNER_TEMP/od-id")
+          printf 'yes\n' | ./opendevops runtime-check --kind compose --run --docker-context default --ids "$id" > "$RUNNER_TEMP/od-report"
+          python3 -c 'import json,sys; r,=json.load(sys.stdin); assert r["state"]=="running" and r["health"]=="unconfigured"' < "$RUNNER_TEMP/od-report"
+      - name: Remove disposable Compose service
+        if: always() && runner.os == 'Linux'
+        run: |
+          file="$RUNNER_TEMP/compose-test.yaml"
+          if test -f "$file"; then docker compose -p odcheck -f "$file" down -v; fi
+      - name: Race detector
+        if: runner.os == 'Linux'
+        run: go test -race ./...
       - name: Review this pull request
         if: github.event_name == 'pull_request' && runner.os == 'Linux'
         env:

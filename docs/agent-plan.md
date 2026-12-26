@@ -62,6 +62,7 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 ### F/G review and integration gates
 
 - [x] [Separate reviewer](manual.md#independent-review-for-offline-tasks) with task, actor role, project, action and exact input binding. [Negative and recovery tests](../internal/taskapi/review_test.go) cover mismatches, expiry, cancellation, single claim, lost grants on restart and audit recovery. Chrome exercises two credentials and a real CLI runner.
+- [x] On 54cfde3, [monitoring](https://github.com/sugarisbad/OpenDevOps/actions/runs/51983687845) and [both delivery jobs](https://github.com/sugarisbad/OpenDevOps/actions/runs/51983687859) passed. [Native CI](https://github.com/sugarisbad/OpenDevOps/actions/runs/51983687818) passed Windows and Linux race, failed the Compose step and had macOS queued at check time. Repeat on the candidate.
 - [ ] Verify Actions on the exact candidate for Windows, Linux race, macOS, disposable Compose, kind monitoring with synthetic Alertmanager input and Helm delivery. A configured workflow alone is insufficient. Validate combined four-source alert correlation separately.
 - [ ] Before any infrastructure write, require independent identity, reviewed change digest, target preconditions and rollback verification. Task checks grant no write authority.
 
