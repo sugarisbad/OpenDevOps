@@ -152,6 +152,10 @@ try{
      }
      await publish("11")
      const sha=hash(["iac-plan-v1","demo","lab",state,hash(raw)].join("/"))
+     const {promisify}=await import("node:util")
+     const runCLI=promisify((await import("node:child_process")).execFile)
+     const preflight=await runCLI(binary,["tasks","preflight","--project","demo","--build-root",profile],{windowsHide:true,encoding:"utf8"})
+     assert.equal(preflight.stdout.trim(),sha)
      await evaluate("document.querySelector('#action').value='iac-plan';true")
      await evaluate("document.querySelector('#sha').value="+JSON.stringify(sha)+";true")
      await click("submit")

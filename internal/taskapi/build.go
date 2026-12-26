@@ -93,3 +93,25 @@ func (p *project) revalidate(t *Task, now time.Time, consume bool) bool {
 	p.record(now, t.ID, "system", "cancelled")
 	return false
 }
+
+// Preflight lets the broker operator diagnose a bundle before asking for approval.
+// It never consumes the run or authorizes a task.
+func Preflight(root, name string) (string, string) {
+	if !filepath.IsAbs(root) || !projectName.MatchString(name) {
+		return "", "invalid_scope"
+	}
+	dir := filepath.Join(root, name)
+	state := boundedFile(dir, "state")
+	plan := boundedFile(dir, "plan.json")
+	target := strings.TrimSpace(string(boundedFile(dir, "target")))
+	hash, err := PlanFingerprint(name, target, digest(string(state)), plan)
+	if err != nil {
+		return "", "invalid_plan"
+	}
+	p := project{name: name, buildRoot: root}
+	_, reason := p.inspectBuild(&Task{Input: hash}, false)
+	if reason != "" {
+		return "", reason
+	}
+	return hash, ""
+}
