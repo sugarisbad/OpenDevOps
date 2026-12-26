@@ -526,3 +526,9 @@ A finding has `id`, `issue`, `action`, `line` (possibly zero), optional `file` o
 | `2` | Invalid arguments/input, cancellation, partial collection, tool/API, approval, execution, recovery or audit error. Errors take precedence over the gate. Local results may still be printed if advice fails. |
 
 [Back to contents](#contents) · [Troubleshooting](troubleshooting.md)
+
+## Project inventory preview
+
+Run `opendevops project scan --root .` at a trusted Git root. The command returns schema 1 JSON with counts of recognized file names and environment directory hints. It enumerates up to 10,000 entries at depth 12 with a ten-second cooperative deadline. The scan skips nested Git trees, symbolic links, common dependency and generated directories and private metadata. It never reads file contents or executes repository commands. Names are hints, not validated service dependencies or authorized targets. An incomplete scan returns exit 2 and cannot be saved from the CLI.
+
+Use `--save NEW_FILE` to review and explicitly confirm a new descriptor in a private directory. Existing files are never overwritten. No data is attached to a model or persisted automatically.

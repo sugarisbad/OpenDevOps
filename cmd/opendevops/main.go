@@ -65,6 +65,7 @@ Usage:
   opendevops gitops --kind argocd|flux|helmrelease --name NAME [--namespace NS] (--file JSON | --context NAME)
   opendevops check-api   Check model metadata without generating tokens
   opendevops review [--staged | --base REF | --file PATCH] [--github]
+  opendevops project scan --root DIR [--save NEW_FILE]
   opendevops ru capabilities | inspect | gitverse
   opendevops ci --file JOBS.json [--json] [--fail-on-finding]
   opendevops checklist --version vX.Y.Z [--base REF | --file PATCH] [--json]
@@ -117,6 +118,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 	}
 	cmd := args[0]
 	switch cmd {
+	case "project":
+		return projectScan(ctx, args[1:], in, out, stderr)
 	case "ru":
 		return runRegional(ctx, args[1:], in, out, stderr)
 	case "version", "--version":
