@@ -14,6 +14,9 @@ var invalidEvidence = errors.New("invalid, ambiguous or unsupported review input
 
 // Reject duplicate keys (including case variants matched by encoding/json)
 // and excessively deep inputs before interpreting security-sensitive actions.
+// UniqueJSON checks bounded inputs for duplicate keys and invalid encoding.
+func UniqueJSON(b []byte) bool { return uniqueInput(b) }
+
 func uniqueInput(b []byte) bool {
 	if len(b) > 2<<20 || !utf8.Valid(b) {
 		return false

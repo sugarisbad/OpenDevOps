@@ -66,7 +66,7 @@ type regionalCapability struct {
 
 var regionalCapabilities = []regionalCapability{
 	{"ru inspect --snapshot", "offline", "local JSON"},
-	{"yandex", "read", "MKS cluster and node groups"},
+	{"ru fleet mws", "read", "contract only, project clusters"}, {"ru fleet timeweb", "read", "contract only, account list filtered locally"}, {"yandex", "read", "MKS cluster and node groups"},
 	{"selectel", "read", "project-scoped MKS v2"},
 	{"kubectl", "read", "deployment, replica sets and pods"},
 	{"gitflic", "read", "Enterprise API v4 pipelines"},
@@ -82,11 +82,33 @@ var regionalCapabilities = []regionalCapability{
 
 func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | gitverse | triage --help | sourcecraft | sourcecraft-status | inspect --help")
+		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | fleet mws|timeweb PROJECT [--run] | gitverse | triage --help | sourcecraft | sourcecraft-status | inspect --help")
 		return 0
 	}
 	fail := func(msg string) int { fmt.Fprintln(stderr, "opendevops ru:", msg); return 2 }
 	switch args[0] {
+	case "fleet":
+		if len(args) != 3 && (len(args) != 4 || args[3] != "--run") {
+			return fail("expected fleet mws|timeweb PROJECT [--run], default reads a single JSON page from stdin")
+		}
+		var r source.Fleet
+		var err error
+		if len(args) == 4 {
+			r, err = source.ReadFleet(ctx, args[1], args[2])
+		} else {
+			b, e := io.ReadAll(io.LimitReader(in, (2<<20)+1))
+			if e != nil {
+				return fail("inventory read failed")
+			}
+			r, err = source.FleetSnapshot(args[1], args[2], b)
+		}
+		if err != nil {
+			return fail(err.Error())
+		}
+		if json.NewEncoder(out).Encode(r) != nil {
+			return 2
+		}
+		return 0
 	case "capabilities":
 		if len(args) == 2 && args[1] == "--json" {
 			if json.NewEncoder(out).Encode(regionalCapabilities) != nil {

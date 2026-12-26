@@ -154,3 +154,31 @@ Only one complete assistant answer matching a supplied ID is accepted. Refusals,
 - [ALT registry](https://docs.altlinux.org/ru-RU/platform/11.0/html/alt-platform/alt-registry.html) p11/alt 20261014 and [Astra Linux registry](https://wiki.astralinux.ru/kb/docker-obrazy-astra-linux-181671359.html) library/alse 1.7.5uu1 are digest pinned in [CI](../.github/workflows/ci.yml). A static CLI runs unprivileged without networking against userspace and projected procfs. The kernel is the runner's. Neither test validates systemd, SSH or distribution security policy.
 - [RED OS downloads](https://redos.red-soft.ru/product/downloads/) provide installation options. No public equivalent container was verified. Obtain an authorized test image with a vendor checksum before a VM pilot.
 - [Yandex node group listing](https://yandex.cloud/en/docs/cli/cli-ref/managed-kubernetes/cli-ref/node-group/list), [Selectel MKS v2](https://docs.selectel.ru/en/api/managed-kubernetes/), [GitFlic pipeline reads](https://docs.gitflic.ru/latest/api/gitlab/cicd/), [GitVerse workflow syntax](https://gitverse.ru/docs/cicd/docs/workflow) and [SourceCraft API](https://sourcecraft.dev/portal/docs/en/api-ref/) are reference contracts. Re-run scoped tests with `go test -count=1 ./internal/source ./internal/advisor ./cmd/opendevops -run 'Git[Ff]lic|Git[Vv]erse|Selectel|Source[Cc]raft|Yandex|VKCS|Giga[Cc]hat|Regional|Triage'`. Local simulations and published documentation do not verify access to hosted accounts.
+
+## Regional support matrix / Проверка российских платформ
+
+Hosted tests are deferred by owner decision. No hosted service in this table is live-verified. Contract means local simulated HTTP, fixture means local file or CLI simulation. Neither establishes production readiness.
+
+Облачные проверки отложены по решению владельца. Реальные аккаунты для этих проверок не использовались. Contract означает локальный имитатор API, fixture означает файл или имитатор CLI.
+
+| Platform | Evidence | Scope / Ограничение |
+|---|---|---|
+| MWS Cloud Platform | contract | Managed Kubernetes reconciliation / состояние сверки ресурсов |
+| Timeweb Cloud | contract | Kubernetes inventory only / количество кластеров без оценки здоровья |
+| Yandex Cloud, Selectel | contract | MKS read / чтение MKS |
+| VK Cloud | fixture | OpenStack CLI / без отдельного адаптера MKS |
+| GitFlic | contract | Enterprise v4 pipelines by SHA / конвейеры по SHA |
+| SourceCraft | contract | run by slug / без подтверждения SHA |
+| GitVerse | fixture | workflow export only / только генерация YAML |
+| Platform V | not implemented | no verified product-specific API / требуется контракт конкретного продукта |
+
+~~~sh
+opendevops ru fleet mws demo < examples/cloud/mws.json
+opendevops ru fleet timeweb 42 < examples/cloud/timeweb.json
+~~~
+
+Add `--run` instead of redirection only to authorize a GET with a short-lived read token in `OPENDEVOPS_MWS_TOKEN` or `OPENDEVOPS_TIMEWEB_TOKEN`. Timeweb reads **account-wide** pages before local filtering. Never use it if that scope is unacceptable. Output contains counts only. 10 pages maximum, 100 records and 2 MiB per page, 20 seconds overall. Offline input must be a single complete response. The operator must establish its authenticity and freshness.
+
+Для сетевого запроса замените перенаправление на `--run`. Timeweb запрашивает **весь аккаунт** и фильтрует по числовому проекту локально. При отсутствии project_id сбор прекращается. MWS принимает простой идентификатор проекта и только путь metadata.id вида `mk8s/projects/demo/clusters/test`. Это ограничение импортёра требует проверки на реальном ответе. Состояние OK не гарантирует доступность приложения. Неизвестные состояния входят в unknown. Не публикуйте исходные выгрузки.
+
+Sources: [MWS ListMk8sClusters, OpenAPI 0.18.0](https://mws.ru/docs/cloud-platform/api/mk8s/operations/ListMk8sClusters.html), [Timeweb GetClusters](https://github.com/timeweb-cloud/sdk-go/blob/main/docs/KubernetesAPI.md#getclusters), [ClusterOut](https://github.com/timeweb-cloud/sdk-go/blob/main/docs/ClusterOut.md).

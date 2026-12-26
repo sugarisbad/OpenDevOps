@@ -2,6 +2,10 @@
 
 Baseline [c8d8a2e](https://github.com/sugarisbad/OpenDevOps/commit/c8d8a2e113d6398124009dbbb4b46cf605099c68) · integration branch `develop/agent` · [existing roadmap](../ROADMAP.md)
 
+## Regional evidence update
+
+Owner decision supersedes earlier scheduling. Hosted tests are deferred and do not block development. They remain unverified. See the [regional support matrix](regional.md) for evidence by operation. MWS and Timeweb list collectors use local TLS contracts and offline snapshots. No production qualification or release approval follows from these tests.
+
 ## Delivery contract
 
 Develop and test here. Each step is a reviewable commit with automated tests, a short user example and evidence in the progress log below. No intermediate releases, version changes, tags, pushes to main or production deployments. Keep the existing native CLI, JSON v1, rule IDs and standalone offline browser functional. Use a single final integration into main and one release only after the release checklist passes. An incomplete gate stays open. Do not equate mocked coverage with a successful live operation.

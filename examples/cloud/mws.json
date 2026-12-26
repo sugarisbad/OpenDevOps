@@ -1,0 +1,1 @@
+{"items":[{"kind":"mk8s/v1/Cluster","metadata":{"id":"mk8s/projects/demo/clusters/test"},"spec":{},"status":{"ready":{"state":"FAILED"}}}]}

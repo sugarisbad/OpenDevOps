@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"regexp"
 	"time"
+
+	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
 )
 
 var craftSlug = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$")
@@ -18,7 +20,7 @@ type CraftReport struct {
 
 func CraftSnapshot(slug string, b []byte) CraftReport {
 	var row struct{ ID, Slug, Status string }
-	if !craftSlug.MatchString(slug) || len(b) > limit || json.Unmarshal(b, &row) != nil || row.ID == "" || row.Slug != slug {
+	if !craftSlug.MatchString(slug) || !analysis.UniqueJSON(b) || json.Unmarshal(b, &row) != nil || row.ID == "" || row.Slug != slug {
 		return CraftReport{State: "invalid_response"}
 	}
 	switch row.Status {

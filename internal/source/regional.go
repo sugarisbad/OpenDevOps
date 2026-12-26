@@ -92,7 +92,7 @@ func (c regionalClient) get(ctx context.Context, path string, dst any) string {
 		}
 		return "unavailable"
 	}
-	if len(b) > limit || json.Unmarshal(b, dst) != nil {
+	if !analysis.UniqueJSON(b) || json.Unmarshal(b, dst) != nil {
 		return "invalid_response"
 	}
 	return ""
