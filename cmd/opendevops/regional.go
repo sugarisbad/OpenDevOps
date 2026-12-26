@@ -26,7 +26,25 @@ jobs:
           persist-credentials: false
       - name: Review HEAD against its first parent
         run: |
-          set -eu
+` + reviewScript
+
+const craftWorkflow = `on:
+  push:
+    - workflows: [review]
+workflows:
+  review:
+    tasks:
+      - name: check
+        checkout:
+          enabled: true
+          fetch_depth: 2
+        cubes:
+          - name: review
+            script:
+              - |
+`
+
+const reviewScript = `          set -eu
           command -v opendevops
           patch=$(mktemp)
           trap 'rm -f "$patch"' EXIT
@@ -51,6 +69,8 @@ var regionalCapabilities = []regionalCapability{
 	{"selectel", "read", "project-scoped MKS v2"},
 	{"kubectl", "read", "deployment, replica sets and pods"},
 	{"gitflic", "read", "Enterprise API v4 pipelines"},
+	{"ru sourcecraft", "export", "SourceCraft CI YAML to stdout"},
+	{"ru sourcecraft-status", "read", "SourceCraft GetRun by slug, no commit attribution"},
 	{"ru gitverse", "export", "workflow YAML to stdout"},
 	{"infra", "export", "local Terraform project"},
 	{"delivery", "export", "local CI and GitOps files"},
@@ -60,7 +80,7 @@ var regionalCapabilities = []regionalCapability{
 
 func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | gitverse | inspect --help")
+		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | gitverse | sourcecraft | sourcecraft-status | inspect --help")
 		return 0
 	}
 	fail := func(msg string) int { fmt.Fprintln(stderr, "opendevops ru:", msg); return 2 }
@@ -79,6 +99,39 @@ func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr i
 			fmt.Fprintf(out, "%-22s %-8s %s\n", v.Name, v.Mode, v.Access)
 		}
 		return 0
+	case "sourcecraft":
+		if len(args) != 1 {
+			return fail("sourcecraft exports YAML without flags")
+		}
+		_, err := io.WriteString(out, craftWorkflow+"      "+strings.ReplaceAll(strings.TrimSuffix(reviewScript, "\n"), "\n", "\n      ")+"\n")
+		if err != nil {
+			return 1
+		}
+		return 0
+	case "sourcecraft-status":
+		var r source.CraftReport
+		if len(args) == 3 && args[1] == "--snapshot" {
+			b, e := io.ReadAll(io.LimitReader(in, 2097153))
+			if e != nil {
+				return 2
+			}
+			r = source.CraftSnapshot(args[2], b)
+		} else if len(args) == 5 && args[1] == "--run" {
+			r = source.ReadCraftRun(ctx, args[2], args[3], args[4], func(target string) bool {
+				fmt.Fprintf(stderr, "Anonymous GET %s? Type yes: ", target)
+				line, e := bufio.NewReader(io.LimitReader(in, 16)).ReadString('\n')
+				return e == nil && strings.TrimSpace(line) == "yes"
+			})
+		} else {
+			return fail("sourcecraft-status --snapshot SLUG < run.json | --run ORG REPO SLUG")
+		}
+		if json.NewEncoder(out).Encode(r) != nil {
+			return 2
+		}
+		if r.State != "success" {
+			return 1
+		}
+		return 0
 	case "gitverse":
 		if len(args) != 1 {
 			return fail("gitverse writes YAML to stdout and accepts no flags")
@@ -89,7 +142,7 @@ func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr i
 		return 0
 	case "inspect":
 	default:
-		return fail("expected inspect, capabilities or gitverse")
+		return fail("expected inspect, capabilities, sourcecraft, sourcecraft-status or gitverse")
 	}
 	var s source.RegionalScope
 	fs := flag.NewFlagSet("ru inspect", flag.ContinueOnError)
