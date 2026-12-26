@@ -151,6 +151,13 @@ function approvalControls(line,row){
  for(const el of [target,state,verify])if(el)el.oninput=()=>check(false)
  approve.onclick=()=>{if(!approve.disabled)check(true)}
 }
+let trace
+$('trace').onclick=()=>perform(async()=>{
+ const v=version
+ trace=null;drawReport()
+ const data=await post('trace',[])
+ if(v===version){trace=data;drawReport()}
+})
 let observation
 $('incidents').onclick=()=>perform(async()=>{
  const v=version
@@ -162,6 +169,12 @@ $('incidents').onclick=()=>perform(async()=>{
  $('past').hidden=false
 })
 function drawReport(){
+ $('trace').hidden=records.role!=='operator'
+ $('trace').textContent=t('Trace release','Проверить цепочку релиза')
+ $('chain').hidden=!trace
+ $('chain').textContent=trace?[t('Preview · offline export','Предпросмотр · локальная выгрузка'),trace.at,
+ trace.state==='consistent'?t('Evidence agrees','Данные согласуются'):trace.state==='conflict'?t('Conflicting evidence','Противоречие в данных'):t('Incomplete evidence','Недостаточно данных'),
+ ...trace.checks.map(c=>c.source+' · '+c.state)].join('\n'):''
  $('incidents').textContent=t('Investigation history','История расследований')
  $('incidents').hidden=records.role!=='operator'
  $('report').textContent=t('Check rollout','Проверить релиз')
@@ -285,6 +298,7 @@ async function refresh(){
  render()
 }
 function reset(){
+ trace=null
  $('past').hidden=true
  $('past').textContent=''
  observation=null

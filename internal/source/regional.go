@@ -81,7 +81,7 @@ func (c regionalClient) get(ctx context.Context, path string, dst any) string {
 	case 404:
 		return "not_found"
 	case 429:
-		return "rate_limited"
+		return retryStatus(res.Header.Get("Retry-After"), time.Now())
 	case 200:
 	default:
 		return "unavailable"
@@ -93,10 +93,26 @@ func (c regionalClient) get(ctx context.Context, path string, dst any) string {
 		}
 		return "unavailable"
 	}
-	if !analysis.UniqueJSON(b) || json.Unmarshal(b, dst) != nil {
+	if len(b) > limit || !analysis.UniqueJSON(b) || json.Unmarshal(b, dst) != nil {
 		return "invalid_response"
 	}
 	return ""
+}
+
+// Never echo untrusted header text or automatically retry a paid API call.
+func retryStatus(raw string, now time.Time) string {
+	seconds, err := strconv.ParseUint(raw, 10, 32)
+	if err != nil {
+		until, e := http.ParseTime(raw)
+		if e != nil || !until.After(now) {
+			return "rate_limited"
+		}
+		seconds = uint64((until.Sub(now) + time.Second - 1) / time.Second)
+	}
+	if seconds == 0 || seconds > 86400 {
+		return "rate_limited"
+	}
+	return "rate_limited_retry_after_" + strconv.FormatUint(seconds, 10) + "s"
 }
 
 func (c regionalClient) cloud(ctx context.Context, s RegionalScope, r *analysis.RegionalEvidence) {

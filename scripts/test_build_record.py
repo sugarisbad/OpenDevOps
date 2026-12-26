@@ -64,6 +64,55 @@ with tempfile.TemporaryDirectory() as root:
     policy.write_text(json.dumps(dict(job, digest=digest)))
     record.write_text(json.dumps(call(["sign-build", target, manifest], private)))
     release = ["release", "--verify", *verify[1:]]
+    directory = tmp / "demo"
+    directory.mkdir()
+    (directory / "used").mkdir()
+    for name, path in (("expected.json", policy), ("trusted.pem", pub), ("signed.json", record)):
+        (directory / name).write_bytes(path.read_bytes())
+    trace = ["release", "trace", "--project", "demo", "--build-root", tmp, "--json"]
+    scoped = json.loads(raw)
+    cloud = scoped["evidence"]["cluster"]
+    cloud["folderId"] = "f"*20
+    cloud["secret"] = "CANARY"
+    pins = {k: scoped["scope"][k] for k in ("provider","cluster","context","namespace","deployment","container")}
+    pins.update(owner=cloud["folderId"], uid="d", server=scoped["evidence"]["server"])
+    def investigate(state):
+        (directory / "regional.json").write_text(json.dumps(pins))
+        (directory / "export.json").write_text(json.dumps(scoped))
+        report = call(trace, code=int(state != "consistent"))
+        assert report["state"] == state and report["preview"] and "CANARY" not in str(report), report
+        assert not list((directory / "used").iterdir())
+    investigate("unknown")
+    (directory / "inventory.json").write_text(json.dumps([dict(nodeGroups=scoped["evidence"]["groups"])]))
+    investigate("consistent")
+    pins["server"] = "https://192.0.2.2"
+    investigate("conflict")
+    pins["server"] = scoped["evidence"]["server"]
+    pods = scoped["evidence"]["pods"]["items"]
+    pods.append(pods[0])
+    investigate("unknown")
+    pods.pop()
+    cloud["folderId"] = "g"*20
+    investigate("conflict")
+    del cloud["folderId"]
+    investigate("unknown")
+    cloud["folderId"] = pins["owner"]
+    pins["namespace"] = "other"
+    investigate("conflict")
+    pins["namespace"] = "demo"
+    scoped["evidence"]["pods"]["items"][0]["status"]["containerStatuses"][0]["imageID"] = "sha256:" + "0"*64
+    investigate("unknown")
+    scoped = json.loads(raw)
+    scoped["scope"].update(provider="selectel", cluster="11111111-1111-4111-8111-111111111111")
+    pins.update(provider="selectel", cluster=scoped["scope"]["cluster"], owner="22222222-2222-4222-8222-222222222222")
+    evidence = scoped["evidence"]
+    evidence["cluster"] = dict(id=pins["cluster"], project_id=pins["owner"], kube_api_ip="192.0.2.1", status="ACTIVE")
+    evidence["groups"] = [dict(id="pool", cluster_id=pins["cluster"], status="ACTIVE")]
+    (directory / "inventory.json").write_text(json.dumps([dict(nodegroups=evidence["groups"])]))
+    investigate("consistent")
+    evidence["cluster"]["project_id"] = pins["cluster"]
+    investigate("conflict")
+    print("PASS offline CLI trace, signed YC and Selectel scoped exports, drift and no replay writes")
     assert call(release, raw.replace(digest.encode(), b"sha256:" + b"0"*64), 1)[-1]["state"] == "scope_mismatch"
     for bad in (raw.replace(b'"success"', b'"completed"'), raw.replace(b'"success"', b'"failed"'),
                 raw.replace(b'"total_count": 1', b'"total_count": 2'), raw.replace(b'"demo"', b'"other"', 1)):

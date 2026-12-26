@@ -56,6 +56,9 @@ func craftRun(ctx context.Context, base, org, repo, slug string, approve func(st
 	defer res.Body.Close()
 	if res.StatusCode != 200 {
 		state := map[int]string{401: "unauthorized", 403: "forbidden", 404: "not_found", 429: "rate_limited"}[res.StatusCode]
+		if res.StatusCode == 429 {
+			state = retryStatus(res.Header.Get("Retry-After"), time.Now())
+		}
 		if state == "" {
 			state = "unavailable"
 		}

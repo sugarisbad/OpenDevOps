@@ -127,3 +127,7 @@ scripts/test_local_iac.py runs without external networking. Only the built-in te
 ### Stage 4 signed CI exports
 
 scripts/test_build_record.py exercises the real CLI with ephemeral keys, GitVerse and GitFlic success, wrong project, incomplete pagination, retry and replay. SourceCraft remains status only. Hosted tests remain deferred. Next check independently supplied cloud project and cluster identity against scoped provider exports before associating any workload. Require refusal on insufficient evidence, pagination gaps, IAM errors and rate limits.
+
+### Stage 4 offline release investigation and Stage 5 panel
+
+The operator can compare a signed build and independent target pins with local cloud, CI and Kubernetes exports via ru release trace or the project-scoped tasks panel. See [regional instructions](regional.md#offline-release-trace). Preview only. No live cloud proof, cluster mutation or delegated approval. MWS and Timeweb establish inventory membership only. Nova VM and Evolution plan scope cannot prove cluster identity. Keep hosted tests deferred. For Stage 5 exercise language switch, cancellation, stale response rejection and disconnect cleanup in the same operator session.

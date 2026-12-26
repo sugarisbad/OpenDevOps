@@ -281,6 +281,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(h)
 		return
 	}
+	if parts[3] == "trace" && status == 202 {
+		root, name := a.p.buildRoot, a.p.name
+		s.mu.Unlock()
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(ReleaseTrace(root, name))
+		return
+	}
 	if parts[3] == "report" && status == 202 {
 		root, name := a.p.buildRoot, a.p.name
 		s.mu.Unlock()
@@ -343,7 +350,7 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 			return 403, nil
 		}
 		return 202, nil
-	case "report":
+	case "report", "trace":
 		if a.role != "operator" || p.revoked || len(args) != 0 || p.buildRoot == "" {
 			return 403, nil
 		}

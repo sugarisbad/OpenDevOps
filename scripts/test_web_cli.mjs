@@ -244,6 +244,11 @@ try{
      assert(await evaluate("!document.querySelector('#tasks').textContent"))
      await login()
      await writeFile(join(dir,"post.json"),JSON.stringify({service:"api",port:80,revision:2,maxRestarts:1}))
+     for(const label of ["Preview","Предпросмотр"]){
+       await click("trace")
+       await until("document.querySelector('#chain').textContent.includes('invalid_policy') && document.querySelector('#chain').textContent.includes('"+label+"')")
+       await click("lang")
+     }
      mode="healthy"
      await click("report")
      await until("document.querySelector('#result').textContent.includes('Observed healthy')")

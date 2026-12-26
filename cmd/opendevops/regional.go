@@ -83,7 +83,7 @@ var regionalCapabilities = []regionalCapability{
 
 func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | sign-build TARGET ARTIFACT | verify-build POLICY PUBLIC RECORD STORE | release init --help | release report --project NAME --build-root DIR [--json] | release collect --help | release [--verify POLICY PUBLIC RECORD STORE] | cloudru-plan PROJECT | fleet mws|timeweb PROJECT [--run] | fleet vk PROJECT | gitverse | triage --help | sourcecraft | sourcecraft-status | inspect --help")
+		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | sign-build TARGET ARTIFACT | verify-build POLICY PUBLIC RECORD STORE | release init --help | release trace --project NAME --build-root DIR | release report --project NAME --build-root DIR [--json] | release collect --help | release [--verify POLICY PUBLIC RECORD STORE] | cloudru-plan PROJECT | fleet mws|timeweb PROJECT [--run] | fleet vk PROJECT | gitverse | triage --help | sourcecraft | sourcecraft-status | inspect --help")
 		return 0
 	}
 	fail := func(msg string) int { fmt.Fprintln(stderr, "opendevops ru:", msg); return 2 }
@@ -107,7 +107,7 @@ func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr i
 		return 0
 	case "release":
 		if len(args) > 1 && (args[1] == "--help" || args[1] == "-h") {
-			fmt.Fprintln(out, "Usage: opendevops ru release init|collect|report --help or release [--verify POLICY PUBLIC RECORD STORE] < export.json")
+			fmt.Fprintln(out, "Usage: opendevops ru release init|collect|report|trace --help or release [--verify POLICY PUBLIC RECORD STORE] < export.json")
 			return 0
 		}
 		if len(args) > 1 && args[1] == "init" {
@@ -127,8 +127,8 @@ func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr i
 			fmt.Fprintln(out, "Created inactive .example files. Set independent expected build, workload and post policy. Supply trusted.pem, signed.json, artifact and plan.json. See ru release collect --help and docs/regional.md.")
 			return 0
 		}
-		if len(args) > 1 && args[1] == "report" {
-			fs := flag.NewFlagSet("release report", flag.ContinueOnError)
+		if len(args) > 1 && (args[1] == "report" || args[1] == "trace") {
+			fs := flag.NewFlagSet("release "+args[1], flag.ContinueOnError)
 			fs.SetOutput(stderr)
 			project := fs.String("project", "", "broker project")
 			root := fs.String("build-root", "", "absolute trusted root")
@@ -136,7 +136,24 @@ func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr i
 			if e := fs.Parse(args[2:]); e == flag.ErrHelp {
 				return 0
 			} else if e != nil || fs.NArg() != 0 || *project == "" || *root == "" {
-				return fail("report requires --project and --build-root")
+				return fail("release requires --project and --build-root")
+			}
+			if args[1] == "trace" {
+				trace := taskapi.ReleaseTrace(*root, *project)
+				if *asJSON {
+					if json.NewEncoder(out).Encode(trace) != nil {
+						return 2
+					}
+				} else {
+					fmt.Fprintln(out, "Preview / Экспорт", trace.State, trace.At.Format("2006-01-02T15:04:05Z"))
+					for _, v := range trace.Checks {
+						fmt.Fprintln(out, v.Source, v.State)
+					}
+				}
+				if trace.State != "consistent" {
+					return 1
+				}
+				return 0
 			}
 			r := taskapi.PostReport(ctx, *root, *project)
 			if *asJSON {

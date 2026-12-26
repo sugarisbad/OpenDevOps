@@ -337,3 +337,19 @@ Review prometheus.rules.yml.example offline with `promtool check rules`. Adapt *
 With `ru release --verify POLICY PUBLIC RECORD STORE`, unresolved export checks return release_unverified before writing a replay marker. Correct the export and retry the same signed build. GitVerse completed alone has no success outcome. GitFlic requires a matching positive project_id in the selected row for signed review (project_unverified when missing). SourceCraft status alone cannot prove the run-to-commit link. An accepted run still returns replay on reuse. This validates consistency with operator exports. It does not authenticate the cloud observations.
 
 При неполной выгрузке повторите проверку той же подписанной сборки с исправленными данными. Для GitFlic нужен project_id выбранного запуска. У GitVerse completed не подтверждает успех. Статус SourceCraft недостаточен для привязки к коммиту. После успешной проверки повторное использование блокируется. Подпись сборки не удостоверяет данные облака.
+
+### Offline release trace
+
+Use `opendevops ru release trace --project demo --build-root /absolute/root --json` or the connected operator panel → Trace release (POST /v1/demo/trace with an empty array and the usual bearer and nonce). Remove --json for the terminal summary. Only consistent exits zero. Preview only. The timestamp denotes analysis time. No provider call, payment, marker creation or approval. A consumed or expired build cannot yield a fresh match.
+
+Under the trusted root in demo/ provision expected.json, signed.json, trusted.pem and the used/ replay directory as for signed reviews. Keep the root and keys under operator control. Never import trust material or target pins from the export. Add export.json in the release-check.json format and independently provision regional.json, for example
+
+```json
+{"provider":"yandex","owner":"ffffffffffffffffffff","cluster":"aaaaaaaaaaaaaaaaaaaa","server":"https://192.0.2.1","context":"lab","namespace":"demo","deployment":"api","container":"app","uid":"d"}
+```
+
+For YC set evidence.cluster.folderId from the [cluster response](https://github.com/yandex-cloud/cloudapi/blob/master/yandex/cloud/k8s/v1/cluster.proto). For [Selectel](https://docs.selectel.ru/api/managed-kubernetes/) use project_id and exact UUID spelling. inventory.json is an ordered JSON array of node group responses matching evidence.groups, at most eight YC pages or one Selectel response. Missing pages or conflicting identity prevent consistency. Exporters can omit observations. A signed build does not authenticate snapshots. scripts/test_build_record.py exercises the complete offline fixture with ephemeral keys.
+
+For mws and timeweb supply an array of complete fleet pages and the cluster ID within the pinned project. For vk supply the Nova detail object and for cloudru the Evolution VM plan. These four modes never certify a workload link. All hosted integrations remain preview. Regional HTTP reads refuse redirects, never automatically retry and expose only bounded Retry-After seconds on supported 429 responses.
+
+В панели оператора выберите «Проверить цепочку релиза». Время в отчёте относится к анализу выгрузки. Задайте цель независимо от полученных данных. Для YC owner обозначает каталог, для Selectel — проект. UID относится к Deployment. Противоречие блокирует вывод о соответствии. Недостающие данные требуют новой выгрузки. У MWS и Timeweb сверяется принадлежность к проекту. ВМ VK и план Evolution не подтверждают связь с Kubernetes. Подпись сборки не удостоверяет снимок облака или текущее состояние сервиса.

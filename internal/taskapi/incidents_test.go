@@ -16,8 +16,10 @@ func TestIncidentScope(t *testing.T) {
 		t.Fatal(e)
 	}
 	for _, key := range []string{viewer, other} {
+		call(t, s, key, "trace", "[]", 403)
 		call(t, s, key, "incidents", "[]", 403)
 	}
+	call(t, s, operator, "trace", `["second"]`, 403)
 	call(t, s, operator, "incidents", `["second"]`, 403)
 	call(t, newBroker(t), operator, "incidents", "[]", 403)
 	n := nonce(s)
