@@ -1,0 +1,122 @@
+[
+  [
+    "dev",
+    "POD001",
+    "CrashLoopBackOff api",
+    "UPGRADE FAILED: timeout"
+  ],
+  [
+    "dev",
+    "POD002",
+    "Backoff: ErrImagePull",
+    "INSTALLATION FAILED: deadline"
+  ],
+  [
+    "dev",
+    "POD003",
+    "worker exit OOMKilled",
+    "CrashLoopBackOff"
+  ],
+  [
+    "dev",
+    "POD004",
+    "Unschedulable: node affinity mismatch",
+    "UPGRADE FAILED: deadline"
+  ],
+  [
+    "dev",
+    "CTR001",
+    "worker Exited (19)",
+    "STATUS: pending-upgrade"
+  ],
+  [
+    "dev",
+    "CTR002",
+    "Liveness probe failed on tcp",
+    "ROLLBACK FAILED: timeout"
+  ],
+  [
+    "dev",
+    "POD003",
+    "Last exit OOMKilled",
+    "Exited (137)"
+  ],
+  [
+    "dev",
+    "POD002",
+    "Failed to pull image for job",
+    "STATUS: pending-install"
+  ],
+  [
+    "dev",
+    "POD001",
+    "Back-off restarting failed container",
+    "pending-rollback"
+  ],
+  [
+    "dev",
+    "POD004",
+    "FailedScheduling: unmatched taint",
+    "pending-install"
+  ],
+  [
+    "dev",
+    "HELM001",
+    "INSTALLATION FAILED: chart validation",
+    "Node ready"
+  ],
+  [
+    "dev",
+    "HELM002",
+    "pending-upgrade",
+    "No events recorded"
+  ],
+  [
+    "dev",
+    null,
+    "Container created",
+    "Probes ready"
+  ],
+  [
+    "dev",
+    null,
+    "Awaiting new observations",
+    "Replica count not reported"
+  ],
+  [
+    "hold",
+    "POD002",
+    "ImagePullBackOff sidecar",
+    "Readiness probe failed on main container"
+  ],
+  [
+    "hold",
+    "POD003",
+    "old replica: Exited (1)",
+    "active replica: OOMKilled"
+  ],
+  [
+    "hold",
+    "POD004",
+    "canary: FailedScheduling",
+    "old replica: CrashLoopBackOff"
+  ],
+  [
+    "hold",
+    "CTR002",
+    "old revision: UPGRADE FAILED: interrupted",
+    "current: (unhealthy)"
+  ],
+  [
+    "hold",
+    null,
+    "Prior revision: CrashLoopBackOff",
+    "Current revision: service healthy"
+  ],
+  [
+    "hold",
+    null,
+    "Two unidentified sources: FailedScheduling",
+    "Second source: ErrImagePull"
+  ]
+]

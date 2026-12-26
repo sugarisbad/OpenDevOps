@@ -476,8 +476,19 @@ def fault_checks(env):
             "metadata": {"name": name, "labels": labels}, "spec": spec})
     kubectl(env, "wait", "--for=jsonpath={.status.phase}=Running", "pod/" + name, "--timeout=80s", timeout=90)
 
-    def execute(code):
-        return kubectl(env, "exec", name, "--", "python", "-B", "-c", code).strip()
+    ip = json.loads(kubectl(env, "get", "service", name, "-o", "json"))["spec"]["clusterIP"]
+    client = "fault-client"
+    spec.pop("volumes")
+    box = spec["containers"][0]
+    box.pop("volumeMounts")
+    box.pop("readinessProbe")
+    box["command"] = ["python", "-B", "-c", "import time; time.sleep(600)"]
+    kubectl(env, "create", "-f", "-", body={"apiVersion": "v1", "kind": "Pod",
+            "metadata": {"name": client}, "spec": spec})
+    kubectl(env, "wait", "--for=condition=Ready", "pod/" + client, "--timeout=80s", timeout=90)
+
+    def execute(code, target=name):
+        return kubectl(env, "exec", target, "--", "python", "-B", "-c", code).strip()
 
     def confirm(ready, reachable):
         raw = subprocess.run(["./opendevops", "service-check", "--run", "--kubeconfig", env["KUBECONFIG"],
@@ -490,13 +501,17 @@ def fault_checks(env):
             raise CheckFailed("Unexpected pod or EndpointSlice readiness")
         if not reachable and after["observation"] != "target_not_ready":
             raise CheckFailed("Lost target reported ready")
-        status = execute("""import urllib.request
+        status = execute(f"""import http.client
 try:
-    print(urllib.request.urlopen('http://fault-lab:8080/ok', timeout=2).read().decode())
+    c = http.client.HTTPConnection('{ip}', 8080, timeout=2)
+    c.request('GET', '/ok')
+    r = c.getresponse()
+    print('ok' if r.status == 200 and r.read() == b'ok' else 'bad-response')
 except OSError:
-    print('offline')""")
+    print('offline')""", client)
         if status != (b"ok" if reachable else b"offline"):
-            raise CheckFailed("In-cluster request disagrees with service evidence")
+            raise CheckFailed(f"HTTP mismatch for pod_ready={ready}, reachable={reachable}")
+        print(f"PASS service pod_ready={ready} reachable={reachable}")
 
     restore = "from pathlib import Path; Path('/scratch/ok').write_text('ok')"
     execute(restore)

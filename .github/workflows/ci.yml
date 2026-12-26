@@ -81,6 +81,9 @@ jobs:
           docker build -t opendevops:ci .
           docker run --rm -i opendevops:ci diagnose --file - < examples/rollout.log | grep -F POD002
           ./opendevops diagnose --source docker --json
+      - name: Reproduce the frozen first-check baseline
+        if: runner.os == 'Linux'
+        run: python3 evaluations/first_check.py ./opendevops
       - name: Restore broker state across pinned revisions
         if: runner.os == 'Linux'
         run: |
@@ -94,10 +97,9 @@ jobs:
         run: |
           set -euo pipefail
           docker pull registry:2.8.3
-          docker network create --internal od-private
-          trap 'docker rm -fv od-store >/dev/null; docker network rm od-private >/dev/null' EXIT
-          docker run -d --name od-store --network od-private --publish 127.0.0.1:5151:5000 registry:2.8.3
-          curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:5151/v2/
+          trap 'docker rm -fv od-store >/dev/null' EXIT
+          docker run -d --name od-store --publish 127.0.0.1:5151:5000 registry:2.8.3
+          curl -fsS --retry 10 --retry-delay 1 --retry-max-time 25 --retry-connrefused http://127.0.0.1:5151/v2/
           ref=127.0.0.1:5151/od/agent:lab
           docker tag opendevops:ci "$ref"
           docker push "$ref"
@@ -106,8 +108,38 @@ jobs:
           bundle="$RUNNER_TEMP/agent.tar"
           docker save "$ref" -o "$bundle"
           sha256sum "$bundle" > "$bundle.sha256"
+          docker network disconnect bridge od-store
+          # Only loopback remains. Verify every artifact byte from the isolated store.
+          docker run --rm -i --pull=never --network container:od-store --cap-drop ALL \
+            --read-only --user 65532:65532 --security-opt no-new-privileges \
+            python:3.13-slim-trixie python -B - <<'PY'
+          import hashlib, http.client, json, socket
+          assert {name for _, name in socket.if_nameindex()} == {"lo"}
+          def fetch(resource):
+              conn = http.client.HTTPConnection("127.0.0.1", 5000, timeout=20)
+              conn.request("GET", "/v2/od/agent/" + resource, headers={"Accept":
+                  "application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.oci.image.index.v1+json"})
+              response = conn.getresponse()
+              assert response.status == 200, response.status
+              data = response.read(100 << 20)
+              conn.close()
+              return data
+          def verified(item, path):
+              digest = item["digest"]
+              data = fetch(path + digest)
+              assert "sha256:" + hashlib.sha256(data).hexdigest() == digest
+              return data
+          manifest = json.loads(fetch("manifests/lab"))
+          if "manifests" in manifest:
+              linux = next(m for m in manifest["manifests"] if m["platform"]["architecture"]=="amd64" and m["platform"]["os"]=="linux")
+              manifest = json.loads(verified(linux, "manifests/"))
+          assert manifest["layers"]
+          for item in [manifest["config"], *manifest["layers"]]:
+              verified(item, "blobs/")
+          print("PASS registry served verified layers with only loopback")
+          PY
           docker stop od-store
-          docker image rm "$ref"
+          docker image rm "$ref" opendevops:ci
           sha256sum -c "$bundle.sha256"
           docker load -i "$bundle"
           offline=(docker run --rm -i --pull=never --read-only --network none --cap-drop ALL --security-opt no-new-privileges "$ref")

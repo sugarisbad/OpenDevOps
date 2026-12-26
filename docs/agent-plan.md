@@ -73,7 +73,12 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 
 ### Additional disposable checks
 
-Pending on the branch SHA. [Observe suite](../scripts/test-observe.py) exercises a capped memory-backed volume, loss of Service endpoints and HTTP recovery. [Broker restore](../scripts/test_revision_restore.py) builds an older journal-capable revision. [CI](../.github/workflows/ci.yml) stages a local registry and runs the CLI without network access. Russian container checks exercise userspace only. An unavailable image is an open gate.
+Repeat on the branch SHA. [Observe suite](../scripts/test-observe.py) exercises a capped memory-backed volume, loss of Service endpoints and HTTP recovery. [Broker restore](../scripts/test_revision_restore.py) builds an older journal-capable revision. [CI](../.github/workflows/ci.yml) stages a local registry and runs the CLI without network access. Russian container checks exercise userspace only. An unavailable image is an open gate.
+
+[ca28797 CI](https://github.com/sugarisbad/OpenDevOps/actions/runs/51985924099) completed including native macOS. [f7b64c7 CI](https://github.com/sugarisbad/OpenDevOps/actions/runs/51987237020) verified previous-revision restore and isolated ALT and Astra userspace. The first HTTP check disagreed with endpoint readiness. Repeat with an independent client. Require explicit evidence for disconnected registry access and archive loading.
+
+- [Benchmark protocol](evaluations.md#frozen-first-check-benchmark) recorded 54/84 development and 12/36 held-out first-priority matches across 20 synthetic families. No local model was identified. Require a verified offline endpoint for paired comparison. Prioritize stale and unattributed evidence before release.
+- [Russian test boundaries](regional.md#russian-platform-verification-boundaries) and [resilience instructions](manual.md#disposable-resilience-checks). No paid tenant, real notification or live provider mutation is part of these tests.
 
 ### Remaining qualification by dependency
 
