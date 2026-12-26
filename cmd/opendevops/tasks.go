@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -11,7 +12,7 @@ import (
 )
 
 func runTasks(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
-	const usage = "Usage: opendevops tasks serve | fingerprint | preflight | runner"
+	const usage = "Usage: opendevops tasks serve | fingerprint | collect | preflight | runner"
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 		fmt.Fprintln(out, usage)
 		return 0
@@ -30,11 +31,30 @@ func runTasks(ctx context.Context, args []string, in io.Reader, out, stderr io.W
 		case "preflight":
 			fmt.Fprintln(out, "tasks preflight --project NAME --build-root ABSOLUTE_DIRECTORY (local Deployment GET, no claim)")
 			return 0
-		case "runner", "serve":
+		case "collect", "runner", "serve":
 			fs.SetOutput(out)
 		}
 	}
 	switch args[0] {
+	case "collect":
+		project := fs.String("project", "", "broker project")
+		root := fs.String("build-root", "", "absolute broker root with prepared project inputs")
+		repo := fs.String("repo", "", "local Git checkout")
+		target := fs.String("target", "", "reviewed target alias")
+		if err := fs.Parse(args[1:]); err == flag.ErrHelp {
+			return 0
+		} else if err != nil || fs.NArg() != 0 {
+			return 2
+		}
+		hash, state, reason := taskapi.Collect(ctx, *root, *project, *repo, *target)
+		if reason != "" {
+			fmt.Fprintln(stderr, "Collection refused:", reason, "(see docs/manual.md, tasks collect)")
+			return 1
+		}
+		if json.NewEncoder(out).Encode(map[string]string{"fingerprint": hash, "state_sha256": state}) != nil {
+			return 2
+		}
+		return 0
 	case "preflight":
 		project := fs.String("project", "", "assigned project")
 		root := fs.String("build-root", "", "trusted signed plan directory")

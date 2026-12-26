@@ -92,3 +92,25 @@ func TestKindImage(t *testing.T) {
 		t.Fatal(status)
 	}
 }
+
+func TestExactTopology(t *testing.T) {
+	img := "registry.test/demo@sha256:" + digest("helper")
+	w := Workload{Namespace: "demo", Name: "api", Container: "app", Repository: "registry.test/demo", Sidecars: map[string]string{"helper": img}, Scratch: MountPolicy{"scratch": {"app": "/cache", "helper": "/work"}}}
+	d := parseObject([]byte(deploymentFixture("sha256:" + digest("main"))))
+	spec := obj(obj(obj(d["spec"])["template"])["spec"])
+	c := obj(spec["containers"].([]any)[0])
+	c["env"] = []any{object{"name": "TOKEN", "value": "CANARY"}}
+	c["volumeMounts"] = []any{object{"name": "scratch", "mountPath": "/cache"}}
+	spec["volumes"] = []any{object{"name": "scratch", "emptyDir": object{}}}
+	spec["containers"] = []any{c, object{"name": "helper", "image": img, "volumeMounts": []any{object{"name": "scratch", "mountPath": "/work"}}}}
+	state := w.projectState(d)
+	if len(state) == 0 || strings.Contains(string(state), "CANARY") || w.image(parseObject(state)) == "" {
+		t.Fatal("invalid projection")
+	}
+	for _, pair := range [][2]string{{"emptyDir", "secret"}, {"emptyDir", "hostPath"}, {"helper", "rogue"}, {"/cache", "/unexpected"}, {img, "registry.test/demo:latest"}, {img, "registry.test/demo@sha256:" + digest("new")}, {"@sha256:", ":tag@sha256:"}} {
+		raw := strings.ReplaceAll(string(state), pair[0], pair[1])
+		if w.image(parseObject([]byte(raw))) != "" {
+			t.Fatal("accepted topology drift", pair[0])
+		}
+	}
+}

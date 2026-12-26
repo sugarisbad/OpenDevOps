@@ -783,14 +783,36 @@ Reproduce with the [browser test](../scripts/test_web_cli.mjs) after building th
 
 ### Deployment verification / Проверка образа
 
-Signed plan review now requires workload.json in the same project directory. A previously accepted generic Terraform plan needs manual review. The broker checks only one apps/v1 Deployment JSON (including a single Helm render converted to JSON) or one complete Terraform update of a managed kubernetes_manifest with before.manifest and after.manifest. Other formats, multiple changes, unresolved manifests, extra containers, init containers, volume mounts and volumes fail closed. Raw renders remain blocked for manual assessment by the runner. No apply path is added.
+Signed plan review now requires workload.json in the same project directory. A previously accepted generic Terraform plan needs manual review. The broker checks only one apps/v1 Deployment JSON (including a single Helm render converted to JSON) or one complete Terraform update of a managed kubernetes_manifest with before.manifest and after.manifest. Other formats, multiple changes, unresolved manifests, undeclared containers or mounts, init containers and unsupported volumes fail closed. Raw renders remain blocked for manual assessment by the runner. No apply path is added.
 
 ~~~json
 {"namespace":"demo","name":"api","container":"app","repository":"registry.test/demo","port":18081}
 ~~~
 
-Use a trusted loopback-only Kubernetes proxy bound to the intended cluster with permission to get the named Deployment. Restrict the proxy to that exact API path. The broker makes one bounded GET at submission, approval and claim without redirects, shell, credentials or external network access. Save the original GET response in state and hash its exact bytes. Each re-read must match the UID, resourceVersion, namespace, workload, container and current image. A rollout or even a status update may require a new review. The planned image must equal the configured repository plus @ and the signed manifest digest. This does not check the safety of every other field or authenticate the local proxy. Never expose the proxy or broker to untrusted local processes.
+Use a trusted loopback-only Kubernetes proxy bound to the intended cluster with permission to get the named Deployment. Restrict the proxy to that exact API path. The broker makes one bounded GET at submission, approval and claim without redirects, shell, credentials or external network access. Save the original GET response in state and hash its exact bytes. Each re-read must match the UID, resourceVersion, namespace, workload, container and current image. A rollout or even a status update may require a new review. The planned primary image must equal the configured repository plus @ and the signed manifest digest. This does not check the safety of every other field or authenticate the local proxy. Never expose the proxy or broker to untrusted local processes.
 
-Для подписанного согласования добавьте workload.json из примера. В state сохраните JSON Deployment из доверенного локального прокси и пересчитайте state.sha256. Брокер сравнивает UID, resourceVersion и текущий образ при подаче заявки, согласовании и выдаче. После изменения снимка заново соберите данные. Принимается только указанный контейнер с точной ссылкой на подписанный digest. Если у приложения есть дополнительные контейнеры или тома, требуется ручная проверка. Сам рендер не даёт права на развёртывание.
+Для подписанного согласования добавьте workload.json из примера. В state сохраните JSON Deployment из доверенного локального прокси и пересчитайте state.sha256. Брокер сравнивает UID, resourceVersion и текущий образ при подаче заявки, согласовании и выдаче. После изменения снимка заново соберите данные. Принимается только указанный контейнер с точной ссылкой на подписанный digest. Дополнительные контейнеры и тома должны соответствовать явной политике ниже. Сам рендер не даёт права на развёртывание.
 
 Before submission run `opendevops tasks preflight --project demo --build-root /private/reviews` on the broker host. It reads the local proxy and prints the fingerprint without consuming the run. The approver should compute an independent fingerprint. Перед подачей заявки выполните preflight на узле брокера. Команда проверит файлы и прокси, выведет отпечаток и сохранит право на однократную выдачу задачи.
+
+### tasks collect / Сбор комплекта
+
+Use a private verifier-owned directory outside the checkout. The operator supplies the original **plan.json** (Deployment render or supported Terraform export), **artifact**, **signed.json** and three independently trusted inputs **expected.json**, **trusted.pem**, **workload.json**. Do not derive trust from the signed record. Keep the original inputs private. The tool never contacts a registry, runs templates or reads Secret resources.
+
+~~~sh
+opendevops ru release collect --project demo --build-root /private/reviews --repo /work/app --target lab
+opendevops tasks preflight --project demo --build-root /private/reviews
+~~~
+
+The first command is also available as `tasks collect`. It checks local HEAD twice, verifies the detached record and exact artifact, reads the Deployment through the pinned loopback proxy, and writes commit, target, plan.sha256, state and state.sha256 exclusively in /private/reviews/demo. It prints fingerprint and state_sha256. Submit the fingerprint for review. Run preflight again to diagnose a prepared bundle without consuming it. No task, approval, apply or post-deployment check is triggered. HEAD does not attest uncommitted files or Git remote ownership. The existing replay directory must be preserved across collections. Archive previous derived files privately before another collection. Never reset used/ to bypass replay protection.
+
+Optional explicit workload.json example. The sidecar digest below is illustrative.
+~~~json
+{"namespace":"demo","name":"api","container":"app","repository":"registry.test/demo","port":18081,
+ "sidecars":{"helper":"registry.test/helper@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+ "scratch":{"scratch":{"app":"/cache","helper":"/work"}}}
+~~~
+
+The map lists every extra container and every allowed emptyDir name, consumer and mount path. Up to eight sidecars and eight scratch volumes. All images including the previous deployment require digest pins without tags. Extra fields in sidecars are restricted to ordinary API defaults. Init and ephemeral containers, other volume types, subpaths and volume devices require manual review. The broker compares policy, plan, prior IaC manifest, projected state and fresh GET. The projection omits environment values, arguments and annotations. This check covers topology and image references only. It cannot establish safety of the main process or attest a running sidecar.
+
+В каталоге проекта разместите исходный план, артефакт и подпись. Доверенную политику сборки, публичный ключ и параметры Deployment задайте независимо. Команда сама сверит Git HEAD, сформирует снимок и контрольные суммы. Для подачи заявки используйте fingerprint, для проверки состояния — state_sha256. Команда не перезаписывает предыдущий комплект. Сохраняйте каталог used/ между проверками. В sidecars перечислите дополнительные контейнеры с точными digest, в scratch — имена emptyDir, потребителей и пути. При отсутствии этих полей дополнительные контейнеры и тома запрещены. Данные окружения из Deployment в снимок не попадают. Исходные файлы плана и сборки храните отдельно от публичного репозитория.

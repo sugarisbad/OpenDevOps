@@ -5,7 +5,6 @@ import os
 from pathlib import Path
 import subprocess
 import tarfile
-import urllib.request
 
 root = Path(os.environ["OBSERVE_TEST_DIR"]).resolve()
 binary = root / "opendevops"
@@ -61,10 +60,17 @@ labels = {"app": "proof-demo"}
 deploy = dict(apiVersion="apps/v1", kind="Deployment", metadata=dict(namespace="default", name="proof-demo"),
               spec=dict(replicas=0, selector=dict(matchLabels=labels), template=dict(metadata=dict(labels=labels),
                         spec=dict(containers=[dict(name="app", image="registry.test/demo@" + digest)]))))
+spec = deploy["spec"]["template"]["spec"]
+sidecar = "registry.test/helper@" + digest
+spec["containers"][0]["volumeMounts"] = [dict(name="scratch", mountPath="/cache")]
+spec["containers"].append(dict(name="helper", image=sidecar,
+                               volumeMounts=[dict(name="scratch", mountPath="/work")]))
+spec["volumes"] = [dict(name="scratch", emptyDir={})]
 (work / "values.json").write_text(json.dumps(dict(deployment=deploy)))
 render = run("helm", "template", "fixture", chart, "-f", work / "values.json")
 (work / "plan.json").write_bytes(next(line for line in render.splitlines() if line.startswith(b"{")))
-deploy["spec"]["template"]["spec"]["containers"][0]["image"] = "registry.test/demo:old"
+deploy["spec"]["template"]["spec"]["containers"][0]["image"] = "registry.test/demo@sha256:" + "a"*64
+spec["containers"][0]["env"] = [dict(name="FIXTURE", value="CANARY")]
 run("kubectl", "create", "-f", "-", data=json.dumps(deploy).encode())
 run("kubectl", "rollout", "status", "deployment/proof-demo", "--timeout=45s")
 proxy = subprocess.Popen(["kubectl", "proxy", "--address=127.0.0.1", "--port=0",
@@ -73,10 +79,15 @@ proxy = subprocess.Popen(["kubectl", "proxy", "--address=127.0.0.1", "--port=0",
 try:
     port = int(proxy.stdout.readline().strip().split(b":")[-1])
     (work / "workload.json").write_text(json.dumps(dict(namespace="default", name="proof-demo",
-        container="app", repository="registry.test/demo", port=port)))
-    url = f"http://127.0.0.1:{port}/apis/apps/v1/namespaces/default/deployments/proof-demo"
-    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url, timeout=5) as response:
-        (work / "state").write_bytes(response.read())
+        container="app", repository="registry.test/demo", port=port, sidecars={"helper": sidecar},
+        scratch={"scratch":{"app":"/cache","helper":"/work"}})))
+    args = ["--project", work.name, "--build-root", root]
+    collect = [binary, "ru", "release", "collect", *args, "--target", "lab", "--repo", Path.cwd()]
+    summary = json.loads(run(*collect))
+    assert b"CANARY" not in (work / "state").read_bytes()
+    assert summary["state_sha256"] == hashlib.sha256((work / "state").read_bytes()).hexdigest()
+    assert summary["fingerprint"] == run(binary, "tasks", "preflight", *args).decode().strip()
+    assert subprocess.run(collect, capture_output=True, timeout=15).returncode == 1
     os.environ["OPENDEVOPS_KIND_REVIEW"] = str(work)
     subprocess.run(["go", "test", "./internal/taskapi", "-run", "^TestKindImage$", "-count=1", "-v"], check=True, timeout=120)
 finally:

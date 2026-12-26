@@ -130,7 +130,7 @@ try{
      const change={actions:["update"],before:{manifest:old},after:{manifest:deploy(hash(artifact))}}
      const plan={format_version:"1.2",resource_changes:[{address:"kubernetes_manifest.api",mode:"managed",type:"kubernetes_manifest",change}]}
      const raw=JSON.stringify(plan)
-     const state=hash(snapshot)
+
      const {execFileSync}=await import("node:child_process")
      const {mkdir}=await import("node:fs/promises")
      const {generateKeyPairSync}=await import("node:crypto")
@@ -146,14 +146,18 @@ try{
 
      async function publish(run){
        const job={issuer:"local-test",provider:"github",project:"demo/app",workflow:"ci.yml",run,sha:commit}
-       for(const [name,value] of Object.entries({"job.json":JSON.stringify(job),"expected.json":JSON.stringify({...job,digest:"sha256:"+hash(artifact)}),"trusted.pem":pair.publicKey.export({type:"spki",format:"pem"}),state:snapshot,"workload.json":workload,"state.sha256":state,"plan.sha256":hash(raw),target:"lab",artifact,commit}))await writeFile(join(dir,name),value)
+       for(const [name,value] of Object.entries({"job.json":JSON.stringify(job),"expected.json":JSON.stringify({...job,digest:"sha256:"+hash(artifact)}),"trusted.pem":pair.publicKey.export({type:"spki",format:"pem"}),"workload.json":workload,artifact}))await writeFile(join(dir,name),value)
        const signed=execFileSync(binary,["ru","sign-build","job.json","artifact"],{cwd:dir,windowsHide:true,input:pair.privateKey.export({type:"pkcs8",format:"pem"})})
        await writeFile(join(dir,"signed.json"),signed)
      }
      await publish("11")
-     const sha=hash(["iac-plan-v1","demo","lab",state,hash(raw)].join("/"))
+
      const {promisify}=await import("node:util")
      const runCLI=promisify((await import("node:child_process")).execFile)
+     const collect=await runCLI(binary,["tasks","collect","--project","demo","--build-root",profile,"--repo",dir,"--target","lab"],{windowsHide:true,encoding:"utf8"})
+     const {state_sha256:state,fingerprint:sha}=JSON.parse(collect.stdout)
+     assert.equal(state,hash(await readFile(join(dir,"state"))))
+     assert.equal(sha,hash(["iac-plan-v1","demo","lab",state,hash(raw)].join("/")))
      const preflight=await runCLI(binary,["tasks","preflight","--project","demo","--build-root",profile],{windowsHide:true,encoding:"utf8"})
      assert.equal(preflight.stdout.trim(),sha)
      await evaluate("document.querySelector('#action').value='iac-plan';true")
@@ -212,7 +216,7 @@ try{
      await evaluate("document.querySelector('#tasks button').click();true")
      await until("document.querySelector('#tasks').textContent.includes('cancelled')")
      await click("disconnect")
-     console.log("PASS loopback tasks: signed Git fixture, replay refusal, RU/EN, local Deployment GET, mobile, masked diff, altered input/state refusal, runner, stream, history, reconnect, cancellation")
+     console.log("PASS loopback tasks: collected signed Git fixture, replay refusal, RU/EN, local Deployment GET, mobile, masked diff, altered input/state refusal, runner, stream, history, reconnect, cancellation")
    }finally{proxy?.close();api.kill()}
  }
  // Optional sibling OPSMITH build: test product links without contacting production.

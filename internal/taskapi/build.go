@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"time"
 
@@ -65,7 +66,7 @@ func (p *project) inspectBuild(t *Task, consume bool) (*BuildReview, string) {
 		}
 		data, _ := json.Marshal([]any{"signed-plan-v1", p.name, t.ID, t.Actor, t.Input, review})
 		review.Binding = digest(string(data))
-		return t.Proof == nil || *t.Proof == review
+		return t.Proof == nil || reflect.DeepEqual(*t.Proof, review)
 	}, consume)
 	if reason != "" {
 		return nil, reason

@@ -223,3 +223,17 @@ func TestFixPatch(ctx context.Context, path, original, updated, diff string) err
 	}
 	return nil
 }
+
+// ReviewHead reads only the local repository's current commit.
+func ReviewHead(ctx context.Context, dir string) (string, error) {
+	st, e := os.Lstat(filepath.Join(dir, ".git"))
+	if e != nil || strings.HasPrefix(filepath.ToSlash(dir), "//") || !st.IsDir() && !st.Mode().IsRegular() {
+		return "", invalidBuild
+	}
+	out, e := fixGit(ctx, dir, "", "rev-parse", "--verify", "HEAD")
+	sha := strings.TrimSpace(out)
+	if e != nil || !buildSHA.MatchString(sha) {
+		return "", invalidBuild
+	}
+	return sha, nil
+}
