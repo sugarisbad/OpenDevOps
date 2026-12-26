@@ -183,6 +183,20 @@ func verifyRecord(policy, pub, record, dir string, release []byte, accept func(C
 			x.Scope.Project != s.Project || x.Scope.SHA != s.SHA || x.Scope.Digest != s.Digest || x.CI.Provider != s.Provider || x.CI.Project != s.Project || x.CI.Workflow != s.Workflow {
 			return result("scope_mismatch")
 		}
+		// A valid build signature cannot attest to a failed or incomplete
+		// export. Preserve the one-use marker until the evidence is complete.
+		checks, err := ReviewRelease(release)
+		if err != nil || len(checks) == 0 {
+			return result("invalid_response")
+		}
+		for _, c := range checks {
+			if c.State != "ok" {
+				return result("release_unverified")
+			}
+		}
+		if s.Provider == "gitflic" && !x.explicitPipelineProject() {
+			return result("project_unverified")
+		}
 	}
 	st, e := os.Lstat(dir)
 	if e != nil || !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {

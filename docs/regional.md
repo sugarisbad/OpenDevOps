@@ -331,3 +331,9 @@ Review prometheus.rules.yml.example offline with `promtool check rules`. Adapt *
 - Each output requires exactly namespace, deployment and profile labels plus its metric name. Missing 5xx series, missing metrics, invalid ratios, counter drops and stale windows yield unknown. No implicit zero or automatic thresholds. With the example policy evaluate 600–660 seconds after rollout.
 
 Проверьте правила и привязку источника к одному сервису перед установкой. Замените demo и api во всех выражениях и метках. При отсутствии ряда 5xx отчёт покажет unknown. Смена состава Pod может скрыть перезапуски. Пороги задаёт оператор. Для примера окно проверки открывается через 10 минут и длится минуту.
+
+### 3.0 signed export review
+
+With `ru release --verify POLICY PUBLIC RECORD STORE`, unresolved export checks return release_unverified before writing a replay marker. Correct the export and retry the same signed build. GitVerse completed alone has no success outcome. GitFlic requires a matching positive project_id in the selected row for signed review (project_unverified when missing). SourceCraft status alone cannot prove the run-to-commit link. An accepted run still returns replay on reuse. This validates consistency with operator exports. It does not authenticate the cloud observations.
+
+При неполной выгрузке повторите проверку той же подписанной сборки с исправленными данными. Для GitFlic нужен project_id выбранного запуска. У GitVerse completed не подтверждает успех. Статус SourceCraft недостаточен для привязки к коммиту. После успешной проверки повторное использование блокируется. Подпись сборки не удостоверяет данные облака.

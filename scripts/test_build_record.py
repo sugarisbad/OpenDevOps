@@ -65,6 +65,36 @@ with tempfile.TemporaryDirectory() as root:
     record.write_text(json.dumps(call(["sign-build", target, manifest], private)))
     release = ["release", "--verify", *verify[1:]]
     assert call(release, raw.replace(digest.encode(), b"sha256:" + b"0"*64), 1)[-1]["state"] == "scope_mismatch"
+    for bad in (raw.replace(b'"success"', b'"completed"'), raw.replace(b'"success"', b'"failed"'),
+                raw.replace(b'"total_count": 1', b'"total_count": 2'), raw.replace(b'"demo"', b'"other"', 1)):
+        assert call(release, bad, 1)[-1]["state"] == "release_unverified"
     assert call(release, raw)[-1]["state"] == "ok"
     assert call(release, raw, 1)[-1]["state"] == "replay"
+    for provider in ("gitflic", "sourcecraft"):
+        export = json.loads(raw)
+        project = "42" if provider == "gitflic" else "demo/app"
+        workflow = "" if provider == "gitflic" else "ci.yaml"
+        export["scope"]["project"] = project
+        for section in ("ci", "build"):
+            export[section].update(provider=provider, project=project, workflow=workflow)
+        spec = dict(job, provider=provider, project=project, workflow=workflow)
+        target.write_text(json.dumps(spec))
+        policy.write_text(json.dumps(dict(spec, digest=digest)))
+        record.write_text(json.dumps(call(["sign-build", target, manifest], private)))
+
+        def review(code=1):
+            return call(release, json.dumps(export).encode(), code)[-1]["state"]
+
+        if provider == "sourcecraft":
+            export["ci"].update(slug="job", pages=[dict(id="abc", slug="job", status="success")])
+            assert review() == "release_unverified"
+            continue
+        row = dict(id=b["run"], sha=b["sha"], status="success")
+        export["ci"]["pages"] = [[row]]
+        assert review() == "project_unverified"
+        row["project_id"] = 43
+        assert review() == "release_unverified"
+        row["project_id"] = 42
+        assert review(0) == "ok" and review() == "replay"
+    print("PASS signed GitVerse/GitFlic exports, incomplete evidence retry, SourceCraft status only")
     print("PASS ephemeral CLI signing, independent hash, issuer, project, run, tamper, release and replay")

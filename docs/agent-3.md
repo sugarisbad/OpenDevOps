@@ -123,3 +123,7 @@ scripts/test_local_iac.py runs without external networking. Only the built-in te
 Этап 3 ограничен одноразовыми стендами. Проверяйте обе операции каждого инструмента по журналу Linux CI. Один сценарий имитирует три разные роли. Боевой доступ и независимое подтверждение человеком не проверялись. Этап 4 начинается со сверки проекта, запуска и коммита российских Git-платформ с подписанным OCI-артефактом и экспортом целевого окружения.
 
 В панели согласования показаны точный объект, направление, порт, UID, версия и хеш снимка. Запись расследования служит только для сопоставления. Откат требует нового согласования. Изменение доступно исключительно тестовому сценарию в одноразовом кластере.
+
+### Stage 4 signed CI exports
+
+scripts/test_build_record.py exercises the real CLI with ephemeral keys, GitVerse and GitFlic success, wrong project, incomplete pagination, retry and replay. SourceCraft remains status only. Hosted tests remain deferred. Next check independently supplied cloud project and cluster identity against scoped provider exports before associating any workload. Require refusal on insufficient evidence, pagination gaps, IAM errors and rate limits.

@@ -184,6 +184,26 @@ func (x releaseExport) runState() (string, bool) {
 	return state, state != "missing" && state != "unknown"
 }
 
+// For signed release verification, the exporter-supplied path alone is
+// insufficient. The selected row must also identify the expected project.
+func (x releaseExport) explicitPipelineProject() bool {
+	for _, page := range x.CI.Pages {
+		var rows []struct {
+			ID      int64
+			Project int64 `json:"project_id"`
+		}
+		if json.Unmarshal(page, &rows) != nil {
+			return false
+		}
+		for _, row := range rows {
+			if row.ID == x.Build.Run {
+				return row.Project > 0 && strconv.FormatInt(row.Project, 10) == x.Scope.Project
+			}
+		}
+	}
+	return false
+}
+
 func (x releaseExport) validScope() bool {
 	s := x.Scope
 	if s.Project == "" || s.SHA == "" {
