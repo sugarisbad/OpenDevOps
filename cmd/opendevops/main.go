@@ -56,6 +56,7 @@ Usage:
       --container NAME --from IMAGE_DIGEST --to IMAGE_DIGEST [--run] [--json]
   opendevops observe --kubeconfig ABS --context NAME --namespace NS --name NAME --admin-secret NAME
       [--slack-secret NAME] [--telegram-secret NAME --telegram-chat-id ID] [--run] [--json]
+  opendevops service-check < samples.json | service-check --run --kubeconfig ABS --context NAME --namespace NS --service NAME --pod NAME --container NAME [--previous]
   opendevops ops --kubeconfig ABS --context NAME [--node NAME] [--target-version 1.NN]
       [--node-hourly-cents N] [--run] [--json]
   opendevops fix --repo DIR --base BRANCH --file Dockerfile --line N --digest sha256:HEX [--publish OWNER/REPO]
@@ -161,6 +162,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		return runRollout(ctx, args[1:], in, out, stderr)
 	case "observe":
 		return runObserve(ctx, args[1:], in, out, stderr)
+	case "service-check":
+		return runServiceCheck(ctx, args[1:], in, out, stderr)
 	case "ops":
 		return runOps(ctx, args[1:], in, out, stderr)
 	case "fix":
