@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="$lang">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta name="yandex-verification" content="ba9c87e79aec3212">
+  <meta name="description" content="$description">
+  <link rel="canonical" href="$canonical">
+  <link rel="alternate" hreflang="ru" href="https://app.opsmith.ru/$route">
+  <link rel="alternate" hreflang="en" href="https://app.opsmith.ru/en/$route">
+  <link rel="alternate" hreflang="x-default" href="https://app.opsmith.ru/$route">
+  <link rel="sitemap" href="/sitemap.xml" type="application/xml">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="OpenDevOps · OPSMITH">
+  <meta property="og:title" content="$title">
+  <meta property="og:description" content="$description">
+  <meta property="og:url" content="$canonical">
+  <meta property="og:image" content="https://opsmith.ru/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <script id="schema" type="application/ld+json">$schema</script>
+  <script id="pages" type="application/json">$pages</script>
+  <meta name="theme-color" content="#0c202a">
+  <title>$title</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <a class="brand" href="https://opsmith.ru$prefix"><img src="/mark.svg" alt="" width="28" height="28">OPSMITH</a>
+    <span class="product">OpenDevOps</span>
+    <a id="github" href="https://github.com/sugarisbad/OpenDevOps" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .7a11.5 11.5 0 0 0-3.63 22.42c.58.1.79-.25.79-.56v-2.14c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.02 1.75 2.69 1.24 3.34.95.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.64 1.59.24 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.42-2.69 5.4-5.26 5.68.42.36.78 1.06.78 2.14v3.14c0 .31.21.67.79.56A11.5 11.5 0 0 0 12 .7Z"/></svg>
+      <span>GitHub</span>
+    </a>
+    <a id="manual" target="_blank" rel="noopener noreferrer"></a>
+    <a id="browser_cli" href="${prefix}cli/">CLI · WASM</a>
+    <a id="language" href="$alternate">$language</a>
+  </div></header>
+  <main class="wrap">
+    <button id="reopen" hidden></button>
+    <div id="terminal">
+      <div class="titlebar">
+        <div class="lights">
+          <button type="button" id="closeWindow"><span aria-hidden="true">×</span></button>
+          <button type="button" id="minimize"><span aria-hidden="true">−</span></button>
+          <button type="button" id="zoom"><span aria-hidden="true">+</span></button>
+        </div>
+        <div id="caption">
+          <svg viewBox="0 0 24 20" aria-hidden="true"><path fill="#6ba5ae" d="M1 4Q1 2 3 2H9L12 5H21Q23 5 23 7V16Q23 18 21 18H3Q1 18 1 16Z"/><rect x="1" y="7" width="22" height="11" rx="2" fill="#89c5cf"/></svg>
+          <span>opsmith@local<span class="path">: ~/opendevops</span></span>
+        </div>
+        <span class="version">v2.8.1</span>
+      </div>
+      <div id="session">
+       <nav id="tools">$nav</nav>
+       <div class="workspace">
+      <form id="form" autocomplete="off">
+        <h1 id="title">$heading</h1>
+        <p id="description">$intro</p>
+        <div id="fields"></div>
+        <p id="error" role="alert"></p>
+        <div class="actions">
+          <button type="submit" class="primary" id="submit" disabled></button>
+          <button type="button" class="secondary" id="example" hidden></button>
+          <button type="button" id="resetButton"></button>
+        </div>
+      </form>
+      <aside>
+        <div id="overview"></div>
+        <section id="report" hidden aria-live="polite">
+          <h2 id="reportTitle" tabindex="-1"></h2>
+          <div id="output"></div>
+          <a id="download" class="primary"></a>
+        </section>
+      </aside>
+       </div>
+       <div class="statusline">
+         <span id="status" role="status"></span>
+         <span id="privacy"></span>
+       </div>
+      </div>
+    </div>
+    <noscript>$noscript</noscript>
+    <details class="guide"><summary id="question">$question</summary><p id="answer">$answer</p></details>
+  </main>
+  <footer class="wrap">
+    <a id="cli" href="https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.8.1">OpenDevOps CLI ↗</a>
+    <a id="help" href="https://opsmith.ru${prefix}services/$service/">$help ↗</a>
+  </footer>
+</body>
+</html>
