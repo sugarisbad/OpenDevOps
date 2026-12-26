@@ -262,6 +262,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status, reply := s.route(a, parts[3], args, r.Header.Get("X-Request-ID"))
+	if parts[3] == "report" && status == 202 {
+		root, name := a.p.buildRoot, a.p.name
+		s.mu.Unlock()
+		report := PostReport(r.Context(), root, name)
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(report)
+		return
+	}
 	if status == 403 || status == 409 {
 		a.p.record(s.now(), "", a.role, "rejected")
 	}
@@ -309,6 +317,11 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 	}
 	a.seen[n[2]] = now
 	switch op {
+	case "report":
+		if a.role != "operator" || p.revoked || len(args) != 0 || p.buildRoot == "" {
+			return 403, nil
+		}
+		return 202, nil
 	case "approve":
 		if !p.review || p.revoked || len(args) != 4 {
 			return 403, nil

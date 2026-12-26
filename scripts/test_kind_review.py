@@ -23,7 +23,14 @@ if run("kubectl", "config", "current-context").strip() != b"kind-opendevops-obse
 image = "opendevops-check:fixture"
 ctx = work / "context"
 ctx.mkdir()
-(ctx / "app").write_bytes(binary.read_bytes())
+(work / "probe.go").write_text("""package main
+import ("net/http";"time")
+func main(){
+ http.HandleFunc("/healthz",func(w http.ResponseWriter,r *http.Request){w.WriteHeader(200)})
+ if http.ListenAndServe(":8080",nil)!=nil{for{time.Sleep(time.Hour)}}
+}
+""")
+subprocess.run(["go","build","-o",ctx / "app",work / "probe.go"],env=dict(os.environ,CGO_ENABLED="0"),check=True)
 (ctx / "app").chmod(0o755)
 (ctx / "Dockerfile").write_text('FROM scratch\nCOPY app /app\nENTRYPOINT ["/app"]\n')
 run("docker", "build", "--network=none", "-t", image, ctx)
@@ -58,7 +65,7 @@ chart = work / "chart"
 (chart / "templates" / "deploy.yaml").write_text("{{ .Values.deployment | toJson }}\n")
 labels = {"app": "proof-demo"}
 deploy = dict(apiVersion="apps/v1", kind="Deployment", metadata=dict(namespace="default", name="proof-demo"),
-              spec=dict(replicas=0, selector=dict(matchLabels=labels), template=dict(metadata=dict(labels=labels),
+              spec=dict(replicas=1, selector=dict(matchLabels=labels), template=dict(metadata=dict(labels=labels),
                         spec=dict(containers=[dict(name="app", image="registry.test/demo@" + digest)]))))
 spec = deploy["spec"]["template"]["spec"]
 sidecar = "registry.test/helper@" + digest
@@ -69,12 +76,13 @@ spec["volumes"] = [dict(name="scratch", emptyDir={})]
 (work / "values.json").write_text(json.dumps(dict(deployment=deploy)))
 render = run("helm", "template", "fixture", chart, "-f", work / "values.json")
 (work / "plan.json").write_bytes(next(line for line in render.splitlines() if line.startswith(b"{")))
+deploy["spec"]["replicas"]=0
 deploy["spec"]["template"]["spec"]["containers"][0]["image"] = "registry.test/demo@sha256:" + "a"*64
 spec["containers"][0]["env"] = [dict(name="FIXTURE", value="CANARY")]
 run("kubectl", "create", "-f", "-", data=json.dumps(deploy).encode())
 run("kubectl", "rollout", "status", "deployment/proof-demo", "--timeout=45s")
 proxy = subprocess.Popen(["kubectl", "proxy", "--address=127.0.0.1", "--port=0",
-                          "--accept-paths=^/apis/apps/v1/namespaces/default/deployments/proof-demo$"],
+                          "--accept-paths=^/apis/apps/v1/namespaces/default/(deployments/proof-demo|replicasets)$,^/api/v1/namespaces/default/(pods|services/proof-demo(:80/proxy/healthz)?)$,^/apis/discovery.k8s.io/v1/namespaces/default/endpointslices$"],
                          stdout=subprocess.PIPE)
 try:
     port = int(proxy.stdout.readline().strip().split(b":")[-1])
@@ -90,6 +98,79 @@ try:
     assert subprocess.run(collect, capture_output=True, timeout=15).returncode == 1
     os.environ["OPENDEVOPS_KIND_REVIEW"] = str(work)
     subprocess.run(["go", "test", "./internal/taskapi", "-run", "^TestKindImage$", "-count=1", "-v"], check=True, timeout=120)
+    # The job owns this disposable kind cluster. Only the fixture harness mutates it.
+    node = "opendevops-observe-control-plane"
+    run("docker", "cp", work / "image.tar", node + ":/tmp/proof.tar")
+    ctr = ["docker", "exec", node, "ctr", "-n", "k8s.io", "images"]
+    run(*ctr, "import", "--digests", "/tmp/proof.tar")
+    refs = [row.split()[0] for row in run(*ctr, "ls").decode().splitlines() if digest in row.split()]
+    assert refs, "exact manifest missing in kind"
+    for repo in ("registry.test/demo", "registry.test/helper"):
+        run(*ctr, "tag", refs[0], repo + "@" + digest)
+    run("kubectl", "expose", "deployment", "proof-demo", "--port=80", "--target-port=8080")
+    import time
+
+    def status():
+        return json.loads(run("kubectl", "get", "deployment/proof-demo", "-o", "json"))
+
+    def report(expected=None):
+        command = [binary, "ru", "release", "report", *args, "--json"]
+        result = subprocess.run(command, capture_output=True, timeout=12)
+        assert result.returncode in (0, 1)
+        data = json.loads(result.stdout)
+        print("post:", data["state"], data["reason"], data["http"] if "http" in data else "-", flush=True)
+        assert b"CANARY" not in result.stdout + result.stderr
+        if expected:
+            assert data["state"] == expected
+        return data
+
+    def policy(rev):
+        (work / "post.json").write_text(json.dumps(dict(service="proof-demo",port=80,revision=int(rev),maxRestarts=0)))
+
+    def change(image_ref, broken=False):
+        obj = json.loads((work / "plan.json").read_bytes())
+        obj["spec"]["replicas"] = 1
+        containers = obj["spec"]["template"]["spec"]["containers"]
+        containers[0]["image"] = image_ref
+        for c in containers:
+            c["imagePullPolicy"] = "Never"
+        if broken:
+            containers[0]["readinessProbe"] = dict(httpGet=dict(path="/bad",port=8080),periodSeconds=1)
+        old = status()["metadata"]["annotations"]["deployment.kubernetes.io/revision"]
+        run("kubectl","patch","deployment/proof-demo","--type=merge","-p",json.dumps({"spec":obj["spec"]}))
+        for _ in range(30):
+            curr = status()["metadata"]["annotations"]["deployment.kubernetes.io/revision"]
+            if curr != old:
+                policy(curr)
+                return curr
+            time.sleep(1)
+        raise RuntimeError("missing new revision")
+
+    def healthy():
+        run("kubectl","rollout","status","deployment/proof-demo","--timeout=60s")
+        for _ in range(8):
+            data = report()
+            if data["state"] == "ok":
+                assert len(data["observed"]) == 2 and data["endpoints"] == 1
+                return
+            time.sleep(1)
+        print("runtime refs",run("kubectl","get","pods","-l","app=proof-demo","-o","jsonpath={.items[*].status.containerStatuses[*].imageID}").decode())
+        raise RuntimeError("healthy release not established")
+
+    good = "registry.test/demo@" + digest
+    first = change(good)
+    healthy()
+    policy(int(first)+10)
+    assert report("failed")["reason"] == "stale_revision"
+    change(good,True)
+    assert report("failed")["reason"] == "rollout_incomplete"
+    change("registry.test/demo@sha256:" + "b"*64)
+    assert report("failed")["reason"] == "deployment_drift"
+    change(good)
+    healthy()
+    proxy.terminate()
+    proxy.wait(timeout=10)
+    assert report("unknown")["reason"] == "deployment_unavailable"
 finally:
     proxy.terminate()
     proxy.wait(timeout=10)

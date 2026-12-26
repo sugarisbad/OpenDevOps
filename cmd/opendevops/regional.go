@@ -13,6 +13,7 @@ import (
 	"github.com/sugarisbad/OpenDevOps/v2/internal/advisor"
 	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
 	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/taskapi"
 )
 
 const gitVerseWorkflow = `name: OpenDevOps
@@ -82,7 +83,7 @@ var regionalCapabilities = []regionalCapability{
 
 func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | sign-build TARGET ARTIFACT | verify-build POLICY PUBLIC RECORD STORE | release collect --help | release [--verify POLICY PUBLIC RECORD STORE] | cloudru-plan PROJECT | fleet mws|timeweb PROJECT [--run] | fleet vk PROJECT | gitverse | triage --help | sourcecraft | sourcecraft-status | inspect --help")
+		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | sign-build TARGET ARTIFACT | verify-build POLICY PUBLIC RECORD STORE | release report --project NAME --build-root DIR [--json] | release collect --help | release [--verify POLICY PUBLIC RECORD STORE] | cloudru-plan PROJECT | fleet mws|timeweb PROJECT [--run] | fleet vk PROJECT | gitverse | triage --help | sourcecraft | sourcecraft-status | inspect --help")
 		return 0
 	}
 	fail := func(msg string) int { fmt.Fprintln(stderr, "opendevops ru:", msg); return 2 }
@@ -105,6 +106,30 @@ func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr i
 		}
 		return 0
 	case "release":
+		if len(args) > 1 && args[1] == "report" {
+			fs := flag.NewFlagSet("release report", flag.ContinueOnError)
+			fs.SetOutput(stderr)
+			project := fs.String("project", "", "broker project")
+			root := fs.String("build-root", "", "absolute trusted root")
+			asJSON := fs.Bool("json", false, "structured observation")
+			if e := fs.Parse(args[2:]); e == flag.ErrHelp {
+				return 0
+			} else if e != nil || fs.NArg() != 0 || *project == "" || *root == "" {
+				return fail("report requires --project and --build-root")
+			}
+			r := taskapi.PostReport(ctx, *root, *project)
+			if *asJSON {
+				if json.NewEncoder(out).Encode(r) != nil {
+					return 2
+				}
+			} else {
+				fmt.Fprintln(out, r.String())
+			}
+			if r.State != "ok" {
+				return 1
+			}
+			return 0
+		}
 		if len(args) > 1 && args[1] == "collect" {
 			return runTasks(ctx, args[1:], in, out, stderr)
 		}
