@@ -1,0 +1,18 @@
+:root {
+  --od-background: #0B1118;
+  --od-surface: #101820;
+  --od-surfaceRaised: #1B2730;
+  --od-textPrimary: #F5F8F9;
+  --od-textSecondary: #A4B3BE;
+  --od-border: #2B3944;
+  --od-accent: #55E8B4;
+  --od-success: #55E8B4;
+  --od-warning: #F4BA58;
+  --od-error: #F97070;
+  --od-link: #7BAEFF;
+  --od-lightBackground: #F1F4F2;
+  --od-accentOnLight: #008866;
+  --od-font-ui: Inter, system-ui, sans-serif;
+  --od-font-mono: "JetBrains Mono", Consolas, monospace;
+  --od-radius: 12px;
+}

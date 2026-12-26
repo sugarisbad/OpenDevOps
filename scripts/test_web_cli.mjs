@@ -2,7 +2,7 @@
 // Requires Node 22+ and Chrome/Chromium. BROWSER may specify executable.
 import {spawn} from "node:child_process";
 import {createServer} from "node:http";
-import {readFile,mkdtemp,rm} from "node:fs/promises";
+import {readFile,mkdtemp,rm,writeFile} from "node:fs/promises";
 import {resolve,join,extname,sep} from "node:path";
 import {tmpdir} from "node:os";
 import {strict as assert} from "node:assert";
@@ -62,6 +62,68 @@ try{
  await cdp("Page.navigate",{url:origin+"/"})
  await until("!!document.querySelector('#browser_cli')")
  assert.equal(await evaluate("document.querySelector('#browser_cli').pathname"),"/cli/")
+ // The approved Open Loop mark is visible on each localized entry point.
+ for(const scheme of ["dark","light"]){
+   await cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-color-scheme",value:scheme}]})
+   await cdp("Emulation.setDeviceMetricsOverride",{width:1366,height:900,deviceScaleFactor:1,mobile:false})
+   await cdp("Page.navigate",{url:origin+"/en/cli/"})
+   await until("document.readyState==='complete' && document.querySelector('.brand img')?.naturalWidth>0")
+   assert((await evaluate("document.querySelector('.brand img').currentSrc")).includes("wordmark-"+scheme+".svg"))
+   assert(await evaluate("document.querySelector('.brand img').naturalWidth>0"))
+   assert(await evaluate("document.documentElement.scrollWidth <= 1366"))
+   await run("demo ci","failed")
+   if(process.env.BRAND_PREVIEW_DIR){
+      const shot=await cdp("Page.captureScreenshot",{format:"png"})
+      await writeFile(join(process.env.BRAND_PREVIEW_DIR,"opendevops-cli-"+scheme+".png"),Buffer.from(shot.data,"base64"))
+   }
+   await cdp("Emulation.setDeviceMetricsOverride",{width:375,height:812,deviceScaleFactor:1,mobile:true})
+   await cdp("Page.navigate",{url:origin+"/"})
+   await until("document.readyState==='complete' && document.querySelector('.brand img')?.naturalWidth>0")
+   assert(await evaluate("document.documentElement.scrollWidth <= 375"),"branded mobile overflow")
+   if(process.env.BRAND_PREVIEW_DIR){
+      const shot=await cdp("Page.captureScreenshot",{format:"png"})
+      await writeFile(join(process.env.BRAND_PREVIEW_DIR,"opendevops-tools-"+scheme+"-mobile.png"),Buffer.from(shot.data,"base64"))
+   }
+ }
+ // Optional sibling OPSMITH build: test product links without contacting production.
+ if(process.env.OPSMITH_PREVIEW_DIR){
+   const siteRoot=resolve(process.env.OPSMITH_PREVIEW_DIR)
+   const site=createServer(async(req,res)=>{
+     try{
+       let path=resolve(siteRoot,"."+new URL(req.url,"http://localhost").pathname)
+       if(!path.startsWith(siteRoot+sep)&&path!==siteRoot)throw Error()
+       if(req.url.endsWith("/"))path=join(path,"index.html")
+       res.writeHead(200,{"Content-Type":mime[extname(path)]||"application/octet-stream"})
+       res.end(await readFile(path))
+     }catch{res.end()}
+   })
+   await new Promise(r=>site.listen(0,"127.0.0.1",r))
+   try{
+     const siteOrigin="http://127.0.0.1:"+site.address().port
+     for(const locale of ["","en/"]){
+       await cdp("Emulation.setDeviceMetricsOverride",{width:1366,height:900,deviceScaleFactor:1,mobile:false})
+       await cdp("Page.navigate",{url:siteOrigin+"/"+locale})
+       await until("document.readyState==='complete' && document.querySelector('.app-launch img')?.naturalWidth>0")
+       assert.equal(await evaluate("document.querySelector('.app-launch').href"),"https://app.opsmith.ru/"+locale+"cli/")
+       if(process.env.BRAND_PREVIEW_DIR){
+         const shot=await cdp("Page.captureScreenshot",{format:"png"})
+         await writeFile(join(process.env.BRAND_PREVIEW_DIR,"opsmith-"+(locale?"en":"ru")+".png"),Buffer.from(shot.data,"base64"))
+       }
+       await cdp("Emulation.setDeviceMetricsOverride",{width:375,height:812,deviceScaleFactor:1,mobile:true})
+       await cdp("Page.navigate",{url:siteOrigin+"/"+locale})
+       await until("document.readyState==='complete' && document.querySelector('.app-launch img')?.naturalWidth>0")
+       await sleep(250)
+       const layout=await evaluate("({width:document.documentElement.scrollWidth, viewport:innerWidth, bounds:document.querySelector('.app-launch').getBoundingClientRect().toJSON()})")
+       console.log("OPSMITH mobile layout",JSON.stringify(layout))
+       if(process.env.BRAND_PREVIEW_DIR){const shot=await cdp("Page.captureScreenshot",{format:"png"});await writeFile(join(process.env.BRAND_PREVIEW_DIR,"opsmith-"+(locale?"en":"ru")+"-mobile.png"),Buffer.from(shot.data,"base64"))}
+       assert(layout.width<=375 && layout.bounds.left>=0 && layout.bounds.right<=375,"OPSMITH mobile overflow")
+       assert(await evaluate("document.querySelector('.nav-burger').getBoundingClientRect().right<=375"),"mobile menu control overflow")
+       await evaluate("document.querySelector('.nav-burger').click();true")
+       assert(await evaluate("!document.querySelector('#mobile-menu').hidden && !!document.querySelector('#mobile-menu .app-nav img').naturalWidth"),"mobile brand navigation")
+     }
+     console.log("PASS OPSMITH localized brand links and mobile")
+   }finally{site.close()}
+ }
  console.log("PASS browser CLI: RU/EN, WASM help/version/demo, file import, unsupported command, error, history, reset, mobile and navigation");
 }finally{
  socket?.close();proc.kill();server.close();

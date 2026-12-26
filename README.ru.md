@@ -1,5 +1,13 @@
 # OpenDevOps
 
+<picture>
+  <img src="assets/brand/github/readme-banner.png" alt="OpenDevOps. Plan. Diagnose. Verify." width="100%">
+</picture>
+
+**Plan. Diagnose. Verify.**
+
+[CLI в браузере](https://app.opsmith.ru/cli/) · [Конструктор проекта](https://app.opsmith.ru/) · [План разработки](docs/agent-plan.md) · [Фирменный стиль](assets/brand/README.md)
+
 [English](README.md) · **Русский** · [База знаний](docs/README.ru.md) · [Справочник CLI](docs/manual.ru.md) · [Скачать v2.8.1](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.8.1)
 
 [![CI](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml/badge.svg)](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml)

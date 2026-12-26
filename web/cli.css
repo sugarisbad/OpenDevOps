@@ -1,1 +1,27 @@
 .cli-main{padding:2rem 0 3rem}.cli-main h1{margin-bottom:.4rem}.cli-card{margin-top:1.5rem;border:1px solid #40636a;border-radius:12px;background:#0b1c23;color:#dce7e9;overflow:hidden;box-shadow:0 12px 35px #0a161c44}.cli-top,.cli-toolbar,.cli-samples{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;padding:.8rem 1rem;border-bottom:1px solid #40636a}.cli-top{background:#17313a}.cli-dot{width:9px;height:9px;border-radius:50%;background:#90d5bb}.cli-top #engine{margin-left:auto;color:#a6dace;font-size:.85rem}.cli-card button,.cli-button{background:#183740;border:1px solid #527f85;color:#e5f4f3;border-radius:6px;padding:.45rem .7rem;cursor:pointer;font:inherit}.cli-card button:hover,.cli-button:hover{background:#285560}.cli-card button:focus-visible,.cli-button:focus-within,#command:focus-visible,#transcript:focus-visible{outline:2px solid #9de7d1;outline-offset:3px}#attach{max-width:13rem;color:#c5d5d9}#filelist{margin:.75rem 1rem;overflow-wrap:anywhere}#transcript{height:clamp(16rem,48vh,35rem);overflow:auto;padding:.75rem 1rem;background:#08161d;font-family:Consolas,monospace}#transcript pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:.4rem 0 1rem;background:transparent;color:inherit;padding:0;border:0}#transcript .cmd{color:#93e5cf}#transcript .err{color:#ffc1ab}#transcript .note{color:#b4cbd0}#commandForm{display:flex;gap:.7rem;align-items:center;padding:1rem;background:#0f2730}#commandForm label{color:#93e5cf;font:1.2rem monospace}#command{flex:1;min-width:0;background:#08161d;border:1px solid #527f85;border-radius:5px;color:#e8f4f3;padding:.7rem;font:1rem Consolas,monospace}.cli-samples{border-top:1px solid #40636a;border-bottom:0}.cli-note{font-size:.9rem;line-height:1.6}@media(max-width:600px){.cli-main{padding:1rem 0}.cli-top{font-size:.85rem}.cli-toolbar{gap:.4rem}#attach{max-width:100%}.cli-top #engine{margin-left:0}.cli-card button,.cli-button{font-size:.9rem}#transcript{height:42vh}}
+
+/* Terminal remains graphite in both UI schemes, keeping log contrast stable. */
+.cli-card{--term-ink:#F5F8F9;--term-muted:#A4B3BE;--term-mint:#55E8B4;--term-border:#2B3944;background:#101820;color:var(--term-ink);box-shadow:0 12px 34px #0b111833;border-color:var(--term-border)}
+.cli-top,.cli-toolbar,.cli-samples{border-color:var(--term-border);background:#1B2730}
+.cli-top #engine,#transcript .cmd,#commandForm label{color:var(--term-mint)}
+.cli-card button,.cli-button{background:#101820;color:var(--term-ink);border-color:#506371}
+.cli-card button:hover,.cli-button:hover{background:#26343d}
+#transcript,#command{background:#0B1118;color:var(--term-ink);border-color:#506371}
+#commandForm{background:#101820}
+#transcript .err{color:#FF9494} #transcript .note,#attach{color:var(--term-muted)}
+.cli-card .cli-note{color:var(--term-muted)}
+.cli-card button:focus-visible,.cli-button:focus-within,#command:focus-visible,#transcript:focus-visible{outline-color:var(--term-mint)}
+.cli-mark{flex:none}.cli-main>.cli-note{color:var(--muted)}
+
+/* Keep the terminal controls compact, including the native file chooser. */
+.cli-card{color-scheme:dark}
+.cli-toolbar{position:relative}
+#attach{position:absolute;width:1px;height:1px;padding:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap;margin:-1px}
+.cli-button:has(+ #attach:focus-visible){outline:2px solid var(--term-mint);outline-offset:3px}
+#transcript{height:clamp(14rem,40vh,31rem);font-family:var(--mono)}
+#transcript pre{max-height:none;overflow:visible}
+#command{font-family:var(--mono)}
+#command::placeholder{color:var(--term-muted)}
+#commandForm button{background:var(--term-mint);color:#0B1118;border-color:var(--term-mint);font-weight:700}
+#commandForm button:hover{background:#9df2d4}
+@media(max-width:600px){#transcript{height:40vh}}

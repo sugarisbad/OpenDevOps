@@ -18,16 +18,16 @@
 }
 :root {
   color-scheme: dark;
-  --bg: #0c202a;
-  --window: #0b1c24;
-  --panel: #122e39;
-  --line: #30505a;
-  --ink: #f2fbfa;
-  --muted: #abc5c9;
-  --mint: #8df1d2;
+  --bg: var(--od-background);
+  --window: var(--od-surface);
+  --panel: var(--od-surfaceRaised);
+  --line: var(--od-border);
+  --ink: var(--od-textPrimary);
+  --muted: var(--od-textSecondary);
+  --mint: var(--od-accent);
   --mono: JetBrains, ui-monospace, monospace;
   --pad: clamp(22px, 3vw, 40px);
-  font: 500 15px/1.5 Manrope, system-ui, sans-serif;
+  font: 500 15px/1.5 Inter, system-ui, sans-serif;
   color: var(--ink);
   background: var(--bg);
 }
@@ -116,7 +116,7 @@ body.zoomed .workspace { flex: 1; width: min(100%,1440px); margin-inline: auto }
 #tools [aria-current]::after { transform: scaleX(1) }
 #tools a:focus-visible { outline-offset: -4px }
 .guide { margin: 20px 0 0 }
-.guide p { max-width: 82ch; margin-top: 12px; color: var(--muted); font: 500 15px/1.65 Manrope,sans-serif }
+.guide p { max-width: 82ch; margin-top: 12px; color: var(--muted); font: 500 15px/1.65 Inter,system-ui,sans-serif }
 body.zoomed .guide, main:has(#session[hidden],#terminal[hidden]) .guide { display: none }
 .workspace { display: grid; grid-template-columns: 1.08fr 1fr }
 form, aside { min-width: 0; padding: 28px var(--pad) 30px }
@@ -187,7 +187,7 @@ input[type=file] { border-style:dashed; padding: 12px; font-size: 13px }
 input::file-selector-button { cursor: pointer; color: var(--mint); background: #193f46; font: inherit; padding: 6px 10px; border: 0; border-radius: 5px; margin-right: 12px }
 .actions { gap: 10px; flex-wrap: wrap; margin-top: 20px }
 .primary, button.secondary {
-  justify-content: center; padding: 11px 20px; font: 700 15px/1.5 Manrope,sans-serif;
+  justify-content: center; padding: 11px 20px; font: 700 15px/1.5 Inter,system-ui,sans-serif;
   color: #092830; background: var(--mint); border-radius: 8px; width: fit-content;
 }
 .primary:hover { color: #092830; background: #b4ffe8; text-decoration: none }
@@ -346,3 +346,37 @@ footer #help { color: var(--mint) }
   *, *::after { transition: none !important }
   .choices label, .choices img, .icon, button, .primary { transform: none !important }
 }
+
+/* Open Loop brand: semantic colors, independent of tool state. */
+:root{--surface-soft:#17232c;--control:#17232c;--button-ink:#0B1118;--ok:#55E8B4;--warning:#F4BA58;--error:#F97070}
+body{background:radial-gradient(ellipse at 2% 2%,#55e8b412,transparent 50%),linear-gradient(90deg,#ffffff06 1px,transparent 1px) center/80px 80px,linear-gradient(#ffffff06 1px,transparent 1px) center/80px 80px}
+.bar{gap:20px;flex-wrap:wrap;padding-block:12px}
+.bar .brand{gap:0;letter-spacing:normal;flex:none}
+.bar .brand picture,.bar .brand img{display:block;width:188px;height:auto}
+.bar .product{font:500 12px var(--mono);letter-spacing:.07em;margin-right:auto}
+.product::before{content:none}
+.brand-kicker{font:600 12px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--mint);margin-bottom:10px}
+#terminal,.cli-card{border-color:var(--line)}
+.titlebar,#tools,.statusline{background:var(--panel);color:var(--ink);border-color:var(--line)}
+#tools a{border-color:var(--line)}
+#tools a:hover,#tools [aria-current]{background:var(--surface-soft)}
+aside{background:var(--surface-soft);border-color:var(--line)}
+input,select,button.secondary,.choices label,.stepper button,#mode>div{background:var(--control);border-color:var(--line);color:var(--ink)}
+label,.choices legend,.choices label{color:var(--ink)}
+.choices label:has(:checked),#mode label:has(:checked),.choices label:hover,#mode label:hover{background:var(--surface-soft);border-color:var(--mint);color:var(--ink)}
+.primary,.primary:hover{color:var(--button-ink);background:var(--mint)}
+#status[data-state=wait]{color:var(--warning)} #status[data-state=error],#error{color:var(--error)}
+pre{background:var(--bg);color:var(--ink);border-color:var(--mint)}
+a:hover{color:var(--ink)}
+@media(prefers-color-scheme:light){
+ :root{color-scheme:light;--bg:#F1F4F2;--window:#FFFFFF;--panel:#E4EAE7;--line:#B2C1BB;--ink:#17232C;--muted:#465D59;--mint:#006D50;--surface-soft:#E9EFEC;--control:#FFFFFF;--button-ink:white;--ok:#006D50;--warning:#805000;--error:#AD2424}
+ body{background:radial-gradient(ellipse at 2% 2%,#55e8b420,transparent 50%)}
+ #terminal{box-shadow:0 12px 30px #14281e14}
+ .bar .product,#caption,#language,.titlebar .version{color:var(--muted)}
+ .topology{background:#101820;border-radius:12px}
+ input::placeholder{color:var(--muted)}
+ input::file-selector-button{background:var(--panel);color:var(--mint)}
+ #tools a:hover,.stepper button:hover:enabled{background:var(--surface-soft)}
+}
+@media(max-width:700px){.bar .brand picture,.bar .brand img{width:148px}.bar{gap:8px 14px}.bar .product{font-size:11px}}
+@media(max-width:390px){.bar .brand picture,.bar .brand img{width:138px}.bar .product{margin-right:0}}
