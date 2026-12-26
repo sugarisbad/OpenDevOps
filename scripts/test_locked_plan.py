@@ -79,7 +79,11 @@ resource "random_id" "sandbox" {
     lock.write_text(lockfile("0"*64))
     run(*init, fail=True)
     lock.write_text(lockfile(PROVIDER))
+    # The verified zip authenticates installation. Validation subsequently
+    # hashes the unpacked directory and needs the engine-generated h1 entry.
+    run("init", "-input=false", "-no-color")
     approved_lock = lock.read_bytes()
+    assert b"h1:" in approved_lock and PROVIDER.encode() in approved_lock
     run(*init)
     run("validate", "-no-color")
     run("plan", "-input=false", "-refresh=false", "-no-color", "-out=review.bin")
