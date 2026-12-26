@@ -1,6 +1,6 @@
 # OpenDevOps
 
-> Candidate 2.9.0. Build from source until the matching tag and assets are published.
+> **Released v2.9.0.** [Download binaries and SHA-256 checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.9.0). No publisher signature is provided.
 
 <picture>
   <img src="assets/brand/github/readme-banner.png" alt="OpenDevOps. Plan. Diagnose. Verify." width="100%">
@@ -19,9 +19,9 @@
 
 Ask in English or Russian, review the proposed checks, then collect evidence from saved files or live systems. The same local rules work without a model or API key. You can also catch risky Git changes before release and use the findings in CI.
 
-## Local preview from this branch
+## Local preview from source
 
-Use Go 1.26+ and Python 3 from the repository root. The published v2.8.1 binaries do not include this branch's new commands.
+Use Go 1.26+ and Python 3 from the repository root. The published v2.9.0 binaries include the released native commands; this example runs the source checkout.
 
 ~~~sh
 go run ./cmd/opendevops ru capabilities

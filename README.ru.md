@@ -1,6 +1,6 @@
 # OpenDevOps
 
-> Кандидат 2.9.0. До публикации тега и файлов выпуска используйте сборку из исходников.
+> **Выпущена версия v2.9.0.** [Скачать программы и контрольные суммы SHA-256](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.9.0). Подпись издателя отсутствует.
 
 <picture>
   <img src="assets/brand/github/readme-banner.png" alt="OpenDevOps. Plan. Diagnose. Verify." width="100%">
