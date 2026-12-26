@@ -107,6 +107,12 @@ Repeat on the branch SHA. [Observe suite](../scripts/test-observe.py) exercises 
 
 - Require [isolated provider checks](../scripts/test_locked_plan.py) for both engines, negative lock verification, state serial and lineage binding, and no apply. [Linux CI](../.github/workflows/ci.yml) also verifies a local disposable Ed25519 signature and rejects changed checksums and binaries before the upgrade rehearsal. A test key cannot establish release authenticity.
 
+### Approval security review
+
+- [Browser exercise](../scripts/test_web_cli.mjs) uses a scoped plan, independent file selection, changed file and state refusal, masked values, a real runner and cancellation. [CLI exercise](../scripts/test_task_audit.py) rejects stale local state before the lease. [Operator instructions](manual.md#local-approval-evidence).
+- Trust boundaries reviewed. The browser uses local files and text-only rendering. A malicious broker could serve altered JavaScript. Use a controlled origin. The API cannot attest human review. A local state comparison is not an atomic backend precondition. The external collector is not immutable storage. Keep production writes disabled.
+- Still required externally. Licensed VM checks for each distribution, authorized read-only regional accounts and repositories, verified provider contracts, isolated DNS/Ingress/PVC and locked backend tests, independent identities and retention, controlled notification and model pilots, independent operator evaluation, and release signing authority. See minimum permissions above. Preserve all original acceptance gates.
+
 ## Single release checklist
 
 - [ ] Require successful native macOS build and tests on the final candidate and verified main SHA. Record the Actions job URLs. Queued, cancelled, skipped or missing results block release. On baseline c8d8a2e the [macOS job](https://github.com/sugarisbad/OpenDevOps/actions/runs/51967855838/job/160675692491) was cancelled with no available log. The cause is unknown. This is neither a test failure nor a pass.

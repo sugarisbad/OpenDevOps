@@ -33,6 +33,7 @@ func runTasks(ctx context.Context, args []string, in io.Reader, out, stderr io.W
 		}
 	case "runner", "fingerprint":
 		target := fs.String("target", "", "reviewed workspace alias")
+		stateFile := fs.String("state-file", "", "absolute local state snapshot to recheck before claim")
 		stateSHA := fs.String("state-sha256", "", "SHA-256 of trusted state snapshot")
 		review := fs.Bool("reviewed", false, "send SHA-256 of stdin for approval matching")
 		base := fs.String("server", "http://127.0.0.1:8787", "trusted broker IP origin")
@@ -56,7 +57,7 @@ func runTasks(ctx context.Context, args []string, in io.Reader, out, stderr io.W
 			fmt.Fprintln(out, h)
 			return 0
 		}
-		state, e := taskapi.RunScoped(ctx, *base, *project, *kind, *ca, os.Getenv("OPENDEVOPS_RUNNER_TOKEN"), in, *local, *model, *review, *target, *stateSHA)
+		state, e := taskapi.RunBound(ctx, *base, *project, *kind, *ca, os.Getenv("OPENDEVOPS_RUNNER_TOKEN"), in, *local, *model, *review, *target, *stateSHA, *stateFile)
 		if e != nil {
 			fmt.Fprintln(stderr, "Runner could not confirm delivery. Check task history before retrying.")
 			return 1

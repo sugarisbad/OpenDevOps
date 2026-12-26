@@ -57,8 +57,16 @@ def test(folder):
         old = archive.read_bytes()
         post("approver", "approve", [job["id"], "iac-plan", fingerprint, "user-operator"])
         conn.close()
+        state = folder / "sandbox.state"
+        state.write_bytes(b"STALE_PRIVATE_CANARY")
+        stale = subprocess.run([binary, "tasks", "runner", "--server", base, "--action",
+                                "iac-plan", "--reviewed", "--state-file", state, *scope],
+                               input=plan, timeout=25, capture_output=True,
+                               env=dict(env, OPENDEVOPS_RUNNER_TOKEN=keys["runner"]))
+        assert stale.returncode == 1 and b"CANARY" not in stale.stdout + stale.stderr
+        state.write_bytes(b"lab")
         result = subprocess.check_output([binary, "tasks", "runner", "--server", base, "--action",
-                                          "iac-plan", "--reviewed", *scope], input=plan, timeout=25,
+                                          "iac-plan", "--reviewed", "--state-file", state, *scope], input=plan, timeout=25,
                                          env=dict(env, OPENDEVOPS_RUNNER_TOKEN=keys["runner"]))
         assert result.strip() == b"blocked"
         copy()

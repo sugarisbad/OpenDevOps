@@ -131,6 +131,13 @@ func PlanFingerprint(project, target, state string, b []byte) (string, error) {
 	return digest("iac-plan-v1/" + project + "/" + target + "/" + state + "/" + digest(string(b))), nil
 }
 func RunScoped(ctx context.Context, base, project, kind, ca, token string, in io.Reader, local, model string, review bool, target, state string) (string, error) {
+	return RunBound(ctx, base, project, kind, ca, token, in, local, model, review, target, state, "")
+}
+func RunBound(ctx context.Context, base, project, kind, ca, token string, in io.Reader, local, model string, review bool, target, state, path string) (string, error) {
+	if path != "" && (kind != "iac-plan" || !review || !matchSnapshot(path, state)) {
+		return "", invalid
+	}
+
 	if kind == "triage" {
 		if config.ValidateLocalURL(local) != nil || model == "" {
 			return "", invalid
@@ -214,6 +221,9 @@ func RunScoped(ctx context.Context, base, project, kind, ca, token string, in io
 	args := []string{kind}
 	if review {
 		args = append(args, fingerprint)
+	}
+	if path != "" && !matchSnapshot(path, state) {
+		return "", invalid
 	}
 	raw, status := post("claim", args...)
 	if status == 204 {

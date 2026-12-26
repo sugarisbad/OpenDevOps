@@ -89,7 +89,9 @@ resource "random_id" "sandbox" {
     run("plan", "-input=false", "-refresh=false", "-no-color", "-out=review.bin")
     assert state.read_bytes() == original and lock.read_bytes() == approved_lock
     with zipfile.ZipFile(work / "review.bin") as plan:
-        previous = json.loads(plan.read("tfstate-prev"))
+        # The plan state carries the backend lineage and serial. The
+        # pre-refresh copy can have zeroed identity for an empty backend.
+        previous = json.loads(plan.read("tfstate"))
     assert previous["lineage"] == initial["lineage"] and previous["serial"] == initial["serial"]
     raw = run("show", "-json", "review.bin")
     assert [c["change"]["actions"] for c in json.loads(raw)["resource_changes"]] == [["create"]]

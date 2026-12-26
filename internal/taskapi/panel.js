@@ -10,6 +10,145 @@ function labels(){
  ['pl','Project','Проект'],['tl','Task access token','Токен доступа к задачам'],['connect','Connect','Подключиться'],['disconnect','Disconnect','Отключиться'],['submit','Queue review','Поставить в очередь'],['reload','Refresh','Обновить'],['history','Task history','История задач'],['audit','Activity','Журнал']])$(id).textContent=t(en,local)
  render()
 }
+// Compare the exact local bytes. Never upload a document or echo arbitrary values.
+async function hashBytes(bytes){
+ const digest=await crypto.subtle.digest('SHA-256',bytes)
+ return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
+}
+function parseEvidence(bytes){
+ const raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+ const stack=[]
+ // Reject duplicate keys (including escaped and case variants) before JSON.parse
+ // can collapse them. JSON.parse is still responsible for the syntax check.
+ for(const token of raw.matchAll(/"(?:[^"\\]|\\.)*"|[{}\[\]]/g)){
+  const s=token[0]
+  if(s==='{'||s==='['){
+   if(stack.length>=80)throw Error()
+   stack.push(new Set())
+  }else if(s==='}'||s===']')stack.pop()
+  else{
+   let end=token.index+s.length
+   while(/\s/.test(raw[end]||''))end++
+   if(raw[end]!==':')continue
+   const name=JSON.parse(s),key=name.toLowerCase(),keys=stack.at(-1)
+   if(name!==key&&['plan','baseline','resource_changes','resource_drift','change','actions','complete','errored','deferred_changes','before_sensitive','after_sensitive','after_unknown'].includes(key))throw Error()
+   if(!keys||keys.has(key))throw Error()
+   keys.add(key)
+  }
+ }
+ return JSON.parse(raw)
+}
+function evidenceSummary(kind,doc){
+ const lines=[]
+ if(kind==='triage'){
+  if(!Array.isArray(doc)||doc.length<2||doc.length>10||!doc.every(v=>typeof v==='string'&&/^[A-Z]{2,8}[0-9]{3}$/.test(v)))throw Error()
+  return doc.join(' / ')
+ }
+ if(kind==='ansible'){
+  const stats=Object.values(doc.check.stats)
+  if(!stats.length||stats.length>1024)throw Error()
+  for(const key of ['ok','changed','failures','unreachable']){
+   if(stats.some(r=>!Number.isSafeInteger(r[key])||r[key]<0||r[key]>100000))throw Error()
+   lines.push(key+' = '+stats.reduce((n,r)=>n+r[key],0))
+  }
+  return lines.join('\n')
+ }
+ if(!['iac','iac-plan'].includes(kind))throw Error()
+ const numeric=new Set(['replicas','desired_size','min_size','max_size','port','byte_length'])
+ const allowed=new Set(['create','update','delete','read','no-op','forget'])
+ const plans=Object.hasOwn(doc,'plan')?[['plan',doc.plan],...(Object.hasOwn(doc,'baseline')?[['baseline',doc.baseline]]:[])]:[['plan',doc]]
+ for(const [name,plan] of plans){
+  if(!Array.isArray(plan.resource_changes)||!/^1\.\d+$/.test(plan.format_version)||plan.errored||plan.complete===false||plan.deferred_changes?.length)throw Error()
+  for(const group of ['resource_changes','resource_drift']){
+   const rows=plan[group]??[]
+   if(!Array.isArray(rows)||rows.length>128)throw Error()
+   lines.push(name+'.'+group+' = '+rows.length)
+   rows.forEach(({change},i)=>{
+    if(!Array.isArray(change.actions)||!change.actions.length||change.actions.length>2||!change.actions.every(a=>allowed.has(a)))throw Error()
+    lines.push('['+i+'] '+change.actions.join(' -> '))
+    const before=change.before??{},after=change.after??{}
+    if(typeof before!=='object'||typeof after!=='object')throw Error()
+    const fields=new Set([...Object.keys(before),...Object.keys(after)])
+    if(fields.size>256)throw Error()
+    let masked=0
+    for(const k of fields){
+     const a=before[k],b=after[k]
+     if(JSON.stringify(a)===JSON.stringify(b))continue
+     const valid=v=>v===undefined||(Number.isSafeInteger(v)&&v>=0&&v<=1000000)
+     const hidden=[change.before_sensitive,change.after_sensitive,change.after_unknown].some(v=>v===true||v?.[k])
+     if(!numeric.has(k)||hidden||!valid(a)||!valid(b)){masked++;continue}
+     lines.push('  '+k+'  '+(a??'-')+' -> '+(b??'-'))
+    }
+    if(masked)lines.push('  '+t('masked changes','Скрытые изменения')+' = '+masked)
+    if(change.after_unknown===true||Object.keys(change.after_unknown||{}).length)lines.push('  '+t('unknown values','Есть неизвестные значения'))
+   })
+  }
+ }
+ return lines.join('\n')
+}
+function approvalControls(line,row){
+ const session=version,scope=project
+ const file=document.createElement('input')
+ file.type='file'
+ file.accept='.json,application/json'
+ const label=document.createElement('label')
+ label.textContent=t('Review local evidence. Names and sensitive values are hidden.','Проверьте локальный файл. Имена и чувствительные значения скрыты.')
+ label.append(file)
+ line.append(label)
+ const scoped=row.action==='iac-plan'
+ function field(title,size){
+  const el=document.createElement('input')
+  el.placeholder=title
+  el.autocomplete='off'
+  el.spellcheck=false
+  el.maxLength=size
+  line.append(el)
+  return el
+ }
+ const target=scoped?field(t('Target alias','Цель'),32):null
+ const state=scoped?field(t('State SHA-256','SHA-256 состояния'),64):null
+ const verify=field(t('Independent fingerprint','Проверочный SHA-256'),64)
+ verify.className='verify'
+ const preview=document.createElement('pre')
+ preview.className='evidence'
+ const approve=document.createElement('button')
+ approve.className='approve'
+ approve.disabled=true
+ approve.textContent=t('Approve for 60 seconds','Согласовать на 60 секунд')
+ line.append(preview,approve)
+ let generation=0
+ async function check(send){
+  const id=++generation
+  approve.disabled=true
+  preview.textContent=''
+  const chosen=file.files[0]
+  if(!chosen)return
+  const current=()=>id===generation&&session===version&&line.isConnected&&file.files[0]===chosen
+  try{
+   if(!chosen.size||chosen.size>2097152)throw Error()
+   const bytes=await chosen.arrayBuffer()
+   let hash=await hashBytes(bytes)
+   if(scoped){
+    if(!/^[a-z][a-z0-9-]{0,31}$/.test(target.value)||!/^[a-f0-9]{64}$/.test(state.value))throw Error()
+    hash=await hashBytes(new TextEncoder().encode(['iac-plan-v1',scope,target.value,state.value,hash].join('/')))
+   }
+   if(!current())return
+   if(hash!==row.input||Date.parse(row.deadline)<=Date.now())throw Error()
+   preview.textContent=evidenceSummary(row.action,parseEvidence(bytes))
+   if(verify.value.trim().toLowerCase()!==hash)return
+   if(!send){approve.disabled=false;return}
+   await post('approve',[row.id,row.action,hash,row.actor])
+   if(session!==version)return
+   await refresh()
+   if(session===version)perform(()=>watch(row.id))
+  }catch{
+   if(current())preview.textContent=t('Evidence mismatch, expiry or unsupported input. Refresh before retrying.','Файл не совпадает, истёк срок или формат не поддерживается. Обновите данные.')
+  }
+ }
+ file.onchange=()=>check(false)
+ for(const el of [target,state,verify])if(el)el.oninput=()=>check(false)
+ approve.onclick=()=>{if(!approve.disabled)check(true)}
+}
 function render(){
  const canSubmit=['operator','advisor','automation-iac'].includes(records.role)
  $('submit').hidden=$('action').hidden=!canSubmit
@@ -25,19 +164,7 @@ function render(){
  line.append(detail)
  }
  if(row.state==='pending'&&records.role==='approver'){
- const approve=document.createElement('button')
- const verify=document.createElement('input')
- verify.placeholder=t('Independent fingerprint','\u041f\u0440\u043e\u0432\u0435\u0440\u043e\u0447\u043d\u044b\u0439 SHA-256')
- verify.autocomplete='off'
- verify.spellcheck=false
- verify.maxLength=64
- verify.oninput=()=>{approve.disabled=verify.value.trim().toLowerCase()!==row.input}
- line.append(verify)
- approve.disabled=true
- approve.className='approve'
- approve.textContent=t('Approve for 60 seconds','Согласовать на 60 секунд')
- approve.onclick=()=>perform(async()=>{await post('approve',[row.id,row.action,row.input,row.actor]);await refresh();perform(()=>watch(row.id))})
- line.append(approve)
+ approvalControls(line,row)
  }
  if(['operator','approver'].includes(records.role)&&['pending','queued','leased'].includes(row.state)){
  const cancel=document.createElement('button')

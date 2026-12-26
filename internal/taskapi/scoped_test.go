@@ -55,7 +55,22 @@ func TestBoundPlan(t *testing.T) {
 	run("wrong", state, b, "idle")
 	run("lab", digest("new"), b, "idle")
 	run("lab", state, append(bytes.Clone(b), ' '), "idle")
-	run("lab", state, b, "blocked")
+	snapshot := filepath.Join(t.TempDir(), "lab.tfstate")
+	if os.WriteFile(snapshot, []byte("new"), 0600) != nil {
+		t.Fatal("fixture")
+	}
+	checked := func() (string, error) {
+		return RunBound(context.Background(), srv.URL, "demo", "iac-plan", "", runner, bytes.NewReader(b), "", "", true, "lab", state, snapshot)
+	}
+	if _, err := checked(); err == nil {
+		t.Fatal("stale state accepted")
+	}
+	if os.WriteFile(snapshot, []byte("state"), 0600) != nil {
+		t.Fatal("fixture")
+	}
+	if got, err := checked(); err != nil || got != "blocked" {
+		t.Fatal(got, err)
+	}
 	run("lab", state, b, "idle")
 	if !strings.Contains(call(t, s, operator, "history", "[]", 200), "bob") {
 		t.Fatal("audit identity")
