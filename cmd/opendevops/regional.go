@@ -10,6 +10,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/sugarisbad/OpenDevOps/v2/internal/advisor"
 	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
 	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
@@ -69,6 +70,7 @@ var regionalCapabilities = []regionalCapability{
 	{"selectel", "read", "project-scoped MKS v2"},
 	{"kubectl", "read", "deployment, replica sets and pods"},
 	{"gitflic", "read", "Enterprise API v4 pipelines"},
+	{"ru triage", "advisory", "explicit provider, catalog IDs only, no tools"},
 	{"ru sourcecraft", "export", "SourceCraft CI YAML to stdout"},
 	{"ru sourcecraft-status", "read", "SourceCraft GetRun by slug, no commit attribution"},
 	{"ru gitverse", "export", "workflow YAML to stdout"},
@@ -80,7 +82,7 @@ var regionalCapabilities = []regionalCapability{
 
 func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | gitverse | sourcecraft | sourcecraft-status | inspect --help")
+		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | gitverse | triage --help | sourcecraft | sourcecraft-status | inspect --help")
 		return 0
 	}
 	fail := func(msg string) int { fmt.Fprintln(stderr, "opendevops ru:", msg); return 2 }
@@ -97,6 +99,28 @@ func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr i
 		}
 		for _, v := range regionalCapabilities {
 			fmt.Fprintf(out, "%-22s %-8s %s\n", v.Name, v.Mode, v.Access)
+		}
+		return 0
+	case "triage":
+		fs := flag.NewFlagSet("ru triage", flag.ContinueOnError)
+		fs.SetOutput(stderr)
+		provider := fs.String("provider", "", "local, yandexgpt or gigachat")
+		folder := fs.String("folder", "", "Yandex Cloud folder ID")
+		local := fs.String("local-url", "", "loopback OpenAI-compatible root")
+		model := fs.String("model", "", "local model name")
+		if fs.Parse(args[1:]) != nil {
+			return 2
+		}
+		r, e := advisor.RankRules(ctx, *provider, *folder, *local, *model, fs.Args(), func(body string) bool {
+			fmt.Fprintf(stderr, "One advisory call to %q, possibly billable. No tools. Payload: %s\nType yes: ", *provider, body)
+			line, err := bufio.NewReader(io.LimitReader(in, 16)).ReadString('\n')
+			return err == nil && strings.TrimSpace(line) == "yes"
+		})
+		if e != nil {
+			return fail("invalid or declined triage request")
+		}
+		if json.NewEncoder(out).Encode(r) != nil || r.State != "advisory" {
+			return 1
 		}
 		return 0
 	case "sourcecraft":
