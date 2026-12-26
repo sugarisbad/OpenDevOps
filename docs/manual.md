@@ -706,6 +706,25 @@ At 8 MiB or on write failure stop service, preserve evidence and reconcile revoc
 
 Add a separate account line with role `approver` and a distinct token digest to require review for every submission in that project. Assign the two credentials to different people. The broker enforces separate credentials and a single account per role. Human identity and credential custody remain administrative responsibilities. Without an approver the original read-only queue remains available. Use the protected journal for persistent evidence and runner revocation.
 
-Compute SHA-256 over the exact, non-secret input bytes. In the panel enter the 64 hexadecimal characters, never a credential. The operator submits a pending request valid for two minutes. A second person signs in separately, checks the project, action, submitting role, deadline and hash against the independently obtained file, then approves or cancels. Refresh to see new submissions. Approval gives one claim within 60 seconds. Use `opendevops tasks runner --project demo --action iac --reviewed < examples/iac/risk.json` in a shell preserving stdin bytes. A different file cannot claim the job. The runner sends its hash and receives a lease of at most 30 seconds. Cancellation invalidates delivery but cannot interrupt an already running offline computation.
+Compute SHA-256 over the exact, non-secret input bytes. In the panel enter the 64 hexadecimal characters, never a credential. The operator submits a pending request valid for two minutes. A second person signs in separately, checks the project, action, submitting role, deadline and hash against the independently obtained file, enters the independently computed fingerprint and then approves or cancels. Refresh to see new submissions. Approval gives one claim within 60 seconds. Use `opendevops tasks runner --project demo --action iac --reviewed < examples/iac/risk.json` in a shell preserving stdin bytes. A different file cannot claim the job. The runner sends its hash and receives a lease of at most 30 seconds. Cancellation invalidates delivery but cannot interrupt an already running offline computation.
 
 Reviewed submit and claim accept [action,inputSHA256]. Approve accepts [taskID,action,inputSHA256,submittingRole]. The project is fixed by the authenticated URL. The journal includes these fields, so protect it against disclosure of low-entropy input hashes. A restart discards pending, approved and leased tasks. History of decisions survives with the journal. Removing an approver while retained reviewed events exist prevents journal loading. This mechanism authorizes offline checks only. It cannot approve infrastructure changes.
+
+### Bound IaC plan checks
+
+For a scoped assessment use four fields per access line, for example project demo, role operator, a protected token digest and principal alice. Assign a different credential and principal to the approver, for example bob. Supply a runner account and enable the journal. Principal names are unique per project, with one account per role. These are local administrative mappings, not proof of distinct humans or federation. Protect configuration and rotate credentials on reassignment.
+
+Both participants independently run the following on trusted copies of the same exported plan. Replace STATE with the lowercase SHA-256 of a trusted state snapshot. Use a stable target alias.
+
+```sh
+opendevops tasks fingerprint --project demo --target lab --state-sha256 STATE < plan.json
+opendevops tasks runner --reviewed --project demo --action iac-plan --target lab --state-sha256 STATE < plan.json
+```
+
+Between commands, choose IaC / scoped fingerprint in the panel. Submit the first command's output. The approver independently reviews the plan, scope and state and enters their fingerprint. Only the runner executes the second command using its own token. The fingerprint binds project, target, supplied state digest and exact plan bytes. The runner recalculates it before claiming a task. A match grants a single offline analysis. No state backend is queried and no freshness, provider trust, binary plan correspondence or apply authorization is implied. An idle result can indicate mismatched scope. Never submit state content or credentials.
+
+### Independent audit copy
+
+Run `python3 scripts/audit_copy.py /private/source.log /archive/history.log --init` once under a separate collector identity. Use absolute paths in protected directories. Give this identity read access to the source and exclusive write access to the destination. Deny the task broker all access to the archive. Schedule subsequent runs without --init using one writer. On POSIX the collector also locks the destination. It validates the bounded source checksum chain and the entire previously archived prefix, then appends only the suffix and syncs it. A nonzero exit needs investigation. Retry after a concurrent partial record settles. Preserve both files if a mismatch persists.
+
+This is an asynchronous local pull process with append-only application behavior. The collector can miss changes between snapshots. Its own account or root could rewrite history. Shared-account tests verify prefix protection, not OS isolation or WORM. Protect the archive separately, monitor lag and plan rotation before 8 MiB. Never automatically initialize a missing replica.

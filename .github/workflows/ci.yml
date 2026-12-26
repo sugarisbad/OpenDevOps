@@ -32,6 +32,17 @@ jobs:
       - run: go vet ./...
       - run: go test -cover ./...
       - run: go build -trimpath ./cmd/opendevops
+      - name: Verify scoped approvals and external audit copy
+        shell: bash
+        run: |
+          binary=./opendevops
+          if test -f ./opendevops.exe; then binary=./opendevops.exe; fi
+          py=python3
+          if test -f ./opendevops.exe; then py=python; fi
+          "$py" scripts/test_task_audit.py "$binary"
+      - name: Fuzz bounded alert replay
+        if: runner.os == 'Linux'
+        run: go test ./internal/analysis -run '^$' -fuzz '^FuzzAlertReplay$' -fuzztime=10s -parallel=2
       - name: Check documentation links and knowledge-base coverage
         if: runner.os == 'Linux'
         run: python3 scripts/test-docs.py

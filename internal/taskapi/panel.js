@@ -13,6 +13,7 @@ function labels(){
 function render(){
  const canSubmit=['operator','advisor','automation-iac'].includes(records.role)
  $('submit').hidden=$('action').hidden=!canSubmit
+ $('scoped').disabled=!records.review||records.role!=='operator'
  $('fingerprint').hidden=!canSubmit||!records.review
  $('tasks').replaceChildren()
  for(const row of [...(records.tasks||[])].reverse()){
@@ -25,6 +26,14 @@ function render(){
  }
  if(row.state==='pending'&&records.role==='approver'){
  const approve=document.createElement('button')
+ const verify=document.createElement('input')
+ verify.placeholder=t('Independent fingerprint','\u041f\u0440\u043e\u0432\u0435\u0440\u043e\u0447\u043d\u044b\u0439 SHA-256')
+ verify.autocomplete='off'
+ verify.spellcheck=false
+ verify.maxLength=64
+ verify.oninput=()=>{approve.disabled=verify.value.trim().toLowerCase()!==row.input}
+ line.append(verify)
+ approve.disabled=true
  approve.className='approve'
  approve.textContent=t('Approve for 60 seconds','Согласовать на 60 секунд')
  approve.onclick=()=>perform(async()=>{await post('approve',[row.id,row.action,row.input,row.actor]);await refresh();perform(()=>watch(row.id))})
@@ -41,7 +50,7 @@ function render(){
  $('events').replaceChildren()
  for(const e of [...(records.audit||[])].reverse()){
  const line=document.createElement('div')
- line.textContent=e.at.slice(0,19)+' UTC · '+e.role+' · '+e.id.slice(0,8)+' · '+e.state
+ line.textContent=e.at.slice(0,19)+' UTC · '+(e.principal||e.role)+' · '+e.id.slice(0,8)+' · '+e.state
  $('events').append(line)
  }
 }

@@ -62,14 +62,21 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 ### Disposable verification
 
 - On db8fc1c [Windows, Linux race and Compose](https://github.com/sugarisbad/OpenDevOps/actions/runs/51984399304), [monitoring](https://github.com/sugarisbad/OpenDevOps/actions/runs/51984399308) and [delivery](https://github.com/sugarisbad/OpenDevOps/actions/runs/51984399341) passed. macOS remained queued. Do not infer release readiness.
-- Pending CI evidence for one correlated incident from four real API responses and local-only Ansible lint, inventory, check and diff. The CLI receives bounded exported evidence. No Ansible module execution is delegated to the agent.
+- On d4618c0 [one incident from four live API responses](https://github.com/sugarisbad/OpenDevOps/actions/runs/51985323228) passed via in-memory replay. [Local-only Ansible lint, inventory, check and diff](https://github.com/sugarisbad/OpenDevOps/actions/runs/51985323254) passed along with native macOS and Windows. The CLI receives bounded exported evidence. No Ansible module execution is delegated to the agent.
 
 ### F/G review and integration gates
 
 - [x] [Separate reviewer](manual.md#independent-review-for-offline-tasks) with task, actor role, project, action and exact input binding. [Negative and recovery tests](../internal/taskapi/review_test.go) cover mismatches, expiry, cancellation, single claim, lost grants on restart and audit recovery. Chrome exercises two credentials and a real CLI runner.
 - [x] On 54cfde3, [monitoring](https://github.com/sugarisbad/OpenDevOps/actions/runs/51983687845) and [both delivery jobs](https://github.com/sugarisbad/OpenDevOps/actions/runs/51983687859) passed. [Native CI](https://github.com/sugarisbad/OpenDevOps/actions/runs/51983687818) passed Windows and Linux race, failed the Compose step and had macOS queued at check time. Repeat on the candidate.
-- [ ] Verify Actions on the exact candidate for Windows, Linux race, macOS, disposable Compose, kind monitoring with synthetic Alertmanager input and Helm delivery. A configured workflow alone is insufficient. Validate combined four-source alert correlation separately.
+- [ ] Verify Actions on the exact candidate for Windows, Linux race, macOS, disposable Compose, kind monitoring with synthetic Alertmanager input and Helm delivery. A configured workflow alone is insufficient. Repeat four-source replay on the release candidate.
 - [ ] Before any infrastructure write, require independent identity, reviewed change digest, target preconditions and rollback verification. Task checks grant no write authority.
+
+### Remaining qualification by dependency
+
+- F/G. [Scoped plan test](../internal/taskapi/scoped_test.go) verifies separate configured principals, exact input, project, target and supplied state binding. [External copy test](../scripts/test_task_audit.py) exercises a separate process, rollback detection and tamper refusal. No production writes. Human identity assurance, external retention and real state freshness remain unverified.
+- Local or disposable work. Verify D1 network and storage failure cases, D3 locked provider and state changes, F2 evidence and diff presentation, F3 cross-version restore and disconnected registry. Freeze G3 held-out cases, run a paired local model benchmark and perform fuzz and release rehearsals. G1 notifications remain disabled.
+- Authorized environments. D2 requires separate Astra Linux, ALT and RED OS images. E1 requires scoped YC, Selectel and VKCS test projects plus a private registry. E2 requires isolated GitFlic Enterprise, GitVerse and SourceCraft runners. E3 requires approved model endpoints and cost limits. Keep Cloud.ru, MWS, Timeweb and Platform V optional until documented pilot needs exist.
+- The final checklist below is the release gate. No separate stage H has been defined.
 
 ## Single release checklist
 

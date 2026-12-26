@@ -121,6 +121,8 @@ try{
      await until("document.querySelector('#tasks').textContent.includes('pending')")
      await click("disconnect")
      await login(reviewer)
+     assert(await evaluate("document.querySelector('.approve').disabled"))
+     await evaluate("document.querySelector('#tasks input').value="+JSON.stringify(sha)+";document.querySelector('#tasks input').dispatchEvent(new Event('input'));true")
      await evaluate("document.querySelector('.approve').click();true")
      await until("document.querySelector('#tasks').textContent.includes('queued')")
      const worker=spawn(binary,["tasks","runner","--server",base,"--project","demo","--action","iac","--reviewed"],{windowsHide:true,env:{...process.env,OPENDEVOPS_RUNNER_TOKEN:runner},stdio:["pipe","ignore","inherit"]})

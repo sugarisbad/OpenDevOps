@@ -84,7 +84,7 @@ func ServeJournal(ctx context.Context, addr, cert, key string, config io.Reader,
 }
 
 func evaluate(kind string, b []byte) (string, int) {
-	if kind == "iac" {
+	if kind == "iac" || kind == "iac-plan" {
 		r, e := analysis.ReviewSavedPlan(b)
 		if e != nil {
 			return "invalid", 0
@@ -117,6 +117,20 @@ func RunConfigured(ctx context.Context, base, project, kind, ca, token string, i
 	return RunReviewed(ctx, base, project, kind, ca, token, in, local, model, false)
 }
 func RunReviewed(ctx context.Context, base, project, kind, ca, token string, in io.Reader, local, model string, review bool) (string, error) {
+	return RunScoped(ctx, base, project, kind, ca, token, in, local, model, review, "", "")
+}
+
+// PlanFingerprint commits to a supplied state snapshot, not its freshness.
+func PlanFingerprint(project, target, state string, b []byte) (string, error) {
+	if !projectName.MatchString(project) || !projectName.MatchString(target) || !tokenPattern.MatchString(state) {
+		return "", invalid
+	}
+	if _, err := analysis.ReviewSavedPlan(b); err != nil {
+		return "", invalid
+	}
+	return digest("iac-plan-v1/" + project + "/" + target + "/" + state + "/" + digest(string(b))), nil
+}
+func RunScoped(ctx context.Context, base, project, kind, ca, token string, in io.Reader, local, model string, review bool, target, state string) (string, error) {
 	if kind == "triage" {
 		if config.ValidateLocalURL(local) != nil || model == "" {
 			return "", invalid
@@ -144,6 +158,20 @@ func RunReviewed(ctx context.Context, base, project, kind, ca, token string, in 
 	b, e := io.ReadAll(io.LimitReader(in, 2097153))
 	if e != nil || len(b) > 2097152 {
 		return "", invalid
+	}
+	fingerprint := ""
+	if kind == "iac-plan" {
+		if !review {
+			return "", invalid
+		}
+		fingerprint, e = PlanFingerprint(project, target, state, b)
+		if e != nil {
+			return "", invalid
+		}
+	} else if target != "" || state != "" {
+		return "", invalid
+	} else if review {
+		fingerprint = digest(string(b))
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
@@ -185,7 +213,7 @@ func RunReviewed(ctx context.Context, base, project, kind, ca, token string, in 
 	}
 	args := []string{kind}
 	if review {
-		args = append(args, digest(string(b)))
+		args = append(args, fingerprint)
 	}
 	raw, status := post("claim", args...)
 	if status == 204 {

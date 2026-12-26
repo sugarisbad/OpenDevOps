@@ -31,18 +31,32 @@ func runTasks(ctx context.Context, args []string, in io.Reader, out, stderr io.W
 			fmt.Fprintln(stderr, "Task server configuration or listener failed")
 			return 1
 		}
-	case "runner":
+	case "runner", "fingerprint":
+		target := fs.String("target", "", "reviewed workspace alias")
+		stateSHA := fs.String("state-sha256", "", "SHA-256 of trusted state snapshot")
 		review := fs.Bool("reviewed", false, "send SHA-256 of stdin for approval matching")
 		base := fs.String("server", "http://127.0.0.1:8787", "trusted broker IP origin")
 		project := fs.String("project", "", "assigned project")
-		kind := fs.String("action", "", "iac, ansible or triage")
+		kind := fs.String("action", "", "iac-plan, iac, ansible or triage")
 		local := fs.String("local-url", "", "explicit loopback model root for triage only")
 		model := fs.String("model", "", "local model name for triage only")
 		ca := fs.String("ca", "", "private CA bundle")
 		if fs.Parse(args[1:]) != nil || fs.NArg() != 0 {
 			return 2
 		}
-		state, e := taskapi.RunReviewed(ctx, *base, *project, *kind, *ca, os.Getenv("OPENDEVOPS_RUNNER_TOKEN"), in, *local, *model, *review)
+		if args[0] == "fingerprint" {
+			if fs.NFlag() != 3 {
+				return 2
+			}
+			b, err := io.ReadAll(io.LimitReader(in, 2097153))
+			h, e := taskapi.PlanFingerprint(*project, *target, *stateSHA, b)
+			if err != nil || e != nil {
+				return 1
+			}
+			fmt.Fprintln(out, h)
+			return 0
+		}
+		state, e := taskapi.RunScoped(ctx, *base, *project, *kind, *ca, os.Getenv("OPENDEVOPS_RUNNER_TOKEN"), in, *local, *model, *review, *target, *stateSHA)
 		if e != nil {
 			fmt.Fprintln(stderr, "Runner could not confirm delivery. Check task history before retrying.")
 			return 1

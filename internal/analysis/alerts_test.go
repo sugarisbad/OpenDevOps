@@ -118,3 +118,35 @@ func TestAlertStorm(t *testing.T) {
 		t.Fatal(r, e)
 	}
 }
+
+// Replay accepts untrusted snapshots. Keep a bounded, deterministic projection.
+func FuzzAlertReplay(f *testing.F) {
+	sample, err := os.ReadFile("../../examples/cloud/alert-stream.json")
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Add(sample)
+	f.Add([]byte(`[{"alerts":[],"alerts":null}]`))
+	f.Add([]byte("[]"))
+	f.Fuzz(func(t *testing.T, b []byte) {
+		if len(b) > 65536 {
+			return
+		}
+		rows, e := ReplayAlerts(b)
+		if e != nil {
+			return
+		}
+		if len(rows) == 0 || len(rows) > 60 {
+			t.Fatal("frame count")
+		}
+		for _, r := range rows {
+			if len(r.Incidents) > 256 {
+				t.Fatal("group count")
+			}
+		}
+		raw, err := json.Marshal(rows)
+		if err != nil || bytes.Contains(raw, []byte("SECRET_CANARY")) {
+			t.Fatal("projection")
+		}
+	})
+}

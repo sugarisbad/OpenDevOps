@@ -25,7 +25,7 @@ var invalid = errors.New("invalid task configuration or response")
 
 func randomID() string           { var b [16]byte; rand.Read(b[:]); return hex.EncodeToString(b[:]) }
 func digest(token string) string { h := sha256.Sum256([]byte(token)); return hex.EncodeToString(h[:]) }
-func action(s string) bool       { return s == "iac" || s == "ansible" || s == "triage" }
+func action(s string) bool       { return s == "iac-plan" || s == "iac" || s == "ansible" || s == "triage" }
 
 type Task struct {
 	Input string `json:"input,omitempty"`
@@ -40,15 +40,17 @@ type Task struct {
 	lease    string
 }
 type Event struct {
-	Action string    `json:"action,omitempty"`
-	Input  string    `json:"input,omitempty"`
-	Actor  string    `json:"actor,omitempty"`
-	At     time.Time `json:"at"`
-	ID     string    `json:"id"`
-	Role   string    `json:"role"`
-	State  string    `json:"state"`
+	Principal string    `json:"principal,omitempty"`
+	Action    string    `json:"action,omitempty"`
+	Input     string    `json:"input,omitempty"`
+	Actor     string    `json:"actor,omitempty"`
+	At        time.Time `json:"at"`
+	ID        string    `json:"id"`
+	Role      string    `json:"role"`
+	State     string    `json:"state"`
 }
 type project struct {
+	names   map[string]string
 	review  bool
 	name    string
 	j       *journal
@@ -57,12 +59,13 @@ type project struct {
 	revoked bool
 }
 type account struct {
-	p       *project
-	role    string
-	seen    map[string]time.Time
-	start   time.Time
-	calls   int
-	streams int
+	principal string
+	p         *project
+	role      string
+	seen      map[string]time.Time
+	start     time.Time
+	calls     int
+	streams   int
 }
 type Server struct {
 	mu       sync.Mutex
@@ -84,22 +87,35 @@ func New(host string, tls bool, config io.Reader) (*Server, error) {
 	roles := map[string]bool{}
 	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
 		f := strings.Fields(line)
-		if len(f) != 3 || !projectName.MatchString(f[0]) || (f[1] != "operator" && f[1] != "viewer" && f[1] != "runner" && f[1] != "advisor" && f[1] != "automation-iac" && f[1] != "approver") || !tokenPattern.MatchString(f[2]) || s.keys[f[2]] != nil || roles[f[0]+"/"+f[1]] {
+		if (len(f) != 3 && len(f) != 4) || !projectName.MatchString(f[0]) || (f[1] != "operator" && f[1] != "viewer" && f[1] != "runner" && f[1] != "advisor" && f[1] != "automation-iac" && f[1] != "approver") || !tokenPattern.MatchString(f[2]) || s.keys[f[2]] != nil || roles[f[0]+"/"+f[1]] {
 			return nil, invalid
 		}
 		roles[f[0]+"/"+f[1]] = true
 		if s.projects[f[0]] == nil {
-			s.projects[f[0]] = &project{}
+			s.projects[f[0]] = &project{names: map[string]string{}}
 		}
 		if f[1] == "approver" {
 			s.projects[f[0]].review = true
 		}
-		s.keys[f[2]] = &account{p: s.projects[f[0]], role: f[1], seen: map[string]time.Time{}}
+		principal := ""
+		if len(f) == 4 {
+			principal = f[3]
+			if !projectName.MatchString(principal) {
+				return nil, invalid
+			}
+			for _, id := range s.projects[f[0]].names {
+				if id == principal {
+					return nil, invalid
+				}
+			}
+			s.projects[f[0]].names[f[1]] = principal
+		}
+		s.keys[f[2]] = &account{principal: principal, p: s.projects[f[0]], role: f[1], seen: map[string]time.Time{}}
 	}
 	return s, nil
 }
 func (p *project) record(now time.Time, id, role, state string) {
-	e := Event{At: now.UTC(), ID: id, Role: role, State: state}
+	e := Event{Principal: p.names[role], At: now.UTC(), ID: id, Role: role, State: state}
 	if t := p.find(id); t != nil && t.Input != "" {
 		e.Action = t.Action
 		e.Input = t.Input
@@ -300,6 +316,9 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 		if !validTaskArgs(p.review, args) {
 			return 400, nil
 		}
+		if args[0] == "iac-plan" && (!p.review || a.role != "operator" || a.principal == "" || p.names["approver"] == "" || p.j == nil) {
+			return 403, nil
+		}
 		if p.revoked {
 			return 409, nil
 		}
@@ -313,6 +332,9 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 		if p.review {
 			t.Input = args[1]
 			t.Actor = a.role
+			if a.principal != "" {
+				t.Actor = a.principal
+			}
 			t.State = "pending"
 		}
 		p.tasks = append(p.tasks, t)
