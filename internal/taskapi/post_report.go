@@ -16,6 +16,8 @@ import (
 )
 
 type Report struct {
+	Available        bool              `json:"available"`
+	Progressing      bool              `json:"progressing"`
 	State            string            `json:"state"`
 	Reason           string            `json:"reason"`
 	At               time.Time         `json:"at"`
@@ -183,7 +185,9 @@ func PostReport(ctx context.Context, root, name string) Report {
 	if num(obj(planned(plan)["spec"])["replicas"]) != r.Desired {
 		return r.stop("failed", "replica_drift")
 	}
-	if r.Desired < 1 || r.Ready != r.Desired || num(status["updatedReplicas"]) != r.Desired || num(status["availableReplicas"]) != r.Desired || num(status["replicas"]) != r.Desired || !positive(status, "Available") || !positive(status, "Progressing") {
+	r.Available = positive(status, "Available")
+	r.Progressing = positive(status, "Progressing")
+	if r.Desired < 1 || r.Ready != r.Desired || num(status["updatedReplicas"]) != r.Desired || num(status["availableReplicas"]) != r.Desired || num(status["replicas"]) != r.Desired || !r.Available || !r.Progressing {
 		return r.stop("failed", "rollout_incomplete")
 	}
 	list := func(path, kind string) []any {
@@ -256,6 +260,19 @@ func PostReport(ctx context.Context, root, name string) Report {
 	if field(sm, "uid") == "" || sm["namespace"] != w.Namespace || sm["name"] != p.Service {
 		return r.stop("unknown", "service_unavailable")
 	}
+	serviceSpec := obj(svc["spec"])
+	if serviceSpec["type"] == "ExternalName" || len(obj(serviceSpec["selector"])) == 0 {
+		return r.stop("unknown", "unsupported_service")
+	}
+	matching := 0
+	for _, port := range items(serviceSpec["ports"]) {
+		if num(obj(port)["port"]) == p.Port && obj(port)["protocol"] == "TCP" {
+			matching++
+		}
+	}
+	if matching != 1 {
+		return r.stop("unknown", "service_port")
+	}
 	endpoints := map[string]bool{}
 	slices := list("/apis/discovery.k8s.io/v1/namespaces/"+w.Namespace+"/endpointslices?limit=200&labelSelector=kubernetes.io%2Fservice-name%3D"+p.Service, "EndpointSlice")
 	if slices == nil {
@@ -272,7 +289,7 @@ func PostReport(ctx context.Context, root, name string) Report {
 			ref := obj(ep["targetRef"])
 			cond := obj(ep["conditions"])
 			id := field(ref, "uid")
-			if ref["kind"] != "Pod" || ref["namespace"] != w.Namespace || !pods[id] || cond["ready"] != true || cond["terminating"] == true || len(items(ep["addresses"])) == 0 {
+			if ref["kind"] != "Pod" || ref["namespace"] != w.Namespace || !pods[id] || cond["ready"] != true || cond["serving"] == false || cond["terminating"] == true || len(items(ep["addresses"])) == 0 {
 				return r.stop("failed", "endpoint_not_ready")
 			}
 			endpoints[id] = true

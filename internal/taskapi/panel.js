@@ -151,7 +151,35 @@ function approvalControls(line,row){
  for(const el of [target,state,verify])if(el)el.oninput=()=>check(false)
  approve.onclick=()=>{if(!approve.disabled)check(true)}
 }
+let observation
+function drawReport(){
+ $('report').textContent=t('Check rollout','Проверить релиз')
+ $('report').hidden=records.role!=='operator'
+ const o=observation
+ $('result').hidden=!o
+ if(!o){$('result').textContent='';return}
+ const state=o.state==='ok'?t('Observed healthy','Проверено, сервис доступен'):o.state==='failed'?t('Rollout failed','Сбой релиза'):t('Incomplete evidence','Недостаточно данных')
+ const rows=[state+' · '+o.reason+' · '+o.at,
+  t('Target','Цель')+' '+(o.target||'—'),
+  t('Signed build / local plan','Подписанная сборка / локальный план')+' · '+o.provenance,
+  (o.commit||'—')+' #'+(o.run||'—'),
+  t('Revision','Ревизия')+' '+(o.revision||'—')+' / '+(o.expected_revision||'—'),
+  t('Ready','Готовы')+' '+o.ready+'/'+o.desired+' · '+t('Endpoints','Готовые адресаты')+' '+o.endpoints+' · HTTP '+(o.http||'—'),
+  t('Restarts','Перезапуски')+' '+o.restarts]
+ for(const [name,digest] of Object.entries(o.expected||{}))rows.push(t('Expected','Ожидается')+' '+name+' '+digest)
+ for(const item of o.observed||[])rows.push(t('Observed','Получено')+' '+item.container+' '+item.digest)
+ rows.push(o.sources.join(' · '),t('Point-in-time check only. No changes.','Разовая проверка без изменений.'))
+ $('result').textContent=rows.join('\n')
+}
+$('report').onclick=()=>perform(async()=>{
+ const v=version
+ $('report').disabled=true
+ observation=null;drawReport()
+ try{const value=await post('report',[]);if(v===version){observation=value;drawReport()}}
+ finally{$('report').disabled=false}
+})
 function render(){
+ drawReport()
  const canSubmit=['operator','advisor','automation-iac'].includes(records.role)
  $('submit').hidden=$('action').hidden=!canSubmit
  $('scoped').disabled=!records.review||records.role!=='operator'
@@ -226,6 +254,7 @@ async function refresh(){
  render()
 }
 function reset(){
+ observation=null
  $('sha').value='';version++;controller?.abort();key='';project='';records={};$('token').value='';$('scope').textContent='';$('status').textContent='';$('login').hidden=false;$('session').hidden=true;render()
 }
 async function perform(fn){

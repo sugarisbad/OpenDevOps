@@ -100,9 +100,10 @@ try:
     subprocess.run(["go", "test", "./internal/taskapi", "-run", "^TestKindImage$", "-count=1", "-v"], check=True, timeout=120)
     # The job owns this disposable kind cluster. Only the fixture harness mutates it.
     node = "opendevops-observe-control-plane"
-    run("docker", "cp", work / "image.tar", node + ":/tmp/proof.tar")
     ctr = ["docker", "exec", node, "ctr", "-n", "k8s.io", "images"]
-    run(*ctr, "import", "--digests", "/tmp/proof.tar")
+    with (work / "image.tar").open("rb") as archive:
+        subprocess.run(["docker", "exec", "-i", node, *ctr[3:], "import", "--digests", "-"],
+                       stdin=archive, timeout=60, check=True)
     refs = [row.split()[0] for row in run(*ctr, "ls").decode().splitlines() if digest in row.split()]
     assert refs, "exact manifest missing in kind"
     for repo in ("registry.test/demo", "registry.test/helper"):

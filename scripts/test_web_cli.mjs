@@ -117,11 +117,36 @@ try{
        assert(await evaluate("document.documentElement.scrollWidth<=innerWidth"))
      }
      const artifact=JSON.stringify({schemaVersion:2,mediaType:"application/vnd.oci.image.manifest.v1+json",config:{mediaType:"application/vnd.oci.image.config.v1+json",digest:"sha256:"+hash("{}"),size:2},layers:[]})
-     const deploy=digest=>({apiVersion:"apps/v1",kind:"Deployment",metadata:{namespace:"demo",name:"api"},spec:{template:{spec:{containers:[{name:"app",image:"registry.test/demo@sha256:"+digest}]}}}})
+     const deploy=digest=>({apiVersion:"apps/v1",kind:"Deployment",metadata:{namespace:"demo",name:"api"},spec:{replicas:1,template:{spec:{containers:[{name:"app",image:"registry.test/demo@sha256:"+digest}]}}}})
      const old=deploy(hash("old"))
      const snapshot=JSON.stringify({...old,metadata:{...old.metadata,uid:"demo-id",resourceVersion:"10"}})
+     let mode=""
+     function observe(path,res){
+       const metadata={namespace:"demo"}
+       const annotations={"deployment.kubernetes.io/revision":mode==="stale"?"1":"2"}
+       const owner=(kind,uid)=>[{kind,uid,controller:true}]
+       const list=(kind,entry)=>({kind:kind+"List",items:[entry]})
+       const yes=type=>({type,status:"True"})
+       let doc
+       if(path.includes("/deployments/")){
+         const d=deploy(hash(artifact))
+         doc={...d,metadata:{...d.metadata,uid:"demo-id",generation:2,resourceVersion:"11",annotations},status:{observedGeneration:2,replicas:1,updatedReplicas:1,readyReplicas:1,availableReplicas:1,conditions:[yes("Available"),yes("Progressing")]}}
+       }else if(path.includes("/replicasets?")){
+         doc=list("ReplicaSet",{metadata:{...metadata,uid:"rs",annotations,ownerReferences:owner("Deployment","demo-id")}})
+       }else if(path.includes("/pods?")){
+         doc=list("Pod",{metadata:{...metadata,uid:"pod",ownerReferences:owner("ReplicaSet","rs")},status:{phase:"Running",conditions:[yes("Ready")],containerStatuses:[{name:"app",ready:true,imageID:"registry.test/demo@sha256:"+hash(mode==="drift"?"bad":artifact),restartCount:mode==="restart"?8:0}]}})
+       }else if(path.includes("/endpointslices?")){
+         doc=list("EndpointSlice",{metadata:{...metadata,labels:{"kubernetes.io/service-name":"api"},ownerReferences:owner("Service","svc")},endpoints:mode==="empty"?[]:[{addresses:["127.0.0.1"],conditions:{ready:true},targetRef:{kind:"Pod",namespace:"demo",uid:"pod"}}]})
+       }else if(path.endsWith("/services/api")){
+         doc={metadata:{...metadata,name:"api",uid:"svc"},spec:{selector:{app:"api"},ports:[{port:80,protocol:"TCP"}]}}
+       }else if(path.endsWith("/proxy/healthz")){
+         res.statusCode=mode==="http"?503:200;return res.end("CANARY")
+       }else throw Error("wrong API path")
+       res.end(JSON.stringify(doc))
+     }
      proxy=createServer((req,res)=>{
        assert.equal(req.method,"GET")
+       if(mode)return observe(req.url,res)
        assert.equal(req.url,"/apis/apps/v1/namespaces/demo/deployments/api")
        res.end(snapshot)
      })
@@ -202,6 +227,19 @@ try{
      await click("disconnect")
      assert(await evaluate("!document.querySelector('#tasks').textContent"))
      await login()
+     await writeFile(join(dir,"post.json"),JSON.stringify({service:"api",port:80,revision:2,maxRestarts:1}))
+     mode="healthy"
+     await click("report")
+     await until("document.querySelector('#result').textContent.includes('Observed healthy')")
+     await click("lang")
+     assert(await evaluate("document.querySelector('#result').textContent.includes('сервис доступен') && !document.body.textContent.includes('CANARY')"))
+     await click("lang")
+     for(const [test,reason] of Object.entries({stale:"stale_revision",drift:"digest_mismatch",empty:"endpoint_count",http:"http_degraded",restart:"restart_budget",healthy:"observed"})){
+       mode=test
+       await click("report")
+       await until("document.querySelector('#result').textContent.includes("+JSON.stringify('· '+reason+' ·')+")")
+     }
+     mode=""
      await evaluate("document.querySelector('#action').value='iac-plan';true")
      await evaluate("document.querySelector('#sha').value="+JSON.stringify(sha)+";true")
      await click("submit")
@@ -216,7 +254,7 @@ try{
      await evaluate("document.querySelector('#tasks button').click();true")
      await until("document.querySelector('#tasks').textContent.includes('cancelled')")
      await click("disconnect")
-     console.log("PASS loopback tasks: collected signed Git fixture, replay refusal, RU/EN, local Deployment GET, mobile, masked diff, altered input/state refusal, runner, stream, history, reconnect, cancellation")
+     console.log("PASS loopback tasks: post-report and degraded signals, collected signed Git fixture, replay refusal, RU/EN, local Deployment GET, mobile, masked diff, altered input/state refusal, runner, stream, history, reconnect, cancellation")
    }finally{proxy?.close();api.kill()}
  }
  // Optional sibling OPSMITH build: test product links without contacting production.

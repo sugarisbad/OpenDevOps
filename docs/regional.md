@@ -252,3 +252,29 @@ Generate JSON with a serializer, never interpolate event data into a shell comma
 Use the actual checked-out commit and reject disagreement with CI before signing. For example, on GitHub validate `test "$(git rev-parse HEAD)" = "$GITHUB_SHA"`. Never sign untrusted fork builds. Standalone verification accepts string IDs. Release correlation currently requires a matching numeric build.run and compatible export. GitFlic UUIDs must never be converted to numeric Enterprise IDs. GitHub has no release run parser here. SourceCraft GetRun still cannot confirm a commit. No Russian runner was exercised.
 
 В защищённом задании передайте закрытый ключ Ed25519 PKCS#8 через stdin. Команда сама вычисляет digest артефакта. На стороне проверки независимо задайте ожидаемый проект, издателя, номер запуска строкой, workflow, SHA и digest. Используйте доверенный публичный ключ из отдельного канала. Выберите одну команду проверки. Повтор одного запуска блокируется в пределах постоянного каталога used, даже при перевыпуске подписи. Проверка действует один час. Ошибка другой проверки релиза не отменяет запись об использовании. Подпись подтверждает заявление владельца ключа о сборке. Она не удостоверяет состояние кластера, содержимое выгрузки CI или безопасность исходного кода.
+
+## Post-deployment report / Проверка после развёртывания
+
+| Input | Evidence | Limitation |
+|---|---|---|
+| Collected build | Independently verified Ed25519 record, local plan hash and OCI manifest | No proof of who deployed it |
+| Kubernetes | Current Deployment UID, revision, generation, conditions, owned ReplicaSet and Pod runtime digests | One Deployment, complete lists up to 200, exact digest only |
+| Service | Owned EndpointSlices, readiness, HTTP GET via service proxy | Internal health path only |
+| Metrics | Ready and desired replicas, ready endpoint count, container restarts | Point-in-time counts, no latency or SLO claim |
+
+Prepare the [review bundle](manual.md) before rollout with an explicit replica count. Preserve its files. Put the intended Service, port and expected Deployment revision in post.json alongside workload.json. Example:
+
+~~~json
+{"service":"api","port":80,"revision":2,"maxRestarts":0}
+~~~
+
+~~~sh
+opendevops ru release report --project demo --build-root /private/reviews
+opendevops ru release report --project demo --build-root /private/reviews --json
+~~~
+
+Use a trusted loopback proxy for the same cluster. Limit it to GET of the named Deployment and Service, namespace lists of replicasets, pods and discovery.k8s.io/v1 endpointslices, and the named service proxy /healthz route on the configured port. Only opt in for a safe read-only endpoint. The CLI never reads kubeconfig or requests secrets. Report checks do not consume approval or authorize changes. A used run can be observed again while its signature is fresh. The one-hour build lifetime still applies.
+
+The connected task panel uses authenticated operator POST /v1/PROJECT/report with [] and the existing nonce header. The broker needs --build-root. No client-selected hosts or paths. No report file is written. Expect exit 0 for ok and 1 for failed or unknown. HTTP 200 from the task API means the report was generated. Inspect state and reason. A snapshot alone cannot establish recovery.
+
+Перед развёртыванием сохраните комплект с явным числом реплик. В post.json укажите ожидаемую ревизию, сервис и порт. В панели оператора нажмите «Проверить релиз». Команда сопоставит подпись и локальный план с текущим состоянием Deployment, Pod и EndpointSlice. Проверка HTTP выполняется через локальный прокси Kubernetes. При неполных данных, недоступности API или просроченной подписи успешное восстановление не подтверждается. Значения переменных окружения, ответы приложения и адреса подов в отчёт не попадают. Проверка ничего не развёртывает и не сохраняет отчёт.
