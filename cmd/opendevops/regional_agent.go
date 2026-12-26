@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
 	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
 	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
@@ -16,7 +17,7 @@ import (
 func regionalRequested(fs *flag.FlagSet) bool {
 	found := false
 	fs.Visit(func(f *flag.Flag) {
-		if f.Name == "regional-snapshot" {
+		if strings.HasPrefix(f.Name, "regional-") {
 			found = true
 		}
 	})
@@ -25,37 +26,53 @@ func regionalRequested(fs *flag.FlagSet) bool {
 
 // regionalInvestigation is a one-shot, read-only scope. It cannot inherit
 // saved targets, enter a workflow or interpret model arguments as paths.
-func (c *chat) regionalInvestigation(ctx context.Context, fs *flag.FlagSet, path, provider string) int {
+func (c *chat) regionalInvestigation(ctx context.Context, fs *flag.FlagSet, options releaseOptions, provider string) int {
 	fail := func(msg string) int { fmt.Fprintln(c.prompts, "opendevops:", msg); return 2 }
 	invalid := false
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "regional-snapshot", "provider", "agent":
+		case "regional-snapshot", "regional-live", "regional-recheck", "provider", "agent":
 		default:
 			invalid = true
 		}
 	})
 	question := strings.TrimSpace(fs.Arg(0))
-	if invalid || !c.agent || path == "" || path == "-" || question == "" || len(question) > 16<<10 || strings.ContainsAny(question, "\r\n") || provider != "offline" && provider != "local" && provider != "openai" {
-		return fail("use only --agent --provider offline|local|openai --regional-snapshot FILE and one question")
+	if invalid || !c.agent || !options.valid(fs) || question == "" || len(question) > 16<<10 || strings.ContainsAny(question, "\r\n") || provider != "offline" && provider != "local" && provider != "openai" {
+		return fail("use only --agent --provider offline|local|openai --regional-snapshot FILE or --regional-live FILE and one question")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
-	fmt.Fprintln(c.prompts, "Regional release investigation | one local snapshot, no live infrastructure or changes.")
+	if options.live != "" {
+		fmt.Fprintln(c.prompts, "Live investigation | scope file only, separate approval for each service. No changes.")
+	} else {
+		fmt.Fprintln(c.prompts, "Regional release investigation | one local snapshot, no live infrastructure or changes.")
+	}
 	if provider != "offline" {
 		fmt.Fprintf(c.prompts, "Send your question and selected status labels to %s. Keep identifiers and secrets out of the question.\n", provider)
 	}
-	answer, err := c.read(ctx, "Read snapshot and proceed? Type yes: ")
+	answer, err := c.read(ctx, "Read input and proceed? Type yes: ")
 	if err != nil || answer != "yes" || ctx.Err() != nil {
 		return fail("investigation cancelled")
 	}
-	scope, evidence, err := decodeRegional(source.ReadSnapshot(filepath.Dir(path), filepath.Base(path)))
-	if err != nil {
-		return fail("invalid or unreadable snapshot")
+	var scope source.RegionalScope
+	var evidence analysis.RegionalEvidence
+	label := "Regional snapshot | historical observations only"
+	if options.live != "" {
+		label = "Regional live reads | point-in-time observations only"
+		scope, evidence, err = c.releaseLive(ctx, options, source.ReadRegionalApproved)
+		if err != nil {
+			return fail(err.Error())
+		}
+	} else {
+		path := options.snapshot
+		scope, evidence, err = decodeRegional(source.ReadSnapshot(filepath.Dir(path), filepath.Base(path)))
+		if err != nil {
+			return fail("invalid or unreadable snapshot")
+		}
 	}
 	checks := regionalChecks(scope, evidence)
 	var available []planner.Kind
-	fmt.Fprintln(c.out, "Regional snapshot | historical observations only")
+	fmt.Fprintln(c.out, label)
 	for _, v := range checks {
 		k := planner.ReleaseSection(v)
 		if k == "" {
@@ -82,7 +99,7 @@ func (c *chat) regionalInvestigation(ctx context.Context, fs *flag.FlagSet, path
 		return fail("model unavailable")
 	}
 	var history strings.Builder
-	fmt.Fprintf(&history, "Question: %s\nHistorical release snapshot. Inspect the relevant sections before answering.\n", question)
+	fmt.Fprintf(&history, "Question: %s\n%s. Inspect the relevant sections before answering.\n", question, label)
 	for n := 0; n <= maxBatches; n++ {
 		if ctx.Err() != nil {
 			return fail("investigation cancelled")

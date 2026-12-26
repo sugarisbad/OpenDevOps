@@ -74,3 +74,19 @@ opendevops chat --agent --provider local --regional-snapshot examples/cloud/ru-s
 Type yes to read the file. Offline mode prints deterministic observations and next steps, without interpreting the question. For model guidance, configure a [local tool-capable model](chat.md) or explicitly select openai. The question is sent verbatim, so omit secrets and identifiers. The model can request release_cluster, release_workload and release_pipeline once each. It sees only the requested source and status labels from the snapshot. One approval covers the single file and up to four model calls over five minutes. No saved targets, workflow, arbitrary file, stdin snapshot, live infrastructure access or session persistence is available in this mode.
 
 A failed pipeline and an image pull error can coexist without a causal link. A healthy snapshot cannot establish current health. Use ru inspect --fail-on-finding for automation. A chat exit of zero means the investigation completed, even when it found problems.
+
+## Explicit live investigation
+
+Use a trusted scope file containing only the flat scope object from the snapshot example, without evidence or credentials. For example, a pipeline-only scope is:
+
+~~~json
+{"project":"42","sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+~~~
+
+For a cluster, supply provider and cluster. For a workload also supply context, namespace, deployment, container and digest. Review the [connection requirements](#preview-and-controlled-reads). Do not use untrusted kubeconfig plugins or environment overrides. The model provider and infrastructure scope are separate. Offline as a model provider disables model calls. An explicit live scope still requests infrastructure access.
+
+~~~sh
+opendevops chat --agent --provider offline --regional-live scope.json --regional-recheck "Check release"
+~~~
+
+The first confirmation reads the file. Each service requires its own confirmation, including on the optional second pass. Review the exact targets shown locally. Denial stops the investigation. The scope is pinned in memory and re-read before the second pass. One pass has 40 seconds including service prompts. Repeated reads stop on authorization, rate limit or identity failures. Two observations are the maximum. A changed status does not prove service recovery. No mutation or automatic retry is supported.

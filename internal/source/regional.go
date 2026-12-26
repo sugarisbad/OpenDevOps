@@ -179,8 +179,14 @@ func (c regionalClient) pipelines(ctx context.Context, s RegionalScope, r *analy
 	r.CIError = "incomplete"
 }
 func ReadRegional(ctx context.Context, s RegionalScope) (analysis.RegionalEvidence, error) {
+	return ReadRegionalApproved(ctx, s, func(string) bool { return true })
+}
+
+// ReadRegionalApproved asks the operator separately before each class of read.
+// It never forwards a scope, token or raw API response to a model.
+func ReadRegionalApproved(ctx context.Context, s RegionalScope, approve func(string) bool) (analysis.RegionalEvidence, error) {
 	var r analysis.RegionalEvidence
-	if !s.Valid() {
+	if !s.Valid() || approve == nil {
 		return r, errors.New("invalid regional scope")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
@@ -190,13 +196,25 @@ func ReadRegional(ctx context.Context, s RegionalScope) (analysis.RegionalEviden
 		if s.Provider == "selectel" {
 			c = regionalClient{os.Getenv("OPENDEVOPS_SELECTEL_MKS"), "X-Auth-Token", os.Getenv("OPENDEVOPS_SELECTEL_IAM"), nil}
 		}
+		if ctx.Err() != nil || !approve("cloud") || ctx.Err() != nil {
+			return r, errors.New("cloud read cancelled")
+		}
 		c.cloud(ctx, s, &r)
 		if s.Context != "" && r.CloudError == "" {
+			if r.GroupError == "invalid_response" {
+				return r, errors.New("ambiguous group identity")
+			}
+			if ctx.Err() != nil || !approve("kubectl") || ctx.Err() != nil {
+				return r, errors.New("Kubernetes read cancelled")
+			}
 			r.KubeError = regionalKube(ctx, s, &r, run)
 		}
 	}
 	if s.Project != "" {
 		c := regionalClient{os.Getenv("OPENDEVOPS_GITFLIC_URL"), "PRIVATE-TOKEN", os.Getenv("OPENDEVOPS_GITFLIC_TOKEN"), nil}
+		if ctx.Err() != nil || !approve("gitflic") || ctx.Err() != nil {
+			return r, errors.New("pipeline read cancelled")
+		}
 		c.pipelines(ctx, s, &r)
 	}
 	return r, nil

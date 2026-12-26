@@ -25,7 +25,7 @@ func RegionalBatch(kinds []Kind) bool {
 }
 func ReleaseSection(check analysis.RegionalCheck) Kind {
 	switch check.Source {
-	case "yandex.cluster", "yandex.groups", "selectel.cluster", "selectel.groups":
+	case "yandex", "selectel", "yandex.cluster", "yandex.groups", "selectel.cluster", "selectel.groups":
 		return ReleaseCluster
 	case "kubectl", "deployment.image", "pods.container", "pods.image":
 		return ReleaseWorkload
