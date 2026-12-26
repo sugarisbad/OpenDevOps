@@ -16,7 +16,7 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 
 - [x] A1. Bring Yandex MKS, Selectel MKS, workload image and GitFlic pipeline observations from `ru inspect` into an explicitly scoped investigation. Start with offline evidence. Reuse the native evaluator. Prove parity on both shipped snapshots, refusal before I/O, no implicit live fallback, no resource identifiers or raw fields sent to a model.
 - [x] A2. Add explicit live scope, separate cloud and Kubernetes authorization, next-step selection and bounded rechecks. Require an observation change, a timed verification window or operator intent to repeat. Stop on loops, exhausted budgets, cancellation, stale scope or ambiguous identity. Never retry a write on timeout.
-- [ ] A3. Record the task state, evidence source, observation time, confidence and missing checks. Support pause, resume, cancellation and terminal states. Expired approval and stale evidence must force revalidation. Cap time, steps, model calls, tokens and expense.
+- [x] A3. Record the task state, evidence source, observation time, confidence and missing checks. Support pause, resume, cancellation and terminal states. Expired approval and stale evidence must force revalidation. Cap time, steps, model calls, tokens and expense.
 - [ ] A4. Test a failed deployment, a healthy deployment, conflicting SHAs, IAM denial, missing topology, failed collection and recovery. Require evidence for each claimed cause. A successful API request alone cannot mark an incident resolved.
 
 ### B. Project context and memory (after A1)
@@ -69,3 +69,5 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 - A1 complete. [Operator instructions](regional.md#investigate-a-regional-release-from-chat) and [entry point tests](../cmd/opendevops/regional_agent_test.go). Windows amd64, Go 1.26.12. Formatting, vet, all ten packages and both offline CLI examples passed. The loopback test double requested pipeline evidence followed by cluster and workload checks. It exercises routing, boundaries and redaction. No live cloud or real model was evaluated. Next is A2.
 
 - A2 implemented. [Live scope and recheck](regional.md#explicit-live-investigation) with separate service confirmations. [CLI and simulated rechecks](../cmd/opendevops/regional_live_test.go) plus loopback API tests passed. Provider IAM, private network access and production workloads remain unverified.
+
+- A3 implemented for regional investigations. [Pause and resume](regional.md#pause-revalidate-and-bound-a-task) and [budget tests](../cmd/opendevops/regional_checkpoint_test.go) cover cancellation, expiry, private checkpoints, changed input and cost reservations. Only collection-boundary pauses are supported. Cost reservation depends on the configured per-call ceiling and does not verify billing.

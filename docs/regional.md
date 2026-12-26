@@ -90,3 +90,14 @@ opendevops chat --agent --provider offline --regional-live scope.json --regional
 ~~~
 
 The first confirmation reads the file. Each service requires its own confirmation, including on the optional second pass. Review the exact targets shown locally. Denial stops the investigation. The scope is pinned in memory and re-read before the second pass. One pass has 40 seconds including service prompts. Repeated reads stop on authorization, rate limit or identity failures. Two observations are the maximum. A changed status does not prove service recovery. No mutation or automatic retry is supported.
+
+## Pause, revalidate and bound a task
+
+~~~sh
+opendevops chat --agent --provider offline --regional-snapshot examples/cloud/ru-release.json --regional-pause task.json "Check release"
+opendevops chat --agent --provider offline --regional-snapshot examples/cloud/ru-release.json --regional-resume task.json "Check again"
+~~~
+
+Pause at the collection boundary before any inference. Use a new file in a private directory. The one-hour comparison record holds hashes, counts and UTC collection time. It stores no approval, credentials, question, raw evidence or model response. Hashes are linkable. Keep the file private and delete it when finished. A checkpoint is an untrusted comparison hint, not a signed audit record. Resume requires explicit scope, a new question, fresh confirmation and fresh reads. The CLI rejects changed identity or expired records. It never trusts saved content to select tools. Collection time for snapshots is the read time, not the source event time.
+
+Each invocation runs at most five minutes, two live passes and four model calls. Lower the call limit with --regional-calls. Set --regional-output-tokens up to 3600. The agent reserves 900 generated tokens per request. The question is bounded to 16 KiB. The optional --regional-max-micros limit uses micro-USD. Set zero to prohibit all model requests or supply --regional-call-micros as a conservative cost ceiling per call including input. For example 10000 and 4000 allow two calls. The default monetary cap is unset. This is a local reservation based on your declared ceiling. Enforce an actual billing limit with the provider. The CLI cannot verify model pricing or meter remote invoices. Budget exhaustion keeps local observations and returns exit 2. Ctrl+C cancels the investigation. New invocations get new budgets.

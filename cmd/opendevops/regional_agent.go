@@ -26,12 +26,28 @@ func regionalRequested(fs *flag.FlagSet) bool {
 
 // regionalInvestigation is a one-shot, read-only scope. It cannot inherit
 // saved targets, enter a workflow or interpret model arguments as paths.
-func (c *chat) regionalInvestigation(ctx context.Context, fs *flag.FlagSet, options releaseOptions, provider string) int {
+func (c *chat) regionalInvestigation(ctx context.Context, fs *flag.FlagSet, options releaseOptions, provider string) (code int) {
+	defer func() {
+		state := "completed"
+		if code != 0 {
+			state = "stopped"
+		} else if options.pause != "" {
+			state = "paused"
+		}
+		if ctx.Err() != nil {
+			state = "cancelled"
+		}
+		fmt.Fprintln(c.prompts, "Task state:", state)
+	}()
+
 	fail := func(msg string) int { fmt.Fprintln(c.prompts, "opendevops:", msg); return 2 }
 	invalid := false
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "regional-snapshot", "regional-live", "regional-recheck", "provider", "agent":
+		case "regional-snapshot", "regional-live", "regional-recheck", "provider", "agent", "regional-pause", "regional-resume", "regional-calls", "regional-output-tokens", "regional-max-micros", "regional-call-micros":
+			if (f.Name == "regional-pause" || f.Name == "regional-resume") && f.Value.String() == "" {
+				invalid = true
+			}
 		default:
 			invalid = true
 		}
@@ -47,12 +63,21 @@ func (c *chat) regionalInvestigation(ctx context.Context, fs *flag.FlagSet, opti
 	} else {
 		fmt.Fprintln(c.prompts, "Regional release investigation | one local snapshot, no live infrastructure or changes.")
 	}
-	if provider != "offline" {
+	if options.pause != "" {
+		fmt.Fprintln(c.prompts, "Pause after evidence collection and create a new checkpoint. No model request.")
+	} else if provider != "offline" {
 		fmt.Fprintf(c.prompts, "Send your question and selected status labels to %s. Keep identifiers and secrets out of the question.\n", provider)
 	}
 	answer, err := c.read(ctx, "Read input and proceed? Type yes: ")
 	if err != nil || answer != "yes" || ctx.Err() != nil {
 		return fail("investigation cancelled")
+	}
+	if options.resume != "" {
+		previous, e := readCheckpoint(options.resume)
+		if e != nil {
+			return fail("invalid checkpoint")
+		}
+		options.prior = &previous
 	}
 	var scope source.RegionalScope
 	var evidence analysis.RegionalEvidence
@@ -71,6 +96,21 @@ func (c *chat) regionalInvestigation(ctx context.Context, fs *flag.FlagSet, opti
 		}
 	}
 	checks := regionalChecks(scope, evidence)
+	record := checkpointFor(scope, evidence, checks, options.live != "", time.Now())
+	if ctx.Err() != nil {
+		return fail("investigation cancelled")
+	}
+	if previous := options.prior; previous != nil {
+		if !previous.validFor(record.Scope, record.Recorded) || previous.Identity != record.Identity {
+			return fail("checkpoint expired or target changed")
+		}
+		if previous.Evidence == record.Evidence {
+			fmt.Fprintln(c.prompts, "Resumed | evidence unchanged")
+		} else {
+			fmt.Fprintln(c.prompts, "Resumed | evidence changed, verify service health separately")
+		}
+	}
+	reportRelease(c.prompts, checks, record)
 	var available []planner.Kind
 	fmt.Fprintln(c.out, label)
 	for _, v := range checks {
@@ -83,8 +123,18 @@ func (c *chat) regionalInvestigation(ctx context.Context, fs *flag.FlagSet, opti
 		}
 		fmt.Fprintf(c.out, "%s: %s %s\n", v.Source, v.State, v.Next)
 	}
+	if options.pause != "" {
+		if record.write(options.pause) != nil {
+			return fail("checkpoint creation failed; use a new path")
+		}
+		fmt.Fprintln(c.prompts, "Task paused | expires in one hour")
+		return 0
+	}
 	if provider == "offline" {
 		return 0
+	}
+	if !options.canRequest(0) {
+		return fail("model budget exhausted; local observations retained")
 	}
 	cfg, err := settings()
 	if err != nil {
@@ -104,9 +154,15 @@ func (c *chat) regionalInvestigation(ctx context.Context, fs *flag.FlagSet, opti
 		if ctx.Err() != nil {
 			return fail("investigation cancelled")
 		}
+		if !options.canRequest(n) {
+			return fail("model budget exhausted; local observations retained")
+		}
 		decision, e := decide(ctx, history.String(), slices.Clone(available), false)
 		if e != nil {
 			return fail("model request failed; local observations retained")
+		}
+		if ctx.Err() != nil {
+			return fail("investigation cancelled")
 		}
 		if decision.Workflow != "" {
 			return fail("workflows disabled for snapshots")

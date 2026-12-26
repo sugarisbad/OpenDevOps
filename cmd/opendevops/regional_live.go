@@ -10,17 +10,28 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
 	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
 )
 
 type releaseOptions struct {
-	snapshot, live string
-	recheck        bool
+	snapshot, live      string
+	pause, resume       string
+	prior               *releaseCheckpoint
+	calls, outputTokens int
+	spend, perCall      int64
+	recheck             bool
 }
 
 func (o *releaseOptions) flags(fs *flag.FlagSet) {
+	fs.StringVar(&o.pause, "regional-pause", "", "pause after collection and create a new private checkpoint")
+	fs.StringVar(&o.resume, "regional-resume", "", "revalidate a paused task with fresh evidence and approvals")
+	fs.IntVar(&o.calls, "regional-calls", 4, "maximum model requests (1-4)")
+	fs.IntVar(&o.outputTokens, "regional-output-tokens", 3600, "generated-token budget, reserved in units of 900")
+	fs.Int64Var(&o.spend, "regional-max-micros", -1, "optional model budget in micro-USD, zero prohibits model calls")
+	fs.Int64Var(&o.perCall, "regional-call-micros", 0, "operator upper bound per model call, in micro-USD")
 	fs.StringVar(&o.snapshot, "regional-snapshot", "", "investigate one local release snapshot")
 	fs.StringVar(&o.live, "regional-live", "", "explicit live scope JSON file, read-only and confirmed per service")
 	fs.BoolVar(&o.recheck, "regional-recheck", false, "ask for one more confirmed live observation")
@@ -32,6 +43,12 @@ func (o releaseOptions) valid(fs *flag.FlagSet) bool {
 			count++
 		}
 	})
+	if o.calls < 1 || o.calls > 4 || o.outputTokens < 0 || o.outputTokens > 3600 || o.spend < -1 || o.perCall < 0 || o.spend > 0 && o.perCall == 0 || o.spend < 0 && o.perCall != 0 {
+		return false
+	}
+	if o.pause != "" && o.resume != "" || o.pause == "-" || o.resume == "-" {
+		return false
+	}
 	return count == 1 && (o.snapshot != "") != (o.live != "") && o.live != "-" && o.snapshot != "-" && (!o.recheck || o.live != "")
 }
 
@@ -75,6 +92,9 @@ func (c *chat) releaseLive(ctx context.Context, o releaseOptions, read releaseRe
 	var r analysis.RegionalEvidence
 	if e != nil {
 		return s, r, e
+	}
+	if o.prior != nil && !o.prior.validFor(scopeHash(s, true), time.Now()) {
+		return s, r, errors.New("checkpoint expired or scope changed")
 	}
 	confirm := func(name string) bool {
 		var target string
