@@ -71,6 +71,10 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 - [ ] Verify Actions on the exact candidate for Windows, Linux race, macOS, disposable Compose, kind monitoring with synthetic Alertmanager input and Helm delivery. A configured workflow alone is insufficient. Repeat four-source replay on the release candidate.
 - [ ] Before any infrastructure write, require independent identity, reviewed change digest, target preconditions and rollback verification. Task checks grant no write authority.
 
+### Additional disposable checks
+
+Pending on the branch SHA. [Observe suite](../scripts/test-observe.py) exercises a capped memory-backed volume, loss of Service endpoints and HTTP recovery. [Broker restore](../scripts/test_revision_restore.py) builds an older journal-capable revision. [CI](../.github/workflows/ci.yml) stages a local registry and runs the CLI without network access. Russian container checks exercise userspace only. An unavailable image is an open gate.
+
 ### Remaining qualification by dependency
 
 - F/G. [Scoped plan test](../internal/taskapi/scoped_test.go) verifies separate configured principals, exact input, project, target and supplied state binding. [External copy test](../scripts/test_task_audit.py) exercises a separate process, rollback detection and tamper refusal. No production writes. Human identity assurance, external retention and real state freshness remain unverified.

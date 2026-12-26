@@ -444,6 +444,83 @@ scrape_configs:
         subprocess.run(["docker", "rm", "-f", cid], env=env, check=True, timeout=20)
 
 
+def fault_checks(env):
+    """Real volume exhaustion and loss of a service backend, in the disposable namespace."""
+    name = "fault-lab"
+    image = "python:3.13-slim-trixie"
+    subprocess.run(["docker", "pull", image], env=env, check=True, timeout=120)
+    subprocess.run(["./kind", "load", "docker-image", image, "--name", "opendevops-observe"],
+                   env=env, check=True, timeout=120)
+    labels = {"fixture": name}
+    spec = {
+        "automountServiceAccountToken": False,
+        "securityContext": {"runAsNonRoot": True, "runAsUser": 65532, "fsGroup": 65532,
+                            "seccompProfile": {"type": "RuntimeDefault"}},
+        "volumes": [{"name": "scratch", "emptyDir": {"medium": "Memory", "sizeLimit": "1Mi"}}],
+        "containers": [{
+            "name": "web", "image": image, "imagePullPolicy": "Never",
+            "securityContext": {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True,
+                                "capabilities": {"drop": ["ALL"]}},
+            "resources": {"limits": {"memory": "128Mi", "cpu": "500m"}},
+            "volumeMounts": [{"mountPath": "/scratch", "name": "scratch"}],
+            "command": ["python", "-B", "-m", "http.server", "8080", "--directory", "/scratch"],
+            "readinessProbe": {"exec": {"command": ["python", "-B", "-c",
+                               "from pathlib import Path; Path('/scratch/probe').write_bytes(b'p'*4096)"]},
+                               "periodSeconds": 2,
+                               "failureThreshold": 1}
+        }]
+    }
+    kubectl(env, "create", "-f", "-", body={"apiVersion": "v1", "kind": "Service", "metadata": {"name": name},
+                                            "spec": {"selector": labels, "ports": [{"port": 8080}]}})
+    kubectl(env, "create", "-f", "-", body={"apiVersion": "v1", "kind": "Pod",
+            "metadata": {"name": name, "labels": labels}, "spec": spec})
+    kubectl(env, "wait", "--for=jsonpath={.status.phase}=Running", "pod/" + name, "--timeout=80s", timeout=90)
+
+    def execute(code):
+        return kubectl(env, "exec", name, "--", "python", "-B", "-c", code).strip()
+
+    def confirm(ready, reachable):
+        raw = subprocess.run(["./opendevops", "service-check", "--run", "--kubeconfig", env["KUBECONFIG"],
+                              "--context", CONTEXT, "--namespace", NAMESPACE, "--service", name,
+                              "--pod", name, "--container", "web"], env=env, capture_output=True, timeout=95)
+        if raw.returncode:
+            raise CheckFailed("Service CLI refused the disposable target")
+        after = json.loads(raw.stdout)["after"]
+        if after["pod_ready"] != ready or after["endpoint"] != ("ready" if reachable else "no_ready_match"):
+            raise CheckFailed("Unexpected pod or EndpointSlice readiness")
+        if not reachable and after["observation"] != "target_not_ready":
+            raise CheckFailed("Lost target reported ready")
+        status = execute("""import urllib.request
+try:
+    print(urllib.request.urlopen('http://fault-lab:8080/ok', timeout=2).read().decode())
+except OSError:
+    print('offline')""")
+        if status != (b"ok" if reachable else b"offline"):
+            raise CheckFailed("In-cluster request disagrees with service evidence")
+
+    restore = "from pathlib import Path; Path('/scratch/ok').write_text('ok')"
+    execute(restore)
+    eventually(lambda: confirm(True, True))
+    full = execute("""import errno
+from pathlib import Path
+Path('/scratch/probe').unlink(missing_ok=True)
+try:
+    Path('/scratch/limited').write_bytes(b'x' * 2097152)
+except OSError as e:
+    if e.errno == errno.ENOSPC:
+        print('ENOSPC')""")
+    if full != b"ENOSPC":
+        raise CheckFailed("Expected bounded tmpfs exhaustion")
+    eventually(lambda: confirm(False, False))
+    execute("from pathlib import Path; Path('/scratch/limited').unlink()")
+    eventually(lambda: confirm(True, True))
+    for selector, reachable in (("absent", False), (name, True)):
+        kubectl(env, "patch", "service", name, "--type=merge", "-p",
+                json.dumps({"spec": {"selector": {"fixture": selector}}}))
+        eventually(lambda: confirm(True, reachable))
+    print("PASS bounded ENOSPC, service selector failure and two HTTP recoveries")
+
+
 def exercise(env):
     kubectl(env, "create", "namespace", NAMESPACE)
     kubectl(env, "label", "namespace", NAMESPACE, "pod-security.kubernetes.io/enforce=restricted")
@@ -464,6 +541,7 @@ def exercise(env):
     print("Verified service recovery with nine stable resource UIDs")
     correlate(env,password)
     run_cli(env, "ops")
+    fault_checks(env)
     log = Path(env["XDG_CONFIG_HOME"]) / "opendevops" / "changes.jsonl"
     events = [json.loads(line) for line in log.read_bytes().splitlines()]
     writes = [event["plan_id"] for event in events if event["stage"] == "write_started"]

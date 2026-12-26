@@ -81,6 +81,39 @@ jobs:
           docker build -t opendevops:ci .
           docker run --rm -i opendevops:ci diagnose --file - < examples/rollout.log | grep -F POD002
           ./opendevops diagnose --source docker --json
+      - name: Restore broker state across pinned revisions
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          old=$(mktemp -d "$RUNNER_TEMP/previous.XXXXXXXX")
+          git archive 3bedb7f5b70fbd077903306cf187a2611615ac6f | tar -x -C "$old"
+          (cd "$old" && go build -mod=readonly -o previous ./cmd/opendevops)
+          python3 scripts/test_revision_restore.py "$old/previous" ./opendevops
+      - name: Exercise local registry then offline installation
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          docker pull registry:2.8.3
+          docker network create --internal od-private
+          trap 'docker rm -fv od-store >/dev/null; docker network rm od-private >/dev/null' EXIT
+          docker run -d --name od-store --network od-private --publish 127.0.0.1:5151:5000 registry:2.8.3
+          curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:5151/v2/
+          ref=127.0.0.1:5151/od/agent:lab
+          docker tag opendevops:ci "$ref"
+          docker push "$ref"
+          docker image rm "$ref"
+          docker pull "$ref"
+          bundle="$RUNNER_TEMP/agent.tar"
+          docker save "$ref" -o "$bundle"
+          sha256sum "$bundle" > "$bundle.sha256"
+          docker stop od-store
+          docker image rm "$ref"
+          sha256sum -c "$bundle.sha256"
+          docker load -i "$bundle"
+          offline=(docker run --rm -i --pull=never --read-only --network none --cap-drop ALL --security-opt no-new-privileges "$ref")
+          "${offline[@]}" version
+          "${offline[@]}" alerts < examples/cloud/alert-stream.json | grep -F align_pod_timeline
+          "${offline[@]}" diagnose --file - < examples/rollout.log | grep -F POD002
       - name: Start disposable Compose service without health checks
         if: runner.os == 'Linux'
         run: |
@@ -148,3 +181,39 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: ./opendevops review --base "$BASE_SHA" --github
+
+  regional-userspace:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop/agent'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - registry.altlinux.org/p11/alt@sha256:cbda35cda519389fff7c64d68dc35092835f9a1c12063663917cd6bcfb7390cd
+          - registry.astralinux.ru/library/alse@sha256:905dec2bbdc324c74d020e30c487ef7ab0ecddfbbe44dc21c605c0cecf78d4e2
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify CLI and userspace without host credentials
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          CGO_ENABLED=0 go build -trimpath -o opendevops ./cmd/opendevops
+          timeout 150 docker pull "$IMAGE"
+          docker run --rm --pull=never --network none --user 65532:65532 --cap-drop ALL \
+            --security-opt no-new-privileges --read-only --pids-limit 64 --memory 256m \
+            -v "$PWD/opendevops:/od:ro" --entrypoint /bin/sh "$IMAGE" -ec '
+              grep "^ID=" /etc/os-release
+              /od version
+              grep -E "^(MemTotal|MemAvailable):" /proc/meminfo | /od runtime-check --kind memory
+              printf "ImagePullBackOff\n" | /od diagnose --file - --json | grep -F POD002
+            '
