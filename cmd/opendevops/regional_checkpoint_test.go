@@ -17,7 +17,7 @@ func TestRegionalCheckpointCLI(t *testing.T) {
 		return compatRun(t, []string{"chat", "--provider", "offline", "--agent", "--regional-snapshot", file, op, f, "private-question"}, input, exit)
 	}
 	_, prompt := run("yes\n", "--regional-pause", snapshot, 0)
-	if !strings.Contains(prompt, "Task paused") {
+	if !strings.Contains(prompt, "Task state: paused") {
 		t.Fatal(prompt)
 	}
 	data, e := os.ReadFile(f)
@@ -33,7 +33,7 @@ func TestRegionalCheckpointCLI(t *testing.T) {
 	run("no\n", "--regional-resume", snapshot, 2)
 	run("yes\n", "--regional-resume", "../../examples/cloud/ru-selectel.json", 2)
 	_, prompt = run("yes\n", "--regional-resume", snapshot, 0)
-	if !strings.Contains(prompt, "evidence unchanged") {
+	if !strings.Contains(prompt, "evidence unchanged") || !strings.Contains(prompt, "Task state: completed") {
 		t.Fatal(prompt)
 	}
 	b, e := os.ReadFile(snapshot)

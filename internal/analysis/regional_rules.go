@@ -75,12 +75,18 @@ func regionalResult(name, state, next string) RegionalCheck {
 func (r RegionalEvidence) InspectPipeline(sha string) RegionalCheck {
 	status := "missing"
 	var latest int64
+	seen := map[int64]string{}
 	for _, p := range r.Pipelines {
+		id, e := p.ID.Int64()
+		if previous, exists := seen[id]; exists && (previous == sha || p.SHA == sha) {
+			status = "invalid_response"
+			break
+		}
+		seen[id] = p.SHA
 		if p.SHA != sha {
 			continue
 		}
-		id, e := p.ID.Int64()
-		if e != nil || id <= 0 || id == latest {
+		if e != nil || id <= 0 {
 			status = "invalid_response"
 			break
 		}

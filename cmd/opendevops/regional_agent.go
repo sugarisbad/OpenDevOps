@@ -27,6 +27,7 @@ func regionalRequested(fs *flag.FlagSet) bool {
 // regionalInvestigation is a one-shot, read-only scope. It cannot inherit
 // saved targets, enter a workflow or interpret model arguments as paths.
 func (c *chat) regionalInvestigation(ctx context.Context, fs *flag.FlagSet, options releaseOptions, provider string) (code int) {
+	parent := ctx
 	defer func() {
 		state := "completed"
 		if code != 0 {
@@ -34,7 +35,7 @@ func (c *chat) regionalInvestigation(ctx context.Context, fs *flag.FlagSet, opti
 		} else if options.pause != "" {
 			state = "paused"
 		}
-		if ctx.Err() != nil {
+		if parent.Err() != nil {
 			state = "cancelled"
 		}
 		fmt.Fprintln(c.prompts, "Task state:", state)
@@ -148,6 +149,7 @@ func (c *chat) regionalInvestigation(ctx context.Context, fs *flag.FlagSet, opti
 	if err != nil {
 		return fail("model unavailable")
 	}
+	var used []string
 	var history strings.Builder
 	fmt.Fprintf(&history, "Question: %s\n%s. Inspect the relevant sections before answering.\n", question, label)
 	for n := 0; n <= maxBatches; n++ {
@@ -171,6 +173,8 @@ func (c *chat) regionalInvestigation(ctx context.Context, fs *flag.FlagSet, opti
 			if n == 0 || strings.TrimSpace(decision.Text) == "" {
 				return fail("no grounded model assessment")
 			}
+			fmt.Fprintln(c.out, "Model advice only | no automatic cause or recovery verdict")
+			fmt.Fprintln(c.out, "Evidence supplied:", strings.Join(used, ", "))
 			fmt.Fprintln(c.out, "Model assessment | verify before acting")
 			printAdvice(c.out, &decision.Advice)
 			return 0
@@ -188,6 +192,7 @@ func (c *chat) regionalInvestigation(ctx context.Context, fs *flag.FlagSet, opti
 			fmt.Fprintf(&history, "%s:\n", k)
 			for _, v := range checks {
 				if planner.ReleaseSection(v) == k {
+					used = append(used, v.Source+"="+v.State)
 					fmt.Fprintf(&history, "%s=%s\n", v.Source, v.State)
 				}
 			}

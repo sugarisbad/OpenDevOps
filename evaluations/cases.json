@@ -1,4 +1,5 @@
 [
+  {"name":"regional pull failure alternate waiting reason","input":"ErrImagePull","want":["POD002"]},
   {"name":"regional rollout container wait reason","input":"ImagePullBackOff","want":["POD002"]},
   {"name":"image download retry","input":"Warning: ErrImagePull\nImagePullBackOff","want":["POD002"]},
   {"name":"memory and restart","input":"Last State: OOMKilled\nStatus: CrashLoopBackOff","want":["POD003","POD001"]},

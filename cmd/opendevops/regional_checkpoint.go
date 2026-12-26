@@ -86,6 +86,11 @@ func readCheckpoint(path string) (releaseCheckpoint, error) {
 }
 func reportRelease(w io.Writer, checks []analysis.RegionalCheck, p releaseCheckpoint) {
 	fmt.Fprintf(w, "Collected %s | observations=%d insufficient=%d | service recovery unconfirmed\n", p.Recorded.Format(time.RFC3339), p.Total, p.Missing)
+	if v, ok := analysis.RegionalPriority(checks); ok {
+		fmt.Fprintf(w, "Next check [%s=%s]: %s\n", v.Source, v.State, v.Next)
+	} else {
+		fmt.Fprintln(w, "No adverse signal in selected observations. Verify application health independently.")
+	}
 	for _, v := range checks {
 		if releaseConfidence(v.State) == "insufficient" {
 			fmt.Fprintf(w, "Missing evidence: %s (%s)\n", v.Source, v.State)
