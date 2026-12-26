@@ -91,6 +91,18 @@ Repeat on the branch SHA. [Observe suite](../scripts/test-observe.py) exercises 
 
 - Freeze [scoped diagnosis](manual.md#evidence-aware-diagnosis) after development-only CLI cases. Keep the original first-finding baseline, independent qualification and model-only ranking separate. A change in available metadata is a change in task. No deployment authority follows from any score.
 
+- [New qualification protocol](evaluations.md#sealed-snapshot-qualification) is separate from the original log-only set. Do not retune on qualification outputs. Require independent operator review and incident-level safety measurements before production.
+- [906c138 monitoring](https://github.com/sugarisbad/OpenDevOps/actions/runs/51987952307) confirmed bounded ENOSPC, endpoint loss and both HTTP recoveries. [Linux CI](https://github.com/sugarisbad/OpenDevOps/actions/runs/51987952344) verified an isolated registry, archive loading, upgrade rollback and two regional userspaces. Repeat on the final candidate.
+
+### Minimum remaining resources and approval
+
+- D1-D3. A disposable cluster with test DNS, Ingress, PVC and a namespace-limited account, plus locked IaC providers and a temporary backend with no production access. One isolated VM per Astra Linux, ALT and RED OS with licensed images, known SSH host keys, a non-root account limited to status checks and a disposable unit and certificate.
+- E1. One test folder or project per supported YC, Selectel and VKCS pilot, existing sandbox resources, list/get access for selected clusters, node groups, database status, monitoring, secret metadata only, one read-only test registry and scoped bucket metadata. No secret values or resource creation.
+- E2. One disposable repository and runner per GitFlic Enterprise, GitVerse and SourceCraft, a known commit and successful and failed runs. Pipeline read access. Obtain separate permission to install or start any hosted workflow. Keep other vendors optional until verified.
+- E3. Separate YandexGPT and GigaChat sandbox access with a fixed budget and opt-in synthetic requests. No automatic fallback. A local CPU pilot does not cover provider contracts.
+- F/G. Require distinct operator identities, independent retention, signed cross-version packages, UI diff verification, an authorized notification destination and a separately adjudicated incident set. Live approvals and paid operations remain disabled.
+- Final candidate. Audit outstanding issues, release notes, signatures, version alignment and rollback, then require fresh CI including native macOS and a verified final main SHA. No release or tag while any mandatory item is open.
+
 ## Single release checklist
 
 - [ ] Require successful native macOS build and tests on the final candidate and verified main SHA. Record the Actions job URLs. Queued, cancelled, skipped or missing results block release. On baseline c8d8a2e the [macOS job](https://github.com/sugarisbad/OpenDevOps/actions/runs/51967855838/job/160675692491) was cancelled with no available log. The cause is unknown. This is neither a test failure nor a pass.

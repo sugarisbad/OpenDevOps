@@ -83,7 +83,9 @@ jobs:
           ./opendevops diagnose --source docker --json
       - name: Reproduce the frozen first-check baseline
         if: runner.os == 'Linux'
-        run: python3 evaluations/first_check.py ./opendevops
+        run: |
+          python3 evaluations/first_check.py ./opendevops
+          python3 evaluations/score_priority.py ./opendevops
       - name: Restore broker state across pinned revisions
         if: runner.os == 'Linux'
         run: |
