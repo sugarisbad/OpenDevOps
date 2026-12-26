@@ -66,7 +66,7 @@ type regionalCapability struct {
 
 var regionalCapabilities = []regionalCapability{
 	{"ru inspect --snapshot", "offline", "local JSON"},
-	{"ru fleet mws", "read", "contract only, project clusters"}, {"ru fleet timeweb", "read", "contract only, account list filtered locally"}, {"ru cloudru-plan", "offline", "fixture only, Evolution VM plan scope"}, {"ru release", "offline", "cluster, node conditions, CI run and image consistency"}, {"ru fleet vk", "offline", "OpenStack Nova server detail export"}, {"yandex", "read", "MKS cluster and node groups"},
+	{"ru fleet mws", "read", "contract only, project clusters"}, {"ru fleet timeweb", "read", "contract only, account list filtered locally"}, {"ru cloudru-plan", "offline", "fixture only, Evolution VM plan scope"}, {"ru sign-build", "offline", "Ed25519 signing from stdin"}, {"ru verify-build", "offline", "one-use local replay marker"}, {"ru release", "offline", "cluster, node conditions, CI run and image consistency"}, {"ru fleet vk", "offline", "OpenStack Nova server detail export"}, {"yandex", "read", "MKS cluster and node groups"},
 	{"selectel", "read", "project-scoped MKS v2"},
 	{"kubectl", "read", "deployment, replica sets and pods"},
 	{"gitflic", "read", "Enterprise API v4 pipelines"},
@@ -82,14 +82,31 @@ var regionalCapabilities = []regionalCapability{
 
 func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | release | cloudru-plan PROJECT | fleet mws|timeweb PROJECT [--run] | fleet vk PROJECT | gitverse | triage --help | sourcecraft | sourcecraft-status | inspect --help")
+		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | sign-build TARGET ARTIFACT | verify-build POLICY PUBLIC RECORD STORE | release [--verify POLICY PUBLIC RECORD STORE] | cloudru-plan PROJECT | fleet mws|timeweb PROJECT [--run] | fleet vk PROJECT | gitverse | triage --help | sourcecraft | sourcecraft-status | inspect --help")
 		return 0
 	}
 	fail := func(msg string) int { fmt.Fprintln(stderr, "opendevops ru:", msg); return 2 }
 	switch args[0] {
+	case "sign-build":
+		if len(args) != 3 || source.SignBuild(args[1], args[2], in, out) != nil {
+			return fail("expected sign-build TARGET ARTIFACT with Ed25519 PKCS8 on stdin")
+		}
+		return 0
+	case "verify-build":
+		if len(args) != 5 {
+			return fail("expected verify-build POLICY PUBLIC RECORD STORE")
+		}
+		c := source.VerifyBuild(args[1], args[2], args[3], args[4], nil)
+		if json.NewEncoder(out).Encode(c) != nil {
+			return 2
+		}
+		if c.State != "ok" {
+			return 1
+		}
+		return 0
 	case "release":
-		if len(args) != 1 {
-			return fail("expected release < export.json")
+		if len(args) != 1 && (len(args) != 6 || args[1] != "--verify") {
+			return fail("expected release [--verify POLICY PUBLIC RECORD STORE] < export.json")
 		}
 		b, e := io.ReadAll(io.LimitReader(in, (2<<20)+1))
 		if e != nil {
@@ -98,6 +115,9 @@ func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr i
 		checks, e := source.ReviewRelease(b)
 		if e != nil {
 			return fail("invalid release export")
+		}
+		if len(args) == 6 {
+			checks = append(checks, source.VerifyBuild(args[2], args[3], args[4], args[5], b))
 		}
 		if json.NewEncoder(out).Encode(checks) != nil {
 			return 2

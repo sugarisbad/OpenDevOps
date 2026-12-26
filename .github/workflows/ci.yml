@@ -32,6 +32,9 @@ jobs:
       - run: go vet ./...
       - run: go test -cover ./...
       - run: go build -trimpath ./cmd/opendevops
+      - name: Verify ephemeral build evidence and release replay protection
+        if: runner.os == 'Linux'
+        run: python3 scripts/test_build_record.py ./opendevops
       - name: Verify scoped approvals and external audit copy
         shell: bash
         run: |

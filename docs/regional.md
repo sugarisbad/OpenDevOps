@@ -216,3 +216,39 @@ Use the [example](../examples/cloud/release-check.json) as the local schema. The
 5. For VK use a complete [Nova servers/detail](https://docs.openstack.org/api-ref/compute/) response for one project, up to 1000 VMs. Exports with pagination links are rejected. No VK-specific managed Kubernetes API is assumed.
 
 Соберите снимок по примеру из одного доверенного окружения. В build запишите фактические данные задания публикации, включая номер запуска, SHA и digest. В scope задайте ожидаемые значения независимо. В ci.pages поместите страницы ответа GitVerse либо массивы GitFlic. Для SourceCraft передайте один ответ GetRun и ci.slug. Связь с коммитом останется неподтверждённой. Поле nodes необязательно и относится ко всему кластеру. Удалите секреты до сохранения. Лимит файла 2 МиБ. Подлинность и свежесть снимка проверяет оператор.
+
+## Signed build evidence / Подписанная запись сборки
+
+Native CLI, offline. Use a protected publishing job with an isolated signer. Anyone controlling the signer can assert a false identity. Never send a key to a pull request job or untrusted checkout. The CI smoke test uses a disposable key in process memory. It establishes no long-term trust.
+
+~~~sh
+# Publisher, in a trusted job with a protected PKCS#8 Ed25519 input
+opendevops ru sign-build job.json manifest.json < "$SIGNING_KEY_FILE" > signed.json
+# Verifier, choose exactly one mode with a pre-existing private state directory
+opendevops ru verify-build expected.json trusted.pem signed.json used
+opendevops ru release --verify expected.json trusted.pem signed.json used < release.json
+~~~
+
+Example job.json for a controlled GitVerse export (use actual values).
+~~~json
+{"provider":"gitverse","project":"demo/app","workflow":"ci.yaml","run":"50","sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","issuer":"team-a"}
+~~~
+
+The verifier supplies expected.json independently with the same identity fields plus digest (sha256: and 64 lowercase hex). Pin a separate SPKI Ed25519 public PEM per authorized issuer and project. Never use a key, policy or replay directory chosen by the sender. Hash the exact published bytes, up to 1 GiB. For OCI use the original manifest bytes including whitespace, not a tarball or reformatted JSON.
+
+The local v1 envelope contains base64 payload and signature. Ed25519 covers ASCII opendevops.build.v1, a zero byte and the exact payload bytes including Unix issued time. The verifier rejects future timestamps and ages over one hour. One successful verification consumes provider/project/workflow/run via exclusive file creation, even when another workload check fails. Retain the same trusted local directory across invocations. Different stores, deleted markers, clock changes and malicious administrators are outside the guarantee. No online revocation, transparency log or SLSA certification. Unsigned ru release remains a consistency check only.
+
+### CI inputs / Источники полей
+
+Generate JSON with a serializer, never interpolate event data into a shell command. In a protected job use the signing step above after publishing, with these input mappings.
+
+| Provider | project, run, sha | workflow |
+|---|---|---|
+| [GitHub Actions](https://docs.github.com/en/actions/reference/workflows-and-actions/variables) | GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_SHA | pinned ci.yml for this job, see [CLI smoke test](../scripts/test_build_record.py) |
+| [GitFlic](https://docs.gitflic.ru/latest/en/cicd/gitflic-ci-yaml/) | CI_PROJECT_ID, CI_PIPELINE_ID, CI_COMMIT_SHA | empty string for Enterprise pipeline scope |
+| [GitVerse](https://gitverse.ru/docs/developers/public-api/actions/api-get-repos-actions-workflows-workflow_id-runs) | request owner/repo, selected workflow_runs[].id as string, full commit_sha | exact request filename |
+| [SourceCraft](https://sourcecraft.dev/portal/docs/en/sourcecraft/ci-cd-ref/predefined-variables) | SOURCECRAFT_REPO_ID, SOURCECRAFT_RUN_ID, SOURCECRAFT_COMMIT_SHA | SOURCECRAFT_WORKFLOW |
+
+Use the actual checked-out commit and reject disagreement with CI before signing. For example, on GitHub validate `test "$(git rev-parse HEAD)" = "$GITHUB_SHA"`. Never sign untrusted fork builds. Standalone verification accepts string IDs. Release correlation currently requires a matching numeric build.run and compatible export. GitFlic UUIDs must never be converted to numeric Enterprise IDs. GitHub has no release run parser here. SourceCraft GetRun still cannot confirm a commit. No Russian runner was exercised.
+
+В защищённом задании передайте закрытый ключ Ed25519 PKCS#8 через stdin. Команда сама вычисляет digest артефакта. На стороне проверки независимо задайте ожидаемый проект, издателя, номер запуска строкой, workflow, SHA и digest. Используйте доверенный публичный ключ из отдельного канала. Выберите одну команду проверки. Повтор одного запуска блокируется в пределах постоянного каталога used, даже при перевыпуске подписи. Проверка действует один час. Ошибка другой проверки релиза не отменяет запись об использовании. Подпись подтверждает заявление владельца ключа о сборке. Она не удостоверяет состояние кластера, содержимое выгрузки CI или безопасность исходного кода.
