@@ -87,6 +87,10 @@ Repeat on the branch SHA. [Observe suite](../scripts/test-observe.py) exercises 
 - Authorized environments. D2 requires separate Astra Linux, ALT and RED OS images. E1 requires scoped YC, Selectel and VKCS test projects plus a private registry. E2 requires isolated GitFlic Enterprise, GitVerse and SourceCraft runners. E3 requires approved model endpoints and cost limits. Keep Cloud.ru, MWS, Timeweb and Platform V optional until documented pilot needs exist.
 - The final checklist below is the release gate. No separate stage H has been defined.
 
+### Priority qualification
+
+- Freeze [scoped diagnosis](manual.md#evidence-aware-diagnosis) after development-only CLI cases. Keep the original first-finding baseline, independent qualification and model-only ranking separate. A change in available metadata is a change in task. No deployment authority follows from any score.
+
 ## Single release checklist
 
 - [ ] Require successful native macOS build and tests on the final candidate and verified main SHA. Record the Actions job URLs. Queued, cancelled, skipped or missing results block release. On baseline c8d8a2e the [macOS job](https://github.com/sugarisbad/OpenDevOps/actions/runs/51967855838/job/160675692491) was cancelled with no available log. The cause is unknown. This is neither a test failure nor a pass.

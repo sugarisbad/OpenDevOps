@@ -1,0 +1,22 @@
+{
+  "scope": "ops/payment/uid3",
+  "revision": "r43",
+  "observations": [
+    {
+      "scope": "ops/payment/uid3",
+      "revision": "r43",
+      "source": "watch",
+      "at": "2026-04-01T02:03:00Z",
+      "state": "active",
+      "line": "FailedScheduling"
+    },
+    {
+      "scope": "ops/payment/uid3",
+      "revision": "r42",
+      "source": "previous",
+      "at": "2026-04-01T02:02:00Z",
+      "state": "active",
+      "line": "ErrImagePull"
+    }
+  ]
+}

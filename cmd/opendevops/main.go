@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/sugarisbad/OpenDevOps/v2/internal/advisor"
@@ -81,6 +82,7 @@ Usage:
   opendevops ru capabilities | inspect | gitverse
   opendevops ci --file JOBS.json [--json] [--fail-on-finding]
   opendevops checklist --version vX.Y.Z [--base REF | --file PATCH] [--json]
+  opendevops diagnose --priority --file SNAPSHOT [--as-of RFC3339] [--json]
   opendevops diagnose (--file LOG | --source docker|kubernetes|helm) [--namespace NS]
   opendevops version
 
@@ -94,6 +96,7 @@ Plans and changes preview by default. Review defaults to tracked changes against
 Run a command with --help for details.`
 
 type report struct {
+	Priority *analysis.Priority `json:"priority,omitempty"`
 	Command  string             `json:"command"`
 	Findings []analysis.Finding `json:"findings"`
 	Advice   *advisor.Advice    `json:"advice,omitempty"`
@@ -224,13 +227,16 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 	question := fs.String("ask", "", "ask the selected model about the local findings")
 	asJSON := fs.Bool("json", false, "output JSON")
 	gate := fs.Bool("fail-on-finding", false, "exit 1 for any finding")
-	var staged, github bool
+	var staged, github, priority bool
+	var asOf string
 	var base, tool, ns string
 	if cmd == "review" {
 		fs.BoolVar(&github, "github", false, "emit line-level GitHub Actions warnings only")
 		fs.BoolVar(&staged, "staged", false, "review staged changes only")
 		fs.StringVar(&base, "base", "", "review committed changes from the merge base with this ref to HEAD")
 	} else {
+		fs.BoolVar(&priority, "priority", false, "select a scoped check from offline observations")
+		fs.StringVar(&asOf, "as-of", "", "explicit RFC3339 replay time for --priority")
 		fs.StringVar(&tool, "source", "", "inspect docker, kubernetes or helm")
 		fs.StringVar(&ns, "namespace", "", "Kubernetes or Helm namespace (defaults to current)")
 	}
@@ -251,6 +257,9 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 		return fail(errors.New("--github cannot be combined with --json or --ask"))
 	}
 
+	if priority && (*path == "" || *question != "") || asOf != "" && !priority {
+		return fail(errors.New("--priority requires offline --file without --ask, --as-of requires --priority"))
+	}
 	var data string
 	var err error
 	switch {
@@ -277,7 +286,23 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 			return fail(err)
 		}
 	} else {
-		r.Findings = analysis.Diagnose(data, tool != "")
+		if priority {
+			now := time.Now().UTC()
+			if asOf != "" {
+				now, err = time.Parse(time.RFC3339, asOf)
+				if err != nil {
+					return fail(errors.New("invalid replay time"))
+				}
+			}
+			decision, findings, e := analysis.Prioritize([]byte(data), now)
+			if e != nil {
+				return fail(e)
+			}
+			r.Priority = &decision
+			r.Findings = findings
+		} else {
+			r.Findings = analysis.Diagnose(data, tool != "")
+		}
 	}
 	var adviceErr error
 	if *question != "" {
@@ -297,7 +322,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer
 	if adviceErr != nil {
 		return fail(adviceErr)
 	}
-	if *gate && len(r.Findings) != 0 {
+	if *gate && (len(r.Findings) != 0 || r.Priority != nil && r.Priority.State == "needs_evidence") {
 		return 1
 	}
 	return 0
@@ -313,6 +338,15 @@ func printable(s string) string {
 }
 
 func (r report) print(out io.Writer) {
+	if d := r.Priority; d != nil {
+		fmt.Fprintf(out, "Priority %s %s (%s)\n", d.State, d.ID, d.Reason)
+		if d.Request != "" {
+			fmt.Fprintln(out, d.Request)
+		}
+		if d.State != "check" {
+			return
+		}
+	}
 	fmt.Fprintf(out, "OpenDevOps %s | %d findings\n", r.Command, len(r.Findings))
 	for _, f := range r.Findings {
 		location := ""
