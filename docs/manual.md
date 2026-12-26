@@ -826,3 +826,17 @@ Run `opendevops agent lab-adapter` with this synthetic JSON array on stdin to in
 ```
 
 The CLI only projects the change. Example hashes carry no authority. For terraform or tofu read the two UUIDs as state lineage and resource ID. For ansible they identify a disposable directory and fixture. The serial must match the revision. The remaining hashes bind the state, source and saved plan or check diff. Review the incident, target and port (8081 → 8080) in the local tasks panel. Reject unexplained changes. Rollback reverses those ports and needs a fresh review. Only a trusted CI harness checks the actual bytes. A verified result here covers local state or file contents only.
+
+### Self-hosted operator session in 3.0
+
+The public WASM CLI stays offline. Use the separate tasks broker on loopback. Follow the account hashing and named journal setup above. Provision a private absolute build root with one operator-owned directory per project, without symlinks or untrusted writers. Start with a viewer when only task history is needed. Keep separate operator, approver and runner credentials. On first start only, add --init-journal to the following command.
+
+```sh
+opendevops tasks serve --listen 127.0.0.1:8787 --journal /private/audit --build-root /private/reviews < /private/accounts
+```
+
+Use the printed origin. For a remote service configure the broker's own TLS and exact host, restrict network access and never forward Authorization into logs. Do not embed the panel. Keep the browser's credential manager disabled for this origin.
+
+Under /private/reviews/demo supply a sanitized incident.log and optional followup.log (combined 64 KiB, up to 1024 line breaks). Use target for the reviewed environment label and workload.json for the independently provisioned namespace, Deployment and container. Display labels do not grant access. Use distinct broker projects for environments requiring isolation. In the operator command field run investigate. The server applies the bounded rule engine and returns catalog evidence and line numbers. Other literal commands are history, incidents, trace and report. No parameters or shell. Trace reads local files. Report can make the configured read-only requests. Incidents requires opt-in investigation memory. Use the dedicated controls to submit a check, review a specific diff, approve, cancel or watch. Watching an existing ID does not submit a new task. After a network error sign in again and inspect history before considering a new submission. The server may have accepted the previous request.
+
+Browser login exchanges a bearer for an in-memory 15-minute credential. Limit eight sessions per account. The panel checks access once per minute and clears results on expiry, rejection or disconnect. Logout is best effort on page close. To revoke all web sessions for one identity send POST /v1/demo/revoke-sessions with the original bearer, matching Origin, a fresh X-Request-ID and [] as JSON. Revoke-sessions does not rotate that bearer. For credential compromise restart with new account digests. The original CLI bearer interface retains its existing lifetime. Never paste a runner secret into the page.

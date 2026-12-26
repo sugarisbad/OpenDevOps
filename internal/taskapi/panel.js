@@ -151,6 +151,43 @@ function approvalControls(line,row){
  for(const el of [target,state,verify])if(el)el.oninput=()=>check(false)
  approve.onclick=()=>{if(!approve.disabled)check(true)}
 }
+let expiry,deadline,reading,heartbeat
+function expire(){
+ reset()
+ $('status').textContent=t('Access ended. Sign in again.','Доступ завершён. Войдите снова.')
+}
+function consoleLabels(){
+ $('terminal').hidden=records.role!=='operator'
+ $('commandLabel').textContent=t('Self-hosted · read-only commands','Собственный сервер · команды чтения')
+ $('runRead').textContent=reading?t('Stop reading','Остановить чтение'):t('Read','Прочитать')
+ $('lifetime').textContent=deadline?t('Session ends ','Сеанс до ')+new Date(deadline).toLocaleTimeString():''
+}
+$('command').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('runRead').click()}}
+$('runRead').onclick=()=>perform(async()=>{
+ if(reading){reading.abort();reading=null;$('output').textContent='';consoleLabels();return}
+ const op=$('command').value.trim()
+ $('command').value=''
+ const dst=$('output')
+ if(!['investigate','history','trace','report','incidents'].includes(op)){
+ dst.textContent=t('Allowed commands only','Только команды из списка')
+ return
+ }
+ const v=version,ctrl=new AbortController()
+ reading=ctrl;consoleLabels()
+ dst.textContent=t('Reading project evidence…','Проверка данных проекта…')
+ try{
+ const result=await post(op,[],ctrl.signal)
+ if(v!==version||reading!==ctrl)return
+ if(op==='investigate'){
+ const scope=[result.environment,result.target].filter(Boolean).join(' / ')||t('Target unknown','Цель неизвестна')
+ dst.textContent=[scope,result.state,result.title,result.advice,result.next,...result.evidence?.slice(0,40).map(e=>e.source+' · '+e.rule+' · '+e.line)||[],...(result.journal||[]).map(e=>e.tool+' · '+e.result)].filter(Boolean).join('\n').slice(0,12000)
+ return
+ }
+ const view=op==='history'?(result.tasks||[]).map(x=>[x.id,x.action,x.state]):result
+ const text=JSON.stringify(view,null,2)
+ dst.textContent=text.length>12000?t('Output too large. Use the dedicated view.','Слишком большой вывод. Откройте раздел отчёта.'):text
+ }finally{if(reading===ctrl){reading=null;consoleLabels()}}
+})
 let trace,traceRequest
 $('trace').onclick=()=>perform(async()=>{
  const v=version
@@ -176,6 +213,7 @@ $('incidents').onclick=()=>perform(async()=>{
  $('past').hidden=false
 })
 function drawReport(){
+ consoleLabels()
  $('trace').hidden=records.role!=='operator'
  $('trace').textContent=traceRequest?t('Cancel trace','Отменить проверку'):t('Trace release','Проверить цепочку релиза')
  $('chain').hidden=!trace
@@ -278,6 +316,12 @@ function render(){
  cancel.onclick=()=>perform(async()=>{await post('cancel',[row.id]);await refresh()})
  line.append(cancel)
  }
+ if(['pending','queued','leased'].includes(row.state)){
+ const resume=document.createElement('button')
+ resume.textContent=t('Watch status','Следить за состоянием')
+ resume.onclick=()=>perform(()=>watch(row.id))
+ line.append(resume)
+ }
  $('tasks').append(line)
  }
  $('events').replaceChildren()
@@ -290,7 +334,10 @@ function render(){
 async function post(op,args,signal){
  const v=version
  const nonce=boot+'.'+Math.floor(Date.now()/1000)+'.'+crypto.randomUUID().replaceAll('-','')
- const res=await fetch('/v1/'+project+'/'+op,{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','X-Request-ID':nonce},body:JSON.stringify(args),signal,redirect:'error',credentials:'omit',cache:'no-store'})
+ let res
+ try{res=await fetch('/v1/'+project+'/'+op,{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','X-Request-ID':nonce},body:JSON.stringify(args),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(25000)]):AbortSignal.timeout(25000),redirect:'error',credentials:'omit',cache:'no-store',keepalive:op==='logout'})
+ }catch(e){if(v===version&&!signal?.aborted&&op!=='logout')expire();throw e}
+ if(v===version&&(res.status===401||res.status===403)&&op!=='logout')expire()
  if(v!==version||!res.ok)throw Error()
  if(op==='stream')return res
  const data=await res.json()
@@ -305,6 +352,9 @@ async function refresh(){
  render()
 }
 function reset(){
+ clearInterval(heartbeat);clearTimeout(expiry);deadline=null
+ reading?.abort();reading=null
+ $('command').value='investigate';$('output').textContent=''
  traceRequest?.abort();traceRequest=null
  trace=null
  $('past').hidden=true
@@ -318,9 +368,10 @@ async function perform(fn){
  try{await fn()}catch(e){if(v===version&&e.name!=='AbortError')$('status').textContent=t('Check access and refresh history before retrying.','Проверьте доступ и обновите историю перед повтором.')}
 }
 async function watch(id){
+ const v=version
  controller?.abort()
  const ctrl=controller=new AbortController()
- while(!ctrl.signal.aborted){
+ while(v===version&&!ctrl.signal.aborted){
  const r=await post('stream',[id],ctrl.signal)
  const reader=r.body.pipeThrough(new TextDecoderStream()).getReader()
  let text=''
@@ -333,6 +384,7 @@ async function watch(id){
  text=lines.pop()
  for(const line of lines){
  const task=JSON.parse(line)
+ if(v!==version||ctrl.signal.aborted)return
  await refresh()
  if(!['pending','queued','leased'].includes(task.state))return
  }
@@ -346,19 +398,29 @@ $('connect').onclick=()=>perform(async()=>{
  try{
  project=$('project').value;key=$('token').value;$('token').value=''
  if(!/^[a-z][a-z0-9-]{0,31}$/.test(project)||!/^[a-f0-9]{64}$/.test(key))throw Error()
- boot=await (await fetch('/epoch',{redirect:'error',credentials:'omit'})).text()
+ boot=await (await fetch('/epoch',{signal:AbortSignal.timeout(10000),redirect:'error',credentials:'omit'})).text()
  if(v!==version)throw Error()
+ const session=await post('session',[])
+ if(v!==version)throw Error()
+ key=session.token;deadline=Date.parse(session.expires)
+ expiry=setTimeout(expire,Math.max(0,Math.min(900000,deadline-Date.now())))
  await refresh()
- }catch(e){key='';throw e}finally{$('connect').disabled=false}
+ if(v===version)heartbeat=setInterval(()=>{if(v===version)post('history',[]).catch(()=>{if(v===version)expire()})},60000)
+ }catch(e){if(v===version)expire();throw e}finally{$('connect').disabled=false}
 })
 $('submit').onclick=()=>perform(async()=>{
  if($('submit').disabled)return
  $('submit').disabled=true
  try{const task=await post('submit',records.review?[$('action').value,$('sha').value.trim().toLowerCase()]:[$('action').value]);await refresh();perform(()=>watch(task.id))}finally{$('submit').disabled=false}
 })
-$('disconnect').onclick=reset
+function disconnect(){
+ if(key&&deadline)post('logout',[]).catch(()=>{})
+ reset()
+}
+$('disconnect').onclick=disconnect
 $('reload').onclick=()=>perform(refresh)
 $('lang').onclick=()=>{ru=!ru;labels()}
-addEventListener('pagehide',reset)
+addEventListener('pagehide',disconnect)
+addEventListener('pageshow',()=>{if(deadline&&Date.now()>=deadline)expire()})
 labels()
 })()

@@ -131,3 +131,9 @@ scripts/test_build_record.py exercises the real CLI with ephemeral keys, GitVers
 ### Stage 4 offline release investigation and Stage 5 panel
 
 The operator can compare a signed build and independent target pins with local cloud, CI and Kubernetes exports via ru release trace or the project-scoped tasks panel. See [regional instructions](regional.md#offline-release-trace). Preview only. No live cloud proof, cluster mutation or delegated approval. MWS and Timeweb establish inventory membership only. Nova VM and Evolution plan scope cannot prove cluster identity. Keep hosted tests deferred. Stage 5 began with the connected trace panel. Chrome exercised RU/EN, signed evidence, cancellation, namespace conflict and disconnect cleanup. Cancellation abandons the browser request and ignores stale responses. The bounded local comparison may finish on the server. Next verify expiry and reconnect during pending project reads, including mobile keyboard controls.
+
+### Stage 5 session boundary
+
+See [self-hosted setup](manual.md#self-hosted-operator-session-in-30). Short browser credentials, logout and per-account revocation share the broker role and project limits. The read-only command field uses fixed operations. Snapshot diagnosis returns evidence without raw log lines. Stream resume follows an existing task. Approval and lab controls keep their existing scopes. Environments requiring separate permissions must use separate projects. No web production executor or persisted browser login.
+
+Stage 6 starts with model evaluation on sanitized fixtures and comparison against deterministic fallback. Hosted accounts remain deferred.

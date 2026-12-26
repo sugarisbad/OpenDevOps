@@ -76,6 +76,7 @@ type account struct {
 	streams   int
 }
 type Server struct {
+	sessions map[string]panelSession
 	mu       sync.Mutex
 	host     string
 	tls      bool
@@ -216,7 +217,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	a := s.keys[digest(token)]
+	hash := digest(token)
+	a := s.keys[hash]
+	browser := a == nil
+	if browser {
+		v := s.sessions[hash]
+		if s.activeSession(hash, v.owner) && r.Header.Get("Origin") == scheme+"://"+s.host {
+			a = v.owner
+		}
+	}
 	now := s.now()
 	if a == nil || a.p != s.projects[parts[2]] || a.role == "runner" && a.p.revoked {
 		s.mu.Unlock()
@@ -245,6 +254,36 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if parts[3] == "session" || parts[3] == "logout" || parts[3] == "revoke-sessions" {
+		s.mu.Lock()
+
+		if browser && !s.activeSession(hash, a) {
+			s.mu.Unlock()
+			w.WriteHeader(403)
+			return
+		}
+		if r.Header.Get("Origin") != scheme+"://"+s.host || len(r.Header.Values("X-Request-ID")) != 1 {
+			s.mu.Unlock()
+			w.WriteHeader(403)
+			return
+		}
+		status, data := s.panelAuth(a, parts[3], hash, args, r.Header.Get("X-Request-ID"))
+		s.mu.Unlock()
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(status)
+		if data != nil {
+			w.Write(data)
+		}
+		return
+	}
+	if browser {
+		switch parts[3] {
+		case "history", "stream", "investigate", "trace", "incidents", "report", "submit", "cancel", "approve":
+		default:
+			w.WriteHeader(403)
+			return
+		}
+	}
 	if parts[3] == "stream" && a.role != "runner" && len(args) == 1 {
 		s.mu.Lock()
 		if a.streams >= 3 {
@@ -255,13 +294,18 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.streams++
 		s.mu.Unlock()
 		defer func() { s.mu.Lock(); a.streams--; s.mu.Unlock() }()
-		s.stream(w, r, a.p, args[0])
+		s.stream(w, r, a.p, args[0], func() bool { return !browser || (!a.p.revoked && s.activeSession(hash, a)) })
 		return
 	}
 	s.mu.Lock()
 	if a.p.j != nil && a.p.j.failed {
 		s.mu.Unlock()
 		w.WriteHeader(503)
+		return
+	}
+	if browser && (!s.activeSession(hash, a) || a.p.revoked) {
+		s.mu.Unlock()
+		w.WriteHeader(403)
 		return
 	}
 	status, reply := s.route(a, parts[3], args, r.Header.Get("X-Request-ID"))
@@ -278,14 +322,20 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(503)
 			return
 		}
-		json.NewEncoder(w).Encode(h)
+		s.panelReply(w, a, hash, h)
+		return
+	}
+	if parts[3] == "investigate" && status == 202 {
+		root, name := a.p.buildRoot, a.p.name
+		s.mu.Unlock()
+		s.panelReply(w, a, hash, panelInvestigation(r.Context(), root, name))
 		return
 	}
 	if parts[3] == "trace" && status == 202 {
 		root, name := a.p.buildRoot, a.p.name
 		s.mu.Unlock()
 		w.Header().Set("Cache-Control", "no-store")
-		json.NewEncoder(w).Encode(ReleaseTrace(root, name))
+		s.panelReply(w, a, hash, ReleaseTrace(root, name))
 		return
 	}
 	if parts[3] == "report" && status == 202 {
@@ -293,7 +343,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.mu.Unlock()
 		report := PostReport(r.Context(), root, name)
 		w.Header().Set("Cache-Control", "no-store")
-		json.NewEncoder(w).Encode(report)
+		s.panelReply(w, a, hash, report)
 		return
 	}
 	if status == 403 || status == 409 {
@@ -325,23 +375,9 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 	if runner && (a.role != "runner" || p.revoked) || !runner && a.role != "operator" && !scoped {
 		return 403, nil
 	}
-	n := strings.Split(nonce, ".")
-	if len(n) != 3 || n[0] != s.boot || !opaque.MatchString(n[2]) {
-		return 400, nil
+	if status := s.acceptNonce(a, nonce, now); status != 0 {
+		return status, nil
 	}
-	at, err := strconv.ParseInt(n[1], 10, 64)
-	if err != nil || at < now.Unix()-30 || at > now.Unix()+30 {
-		return 409, nil
-	}
-	for k, v := range a.seen {
-		if now.Sub(v) > time.Minute+time.Second {
-			delete(a.seen, k)
-		}
-	}
-	if _, ok := a.seen[n[2]]; ok {
-		return 409, nil
-	}
-	a.seen[n[2]] = now
 	switch op {
 	case "lab-propose", "lab-take", "lab-finish":
 		return s.lab(a, op, args, now)
@@ -350,7 +386,7 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 			return 403, nil
 		}
 		return 202, nil
-	case "report", "trace":
+	case "report", "trace", "investigate":
 		if a.role != "operator" || p.revoked || len(args) != 0 || p.buildRoot == "" {
 			return 403, nil
 		}
@@ -489,7 +525,7 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 	return 400, nil
 }
 
-func (s *Server) stream(w http.ResponseWriter, r *http.Request, p *project, id string) {
+func (s *Server) stream(w http.ResponseWriter, r *http.Request, p *project, id string, valid func() bool) {
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
@@ -498,6 +534,13 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request, p *project, id s
 	last := ""
 	for {
 		s.mu.Lock()
+		if !valid() {
+			s.mu.Unlock()
+			if last == "" {
+				w.WriteHeader(403)
+			}
+			return
+		}
 		p.expire(s.now())
 		if p.j != nil && p.j.failed {
 			s.mu.Unlock()

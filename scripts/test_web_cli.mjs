@@ -244,6 +244,15 @@ try{
      assert(await evaluate("!document.querySelector('#tasks').textContent"))
      await login()
      await writeFile(join(dir,"post.json"),JSON.stringify({service:"api",port:80,revision:2,maxRestarts:1}))
+     await writeFile(join(dir,"incident.log"),"CrashLoopBackOff CANARY")
+     await writeFile(join(dir,"followup.log"),"CrashLoopBackOff")
+     await evaluate("document.querySelector('#command').value='history; whoami';true")
+     await click("runRead")
+     assert(await evaluate("!document.querySelector('#output').textContent.includes('whoami') && !document.querySelector('#output').textContent.includes('tasks')"))
+     await evaluate("document.querySelector('#command').value='investigate';true")
+     await click("runRead")
+     await until("document.querySelector('#output').textContent.includes('persistent') && document.querySelector('#output').textContent.includes('POD001')")
+     assert(await evaluate("!document.querySelector('#output').textContent.includes('CANARY') && document.documentElement.scrollWidth<=innerWidth"))
      for(const label of ["Preview","Предпросмотр"]){
        await click("trace")
        await until("document.querySelector('#chain').textContent.includes('invalid_policy') && document.querySelector('#chain').textContent.includes('"+label+"')")
@@ -290,6 +299,7 @@ try{
      await until("document.querySelector('.labdiff')?.parentNode.textContent.includes('queued')")
      await click("disconnect")
      {
+     await cdp("Emulation.setDeviceMetricsOverride",{width:1280,height:900,deviceScaleFactor:1,mobile:false})
      // Fresh signed synthetic export in the isolated browser profile.
      const snapshot=JSON.parse(await readFile("examples/cloud/release-check.json","utf8"))
      const job={...snapshot.build,run:String(snapshot.build.run),issuer:"local-test"}
@@ -315,7 +325,17 @@ try{
      await click("trace")
      await until("document.querySelector('#chain').textContent.includes('scope_mismatch')")
      await click("disconnect")
-     assert(await evaluate("!document.querySelector('#chain').textContent"))
+     assert(await evaluate("!document.querySelector('#chain').textContent && !document.querySelector('#output').textContent"))
+     await login()
+     await evaluate("document.querySelector('#trace').click();document.querySelector('#disconnect').click();true")
+     await login(reviewer)
+     assert(await evaluate("document.querySelector('#terminal').hidden && !document.querySelector('#chain').textContent"))
+     await click("disconnect")
+     await login()
+     const revoked=await evaluate("(async()=>{const epoch=await (await fetch('/epoch')).text();return (await fetch('/v1/demo/revoke-sessions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+"+JSON.stringify(operator)+",'X-Request-ID':epoch+'.'+Math.floor(Date.now()/1000)+'.'+crypto.randomUUID().replaceAll('-','')},body:'[]'})).status})()")
+     assert.equal(revoked,200)
+     await click("reload")
+     await until("document.querySelector('#session').hidden && !document.querySelector('#tasks').textContent")
      console.log("PASS signed offline operator trace, cancel, scope conflict and disconnect")
      }
      console.log("PASS loopback tasks: post-report and degraded signals, collected signed Git fixture, replay refusal, RU/EN, local Deployment GET, mobile, masked diff, altered input/state refusal, runner, stream, history, reconnect, cancellation")
