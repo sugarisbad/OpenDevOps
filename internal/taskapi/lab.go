@@ -47,6 +47,14 @@ func labChange(a []string) *LabChange {
 		case "compose":
 			v.Target = "odcompose/service/api"
 			v.Path = "/services/api/healthcheck/test/3"
+		case "terraform", "tofu", "ansible":
+			if a[3] != a[7] {
+				return nil
+			}
+			v.Target, v.Path = v.Adapter+"/local/terraform_data.probe", "/input"
+			if v.Adapter == "ansible" {
+				v.Target, v.Path = "ansible/localhost/probe.port", "/content"
+			}
 		default:
 			return nil
 		}

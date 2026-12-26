@@ -114,6 +114,11 @@ resource "random_id" "sandbox" {
     print("PASS", tool, "bad lock refused, verified mirror, saved plan, serial and lineage changes invalidate fingerprint")
 
 
+    if os.environ.get("OD_LOCAL_LAB") == "disposable-only":
+        from test_local_iac import exercise_local
+        exercise_local(ROOT / "od", tool, work, run, approved_lock, provider)
+
+
 if __name__ == "__main__":
     if not __debug__ or os.getuid() == 0:
         raise SystemExit("require assertions and non-root execution")
