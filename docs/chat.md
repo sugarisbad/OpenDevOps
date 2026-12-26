@@ -105,3 +105,7 @@ Models can answer immediately or group checks differently. Only a printed `[ok]`
 - Cancellation, failed collection, out-of-scope requests, repeated checks, parallel tool calls and invalid arguments stop the investigation. There are no automatic retries. Local results already printed remain visible.
 
 See the [offline orchestration evaluation](evaluations.md#investigation-loop) for the scripted comparison and its limitations.
+
+## Regional agent
+
+Use [regional snapshots](regional.md#investigate-a-regional-release-from-chat) for a one-shot investigation without saved targets or live infrastructure.

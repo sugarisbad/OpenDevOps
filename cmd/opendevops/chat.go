@@ -68,6 +68,7 @@ func runChat(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 	})
 	fs.DurationVar(&c.ttl, "ttl", session.DefaultTTL, "lifetime of new snapshots (1h to 720h)")
 	fs.BoolVar(&c.agent, "agent", false, "let the selected model propose up to three batches of checks per request")
+	regional := fs.String("regional-snapshot", "", "investigate a local release snapshot with --agent and one question")
 	targetFlags(fs, &c.opts)
 	saved := savedFlag(fs, len(args) == 0 && automaticSetup(nil) && interactive(in, out, stderr))
 	if err := fs.Parse(args); err != nil {
@@ -82,6 +83,9 @@ func runChat(ctx context.Context, args []string, in io.Reader, out, stderr io.Wr
 	}
 	if fs.NArg() > 1 {
 		return fail(errors.New("put flags first and quote one request"))
+	}
+	if regionalRequested(fs) {
+		return c.regionalInvestigation(ctx, fs, *regional, *provider)
 	}
 	if err := savedTargets(fs, &c.opts, *saved); err != nil {
 		return fail(err)

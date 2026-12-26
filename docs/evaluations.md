@@ -194,3 +194,5 @@ These runs tested individual HTTP adapters. The [six-source correlation test](ob
 ## Regional release checks
 
 Run go test -run Regional ./... for [regional checks](regional.md). The release fixture joins cluster, controller ownership, image pull and pipeline evidence. The corresponding log-only case exercises POD002 independently. No new v1 rule ID is introduced.
+
+Run `go test -run RegionalAgent ./cmd/opendevops` to check regional parity, approval, isolation, redaction and multi-step tool selection with a scripted loopback model. This checks the protocol, not the quality of a real model.

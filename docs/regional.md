@@ -61,3 +61,16 @@ Each HTTP read has an eight-second timeout and 2 MiB response limit. The combine
 ## GitVerse workflow export
 
 Run ./opendevops ru gitverse and inspect stdout. Save as UTF-8 in a new .gitverse/workflows/opendevops.yaml only after review. The [GitVerse quick start](https://gitverse.ru/docs/cicd/quick-start/) documents push, ubuntu-latest and checkout@v4. The runner must already have a trusted opendevops binary on PATH. Adapt the runner label and pin checkout to a reviewed immutable revision before production. The template reviews HEAD against its first parent, not an entire multi-commit push. No checkout publishing, workflow activation or remote runner test is performed.
+
+## Investigate a regional release from chat
+
+Use one question, an explicit provider and a single trusted local file. Run from the repository root.
+
+~~~sh
+opendevops chat --agent --provider offline --regional-snapshot examples/cloud/ru-release.json "Why did this rollout fail?"
+opendevops chat --agent --provider local --regional-snapshot examples/cloud/ru-selectel.json "Проверь состояние релиза"
+~~~
+
+Type yes to read the file. Offline mode prints deterministic observations and next steps, without interpreting the question. For model guidance, configure a [local tool-capable model](chat.md) or explicitly select openai. The question is sent verbatim, so omit secrets and identifiers. The model can request release_cluster, release_workload and release_pipeline once each. It sees only the requested source and status labels from the snapshot. One approval covers the single file and up to four model calls over five minutes. No saved targets, workflow, arbitrary file, stdin snapshot, live infrastructure access or session persistence is available in this mode.
+
+A failed pipeline and an image pull error can coexist without a causal link. A healthy snapshot cannot establish current health. Use ru inspect --fail-on-finding for automation. A chat exit of zero means the investigation completed, even when it found problems.

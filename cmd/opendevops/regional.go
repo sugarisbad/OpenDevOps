@@ -123,15 +123,12 @@ func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr i
 		if *live || s != (source.RegionalScope{}) {
 			return fail("snapshot cannot be combined with live inputs")
 		}
-		raw, e := source.Read(*snapshot, in)
-		var data struct {
-			Scope    source.RegionalScope
-			Evidence analysis.RegionalEvidence
+		var e error
+		s, r, e = decodeRegional(source.Read(*snapshot, in))
+		if e != nil {
+			return fail(e.Error())
 		}
-		if e != nil || json.Unmarshal([]byte(raw), &data) != nil || !data.Scope.Valid() {
-			return fail("invalid or unreadable snapshot")
-		}
-		s, r, mode = data.Scope, data.Evidence, "snapshot"
+		mode = "snapshot"
 	} else {
 		if !s.Valid() {
 			return fail("invalid scope, see inspect --help")
@@ -158,19 +155,7 @@ func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr i
 			checks = append(checks, analysis.RegionalCheck{Source: name, State: "planned"})
 		}
 	} else {
-		if s.Provider != "" {
-			checks = append(checks, r.InspectCloud(s.Provider, s.Cluster)...)
-		}
-		if s.Context != "" {
-			if r.CloudError != "" || !strings.EqualFold(s.Cluster, r.Cluster.ID) {
-				checks = append(checks, analysis.RegionalCheck{Source: "kubectl", State: "unverified", Next: "Verify cloud identity first."})
-			} else {
-				checks = append(checks, r.InspectWorkload(s.Provider == "yandex", s.Namespace, s.Deployment, s.Container, s.Digest)...)
-			}
-		}
-		if s.Project != "" {
-			checks = append(checks, r.InspectPipeline(s.SHA))
-		}
+		checks = regionalChecks(s, r)
 	}
 	if *asJSON {
 		if json.NewEncoder(out).Encode(map[string]any{"command": "ru inspect", "mode": mode, "checks": checks}) != nil {
@@ -190,4 +175,32 @@ func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr i
 		}
 	}
 	return 0
+}
+
+func decodeRegional(raw string, readErr error) (source.RegionalScope, analysis.RegionalEvidence, error) {
+	var data struct {
+		Scope    source.RegionalScope
+		Evidence analysis.RegionalEvidence
+	}
+	if readErr != nil || json.Unmarshal([]byte(raw), &data) != nil || !data.Scope.Valid() {
+		return source.RegionalScope{}, analysis.RegionalEvidence{}, errors.New("invalid or unreadable snapshot")
+	}
+	return data.Scope, data.Evidence, nil
+}
+func regionalChecks(s source.RegionalScope, r analysis.RegionalEvidence) []analysis.RegionalCheck {
+	var checks []analysis.RegionalCheck
+	if s.Provider != "" {
+		checks = append(checks, r.InspectCloud(s.Provider, s.Cluster)...)
+	}
+	if s.Context != "" {
+		if r.CloudError != "" || !strings.EqualFold(s.Cluster, r.Cluster.ID) {
+			checks = append(checks, analysis.RegionalCheck{Source: "kubectl", State: "unverified", Next: "Verify cloud identity first."})
+		} else {
+			checks = append(checks, r.InspectWorkload(s.Provider == "yandex", s.Namespace, s.Deployment, s.Container, s.Digest)...)
+		}
+	}
+	if s.Project != "" {
+		checks = append(checks, r.InspectPipeline(s.SHA))
+	}
+	return checks
 }

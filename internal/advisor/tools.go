@@ -37,6 +37,9 @@ Use prometheus for scrape health, loki for log errors and grafana for annotation
 Group them with pods and events in one call to correlate by pod name. Missing findings do not establish coverage or health.
 Use aws, gcp, azure, yandex, selectel or vk for VM inventory when available. Running does not imply application health.
 For Linux use service for a systemd unit, disk for root filesystem space and pressure for CPU, memory and I/O stalls.
+For a regional snapshot, inspect release_cluster for managed cluster and node groups,
+release_workload for deployment and container images, release_pipeline for the selected commit.
+Snapshot states are historical. Never infer service recovery, image provenance or causation from a matching status.
 Use only check names. Targets and confirmation are handled by the CLI.
 Use completed observations to choose a useful next check. Never repeat a check.
 When no further check is needed or no tool is available, give a concise final answer.
@@ -98,6 +101,9 @@ func parseInspect(name, arguments string) ([]planner.Kind, error) {
 	var kinds []planner.Kind
 	if start != json.Delim('{') || key != "checks" || d.Decode(&kinds) != nil || d.More() || len(kinds) > len(planner.Kinds()) {
 		return nil, invalid
+	}
+	if planner.RegionalBatch(kinds) {
+		return kinds, nil
 	}
 	if err := planner.ValidateKinds(kinds); err != nil {
 		return nil, invalid

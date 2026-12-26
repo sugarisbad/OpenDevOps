@@ -14,7 +14,7 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 
 ### A. Investigation engine and Russian release evidence
 
-- [ ] A1. Bring Yandex MKS, Selectel MKS, workload image and GitFlic pipeline observations from `ru inspect` into an explicitly scoped investigation. Start with offline evidence. Reuse the native evaluator. Prove parity on both shipped snapshots, refusal before I/O, no implicit live fallback, no resource identifiers or raw fields sent to a model.
+- [x] A1. Bring Yandex MKS, Selectel MKS, workload image and GitFlic pipeline observations from `ru inspect` into an explicitly scoped investigation. Start with offline evidence. Reuse the native evaluator. Prove parity on both shipped snapshots, refusal before I/O, no implicit live fallback, no resource identifiers or raw fields sent to a model.
 - [ ] A2. Add explicit live scope, separate cloud and Kubernetes authorization, next-step selection and bounded rechecks. Require an observation change, a timed verification window or operator intent to repeat. Stop on loops, exhausted budgets, cancellation, stale scope or ambiguous identity. Never retry a write on timeout.
 - [ ] A3. Record the task state, evidence source, observation time, confidence and missing checks. Support pause, resume, cancellation and terminal states. Expired approval and stale evidence must force revalidation. Cap time, steps, model calls, tokens and expense.
 - [ ] A4. Test a failed deployment, a healthy deployment, conflicting SHAs, IAM denial, missing topology, failed collection and recovery. Require evidence for each claimed cause. A successful API request alone cannot mark an incident resolved.
@@ -55,6 +55,8 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 
 ## Single release checklist
 
+- [ ] Require successful native macOS build and tests on the final candidate and verified main SHA. Record the Actions job URLs. Queued, cancelled, skipped or missing results block release. On baseline c8d8a2e the [macOS job](https://github.com/sugarisbad/OpenDevOps/actions/runs/51967855838/job/160675692491) was cancelled with no available log. The cause is unknown. This is neither a test failure nor a pass.
+
 - [ ] All mandatory stages have evidence linked below. Optional pilots are marked unavailable until separately verified. Reconcile [open issues](https://github.com/sugarisbad/OpenDevOps/issues), including #34–38 and #45, with tested behavior.
 - [ ] Reconcile the branch with the latest main without rewriting shared history. Check migrations and compatibility. Run formatting, vet, unit, race, fuzz smoke, integration, docs, Linux/macOS/Windows builds, WASM and Chrome in both languages on the final candidate.
 - [ ] Validate external operations only in separately authorized disposable environments with a cost cap, teardown receipts and no production credentials. Test interrupted writes, recovery, backups and revocation. Record any unmet prerequisite as a blocker.
@@ -63,3 +65,5 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 ## Progress log
 
 - Planning baseline. Native regional checks and the offline browser exist. Their individual smoke tests do not establish end-to-end agent behavior. Work starts at A1.
+
+- A1 complete. [Operator instructions](regional.md#investigate-a-regional-release-from-chat) and [entry point tests](../cmd/opendevops/regional_agent_test.go). Windows amd64, Go 1.26.12. Formatting, vet, all ten packages and both offline CLI examples passed. The loopback test double requested pipeline evidence followed by cluster and workload checks. It exercises routing, boundaries and redaction. No live cloud or real model was evaluated. Next is A2.
