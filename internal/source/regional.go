@@ -27,13 +27,14 @@ var (
 	regionalName = regexp.MustCompile("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 )
 
-func (s RegionalScope) Valid() bool {
+func (s RegionalScope) Valid() bool { return s.validForCI(true) }
+func (s RegionalScope) validForCI(numeric bool) bool {
 	cloud := s.Provider != "" || s.Cluster != ""
 	if cloud && !(s.Provider == "yandex" && regionalID.MatchString(s.Cluster) || s.Provider == "selectel" && regionalUUID.MatchString(s.Cluster)) {
 		return false
 	}
 	if s.Project != "" || s.SHA != "" {
-		if !regexp.MustCompile("^[1-9][0-9]{0,18}$").MatchString(s.Project) || !regexp.MustCompile("^[a-f0-9]{40}$").MatchString(s.SHA) {
+		if numeric && !regexp.MustCompile("^[1-9][0-9]{0,18}$").MatchString(s.Project) || !regexp.MustCompile("^[a-f0-9]{40}$").MatchString(s.SHA) {
 			return false
 		}
 	}

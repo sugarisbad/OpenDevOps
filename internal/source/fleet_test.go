@@ -89,3 +89,16 @@ func TestFleetErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestNovaScope(t *testing.T) {
+	const raw = `{"servers":[{"tenant_id":"demo","id":"12345678-1234-4321-8123-123456789012","status":"ERROR"}]}`
+	r, e := NovaSnapshot("demo", []byte(raw))
+	if e != nil || r.Failed != 1 {
+		t.Fatal(r, e)
+	}
+	for _, bad := range []string{strings.Replace(raw, "demo", "other", 1), strings.Replace(raw, "{", `{"servers_links":[{"rel":"next","href":"SECRET"}],`, 1), strings.Replace(raw, "servers", "rows", 1)} {
+		if _, e := NovaSnapshot("demo", []byte(bad)); e == nil {
+			t.Error("accepted invalid export")
+		}
+	}
+}

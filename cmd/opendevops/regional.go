@@ -66,7 +66,7 @@ type regionalCapability struct {
 
 var regionalCapabilities = []regionalCapability{
 	{"ru inspect --snapshot", "offline", "local JSON"},
-	{"ru fleet mws", "read", "contract only, project clusters"}, {"ru fleet timeweb", "read", "contract only, account list filtered locally"}, {"ru cloudru-plan", "offline", "fixture only, Evolution VM plan scope"}, {"yandex", "read", "MKS cluster and node groups"},
+	{"ru fleet mws", "read", "contract only, project clusters"}, {"ru fleet timeweb", "read", "contract only, account list filtered locally"}, {"ru cloudru-plan", "offline", "fixture only, Evolution VM plan scope"}, {"ru release", "offline", "cluster, node conditions, CI run and image consistency"}, {"ru fleet vk", "offline", "OpenStack Nova server detail export"}, {"yandex", "read", "MKS cluster and node groups"},
 	{"selectel", "read", "project-scoped MKS v2"},
 	{"kubectl", "read", "deployment, replica sets and pods"},
 	{"gitflic", "read", "Enterprise API v4 pipelines"},
@@ -82,11 +82,32 @@ var regionalCapabilities = []regionalCapability{
 
 func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | cloudru-plan PROJECT | fleet mws|timeweb PROJECT [--run] | gitverse | triage --help | sourcecraft | sourcecraft-status | inspect --help")
+		fmt.Fprintln(out, "Usage: opendevops ru capabilities [--json] | release | cloudru-plan PROJECT | fleet mws|timeweb PROJECT [--run] | fleet vk PROJECT | gitverse | triage --help | sourcecraft | sourcecraft-status | inspect --help")
 		return 0
 	}
 	fail := func(msg string) int { fmt.Fprintln(stderr, "opendevops ru:", msg); return 2 }
 	switch args[0] {
+	case "release":
+		if len(args) != 1 {
+			return fail("expected release < export.json")
+		}
+		b, e := io.ReadAll(io.LimitReader(in, (2<<20)+1))
+		if e != nil {
+			return fail("release read failed")
+		}
+		checks, e := source.ReviewRelease(b)
+		if e != nil {
+			return fail("invalid release export")
+		}
+		if json.NewEncoder(out).Encode(checks) != nil {
+			return 2
+		}
+		for _, c := range checks {
+			if c.State != "ok" {
+				return 1
+			}
+		}
+		return 0
 	case "cloudru-plan":
 		if len(args) != 2 {
 			return fail("expected cloudru-plan PROJECT with terraform show -json on stdin")
@@ -108,7 +129,7 @@ func runRegional(ctx context.Context, args []string, in io.Reader, out, stderr i
 		return 0
 	case "fleet":
 		if len(args) != 3 && (len(args) != 4 || args[3] != "--run") {
-			return fail("expected fleet mws|timeweb PROJECT [--run], default reads a single JSON page from stdin")
+			return fail("expected fleet mws|timeweb PROJECT [--run] or fleet vk PROJECT, default reads a single JSON page from stdin")
 		}
 		var r source.Fleet
 		var err error
@@ -300,7 +321,7 @@ func decodeRegional(raw string, readErr error) (source.RegionalScope, analysis.R
 		Scope    source.RegionalScope
 		Evidence analysis.RegionalEvidence
 	}
-	if readErr != nil || json.Unmarshal([]byte(raw), &data) != nil || !data.Scope.Valid() {
+	if readErr != nil || !analysis.UniqueJSON([]byte(raw)) || json.Unmarshal([]byte(raw), &data) != nil || !data.Scope.Valid() {
 		return source.RegionalScope{}, analysis.RegionalEvidence{}, errors.New("invalid or unreadable snapshot")
 	}
 	return data.Scope, data.Evidence, nil

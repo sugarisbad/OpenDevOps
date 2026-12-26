@@ -166,11 +166,11 @@ Hosted tests are deferred by owner decision. No hosted service in this table is 
 | Cloud.ru Evolution | fixture | Terraform VM plan only / no hosted API |
 | MWS Cloud Platform | contract | Managed Kubernetes reconciliation / состояние сверки ресурсов |
 | Timeweb Cloud | contract | Kubernetes inventory only / количество кластеров без оценки здоровья |
-| Yandex Cloud, Selectel | contract | MKS read / чтение MKS |
-| VK Cloud | fixture | OpenStack CLI / без отдельного адаптера MKS |
-| GitFlic | contract | Enterprise v4 pipelines by SHA / конвейеры по SHA |
+| Yandex Cloud, Selectel | contract | MKS read and optional NodeList fixture / чтение MKS |
+| VK Cloud | fixture | OpenStack CLI and Nova detail fixture / без отдельного адаптера MKS |
+| GitFlic | contract | Enterprise v4 pipelines by SHA and exact exported run / конвейеры по SHA |
 | SourceCraft | contract | run by slug / без подтверждения SHA |
-| GitVerse | fixture | workflow export only / только генерация YAML |
+| GitVerse | fixture | workflow export and offline run pages, no hosted execution |
 | Platform V | not implemented | no verified product-specific API / требуется контракт конкретного продукта |
 
 ~~~sh
@@ -193,3 +193,26 @@ opendevops ru cloudru-plan 405d8375-3514-45ef-a649-92f41d709523 < examples/cloud
 The fixture replaces one VM and returns exit 1. Feed a complete saved plan exported by `terraform show -json PLAN` via stdin, up to 2 MiB. Treat that stream as secret. Exit 2 means invalid or unsupported input. Exit 0 means no destructive actions or drift detected by the existing plan gate. It grants no permission to apply. The source address in a plan is a claim, not binary provenance.
 
 Команда проверяет project_id ВМ до и после изменения по [официальному примеру Evolution](https://cloud.ru/docs/terraform-evolution/ug/topics/guides/vm_create_full). При неизвестном проекте, несовпадении или отсутствии ВМ возвращает 2. Для остальных ресурсов учитывается общий риск плана без подтверждения проекта. Пример возвращает 1 из-за замены ВМ. Это локальная проверка файла, без входа в Cloud.ru, запуска провайдера или apply.
+
+## Check a release / Проверь релиз
+
+~~~sh
+opendevops ru release < examples/cloud/release-check.json
+opendevops ru fleet vk demo < examples/cloud/vk-servers.json
+~~~
+
+The first command intentionally exits 1. The example links a GitVerse run to the expected commit, deployment and container digest. Its status is completed, so the outcome remains unknown. Exit 0 requires every reported check to be ok. Exit 2 rejects malformed input. The second command is inventory only. Its ready count denotes Nova ACTIVE, without a probe or Kubernetes membership check.
+
+Первая команда ожидаемо возвращает 1. Сверьте ci.run и release.consistency отдельно. Совпадение SHA и образа ещё не доказывает успешную сборку. При несовпадении проекта, запуска, SHA, namespace или digest связь не подтверждается. Код 0 означает, что все представленные проверки прошли, код 2 означает ошибку чтения или формата. Вторая команда считает состояния ВМ в одном проекте OpenStack. ACTIVE не подтверждает работу приложения.
+
+### Export contract / Как подготовить данные
+
+Use the [example](../examples/cloud/release-check.json) as the local schema. The 2 MiB limit covers the entire input. Keep only the shown fields, strip credentials, environment values and personal data before storage. Capture all sources at the same time in a trusted environment. The tool checks consistency only. It cannot authenticate the origin, age, completeness or signatures of operator-supplied data.
+
+1. Set scope from the intended target. For Yandex Cloud or Selectel use the corresponding inspect snapshot structure without evidence.pipelines. Supply complete ReplicaSet and Pod lists. Optionally include nodes.server and nodes.list from the same endpoint using `kubectl get nodes -o json`. [Node conditions](https://kubernetes.io/docs/reference/node/node-status/) cover Ready, memory, disk, PID and optional network pressure. Nodes are cluster-wide. Their absence skips that check.
+2. Record build.provider, project, workflow, run (numeric ID), sha (40 lowercase hex) and digest (sha256) from the actual publishing job. Never derive the build record by copying the expected scope. The exact run can differ from the latest run inspected by ru inspect.
+3. For [GitVerse](https://gitverse.ru/docs/developers/public-api/actions/api-get-repos-actions-workflows-workflow_id-runs) record owner/repo and workflow filename from the request path. Put complete response objects into ci.pages, up to ten pages of 100. Total count must match unique IDs. A fork, approval requirement or abbreviated commit cannot establish the link.
+4. For GitFlic Enterprise v4 set project to the decimal project ID as a string, omit workflow and put arrays of pipeline rows into ci.pages (50 per page, include a final short or empty page). For SourceCraft provide ci.slug and one GetRun response in ci.pages. Its status is independent and linkage stays unverified.
+5. For VK use a complete [Nova servers/detail](https://docs.openstack.org/api-ref/compute/) response for one project, up to 1000 VMs. Exports with pagination links are rejected. No VK-specific managed Kubernetes API is assumed.
+
+Соберите снимок по примеру из одного доверенного окружения. В build запишите фактические данные задания публикации, включая номер запуска, SHA и digest. В scope задайте ожидаемые значения независимо. В ci.pages поместите страницы ответа GitVerse либо массивы GitFlic. Для SourceCraft передайте один ответ GetRun и ci.slug. Связь с коммитом останется неподтверждённой. Поле nodes необязательно и относится ко всему кластеру. Удалите секреты до сохранения. Лимит файла 2 МиБ. Подлинность и свежесть снимка проверяет оператор.

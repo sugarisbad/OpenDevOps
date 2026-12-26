@@ -29,6 +29,9 @@ var badFleet = errors.New("invalid, incomplete or out-of-scope inventory")
 var fleetKey = regexp.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$")
 
 func FleetSnapshot(provider, project string, b []byte) (Fleet, error) {
+	if provider == "vk" {
+		return NovaSnapshot(project, b)
+	}
 	used := false
 	return fleetPages(provider, project, func(string) ([]byte, error) {
 		if used {
@@ -171,4 +174,37 @@ func fleetPages(provider, project string, get func(string) ([]byte, error)) (Fle
 		tokens[next] = true
 	}
 	return Fleet{}, badFleet
+}
+
+// NovaSnapshot summarizes a complete project export, without inferring Kubernetes membership.
+func NovaSnapshot(project string, b []byte) (Fleet, error) {
+	var page struct {
+		Servers []struct {
+			ID, Status string
+			Tenant     string `json:"tenant_id"`
+		}
+		Links []json.RawMessage `json:"servers_links"`
+	}
+	if !fleetKey.MatchString(project) || !analysis.UniqueJSON(b) || json.Unmarshal(b, &page) != nil || page.Servers == nil || len(page.Links) > 0 || len(page.Servers) > 1000 {
+		return Fleet{}, badFleet
+	}
+	r := Fleet{Provider: "vk", Total: len(page.Servers)}
+	seen := map[string]bool{}
+	for _, s := range page.Servers {
+		if !regionalUUID.MatchString(s.ID) || seen[strings.ToLower(s.ID)] || s.Tenant != project || s.Status == "" {
+			return Fleet{}, badFleet
+		}
+		seen[strings.ToLower(s.ID)] = true
+		switch s.Status {
+		case "ACTIVE":
+			r.Ready++
+		case "ERROR":
+			r.Failed++
+		case "BUILD", "REBUILD", "REBOOT", "RESIZE":
+			r.Processing++
+		default:
+			r.Unknown++
+		}
+	}
+	return r, nil
 }
