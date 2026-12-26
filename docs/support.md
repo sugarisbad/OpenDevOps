@@ -2,7 +2,7 @@
 
 [Knowledge base](README.md) · [Установка на русском](how-to.ru.md#установка)
 
-Choose the release for your **operating system and CPU**. The standalone binaries and Debian packages need no Go installation. The runners below are targets for native clean-install and v2.8.0 upgrade checks. See the [changelog](../CHANGELOG.md) for release results.
+Choose the release for your **operating system and CPU**. The standalone binaries and Debian packages need no Go installation. The runners below are targets for native clean-install and v2.8.1 upgrade checks. See the [changelog](../CHANGELOG.md) for release results.
 
 | Platform | Standalone asset | Native check target | Optional key storage |
 |---|---|---|---|

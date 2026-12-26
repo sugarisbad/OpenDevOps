@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
 )
 
 func TestIntentSelection(t *testing.T) {
@@ -82,4 +83,39 @@ func TestPartialFailurePreservesOtherSources(t *testing.T) {
 	if err == nil || r.Steps[1].Status != "failed" || r.Steps[2].Status != "ok" || len(r.Evidence) != 1 || r.Evidence[0].Revision != "12" || len(r.Findings) != 3 {
 		t.Fatalf("%+v %v", r, err)
 	}
+}
+
+func FuzzBuildRejectsUnsafeTargets(f *testing.F) {
+	for _, seed := range []string{
+		"Kubernetes",
+		"Why did the rollout fail?",
+		"Terraform changes",
+		"Check Flux HelmRelease",
+		"docker\n--privileged",
+		"cluster\u0085namespace",
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, request string) {
+		t.Helper()
+		p, err := Build(request, Options{
+			Context:       "dev",
+			Namespace:     "staging",
+			TerraformFile: "fixtures/terraform.json",
+		})
+		if err != nil {
+			return
+		}
+		if len(p.Steps) == 0 {
+			t.Fatalf("successful build returned no steps: %+v", p)
+		}
+		if err := p.ValidateRun(); err != nil {
+			t.Fatalf("built plan failed validation: %+v %v", p.Steps, err)
+		}
+		for _, step := range p.Steps {
+			if strings.IndexFunc(step.Target, unicode.IsControl) >= 0 {
+				t.Fatalf("built plan contains a control-character target: %+v", step)
+			}
+		}
+	})
 }
