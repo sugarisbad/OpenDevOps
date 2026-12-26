@@ -89,3 +89,5 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 - D1 [local chart comparison](manual.md#local-chart-comparison) added. Helm v3.19.4 on Windows linted and rendered two synthetic revisions with one Service change and two suppressed Secrets. [Regression tests](../internal/source/chart_check_test.go) include explicit local Helm opt-in via OPENDEVOPS_TEST_HELM=1. Disposable cluster recovery and live Helm revision acquisition are still open.
 
 - D1 [history collector](../internal/source/helm_history.go) implemented behind explicit release selection. Helm 3.19.4 help confirmed flags. Simulated responses tested for mismatch, limits, secret suppression and unknown states. A real read and disposable-cluster recovery remain open gates.
+
+- D2 in progress. [Runtime checks](manual.md#runtime-checks) add projected Compose container status and fixed SSH memory and certificate reads alongside existing Linux measurements. [Tests](../internal/source/runtime_check_test.go) cover simulated SSH arguments, input isolation, Docker formatting and thresholds. Live Docker and independent Astra Linux, ALT and RED OS validation remain open.

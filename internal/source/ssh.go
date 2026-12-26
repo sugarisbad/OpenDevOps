@@ -97,6 +97,13 @@ func (s SSHScope) command(kind string) (string, error) {
 		return "LC_ALL=C /usr/bin/systemctl show --no-pager --property=LoadState,ActiveState -- " + s.Service, nil
 	case "disk":
 		return "LC_ALL=C /usr/bin/df -Pk /", nil
+	case "memory":
+		return "LC_ALL=C /usr/bin/grep -E '^(MemTotal|MemAvailable):' /proc/meminfo", nil
+	case "certificate":
+		if !runtimeName.MatchString(s.Service) || strings.Contains(s.Service, "..") || !(strings.HasSuffix(s.Service, ".pem") || strings.HasSuffix(s.Service, ".crt")) {
+			return "", errors.New("expected a certificate basename")
+		}
+		return "LC_ALL=C /usr/bin/openssl x509 -noout -enddate -in /etc/ssl/certs/" + s.Service, nil
 	case "pressure":
 		return "LC_ALL=C /usr/bin/grep -H '^some ' /proc/pressure/cpu /proc/pressure/memory /proc/pressure/io", nil
 	default:

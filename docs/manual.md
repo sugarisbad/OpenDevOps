@@ -600,3 +600,21 @@ A positive observation requires a running Ready pod, a ready container, a nonter
 With a trusted Helm executable run `opendevops chart-check < examples/cloud/chart-check.json` or `Get-Content -Raw examples/cloud/chart-check.json | opendevops chart-check`. The [fixture](../examples/cloud/chart-check.json) contains two file maps, before and after. Supply trusted local revisions only, up to 2 MiB combined and 64 files each. Allowed files are Chart.yaml, values.yaml and simple templates/*.yaml or templates/*.tpl. Vendor dependencies, archives and nested directories are unsupported.
 
 The command stages text in temporary private directories and runs Helm lint --strict and client-side template with fixed arguments within 40 seconds. No dependency updates, kubeconfig credentials or inherited plugins are used. The temporary directory is not an OS sandbox. Review third-party templates before running them. Only aggregate changes keyed by kind, namespace and name are returned for Deployments, StatefulSets, DaemonSets, Services, Ingresses, PVCs, Jobs and CronJobs. All other documents, including Secrets and ConfigMaps, count as suppressed. Neither values nor diagnostics are echoed. Changes in nondeterministic templates can affect counts. This compares local renders, not deployed manifests or cluster health.
+
+## Runtime checks
+
+Use `opendevops runtime-check --kind compose < examples/cloud/compose-check.json` or pipe `Get-Content -Raw examples/cloud/compose-check.json` to the same command without redirection. Offline stdin is limited to 2 MiB. The [fixture](../examples/cloud/compose-check.json) shows the projected array schema. Do not pipe full docker inspect output or share environment variables. Reports identify rows by zero-based input order. A successful analysis can contain adverse signals.
+
+For an explicit live read use `opendevops runtime-check --kind compose --run --docker-context NAME --ids FULL_ID,FULL_ID` and confirm the displayed targets. Use a trusted Docker context. The CLI calls docker container inspect with a fixed projection for 1-32 immutable IDs. It checks Compose project consistency, health, state, historical restart counts and network attachment without loading a Compose file or requesting environment values in the formatted output. The Docker daemon still requires inspect permission. Missing health checks are unconfigured. Restart history alone does not establish a crash loop. Network membership does not prove reachability.
+
+Linux samples accept raw stdout of one check at a time. For remote use, append `--run --host HOST --user USER --port 22 --known-hosts FILE --identity FILE` and confirm the read. Use a dedicated non-root account, pinned host key and explicit key file. No password prompts, forwarding or arbitrary commands are supported.
+
+| Kind | Offline evidence | Extra live flag |
+|---|---|---|
+| service | systemctl show LoadState and ActiveState lines | --target web.service |
+| disk | df -Pk / | none |
+| pressure | CPU, memory and IO PSI some rows with /proc/pressure filenames | none |
+| memory | MemTotal and MemAvailable lines from /proc/meminfo in kB | none |
+| certificate | openssl x509 -noout -enddate output in GMT | --target demo.crt |
+
+Memory below 10 percent available is flagged. The certificate check accepts only .crt or .pem basenames under /etc/ssl/certs and evaluates the first certificate against the local clock with a 30-day warning window. It does not verify a remote TLS endpoint or chain. Missing PSI, non-systemd hosts, inaccessible files, unsupported /usr/bin paths and nonstandard OpenSSL output can prevent a reading. Astra Linux, ALT and RED OS each require independent test runs before claiming support.

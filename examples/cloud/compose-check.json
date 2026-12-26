@@ -1,0 +1,24 @@
+[
+  {
+    "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "project": "demo",
+    "service": "api",
+    "state": "running",
+    "health": "unhealthy",
+    "restarts": 3,
+    "networks": [
+      "backend"
+    ]
+  },
+  {
+    "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "project": "demo",
+    "service": "db",
+    "state": "exited",
+    "health": "",
+    "restarts": 0,
+    "networks": [
+      "none"
+    ]
+  }
+]
