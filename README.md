@@ -9,6 +9,23 @@
 
 Ask in English or Russian, review the proposed checks, then collect evidence from saved files or live systems. The same local rules work without a model or API key. You can also catch risky Git changes before release and use the findings in CI.
 
+## Local preview from this branch
+
+Use Go 1.26+ and Python 3 from the repository root. The published v2.8.1 binaries do not include this branch's new commands.
+
+~~~sh
+go run ./cmd/opendevops ru capabilities
+go run ./cmd/opendevops ru inspect --snapshot examples/cloud/ru-release.json
+go run ./cmd/opendevops ru inspect --snapshot examples/cloud/ru-selectel.json
+go run ./cmd/opendevops ru gitverse
+python scripts/build_web.py
+python -m http.server 41873 --bind 127.0.0.1 --directory dist/web
+~~~
+
+The [native checks](docs/regional.md) replay a failed Yandex release and a healthy Selectel example locally. The GitVerse command prints YAML for review.
+
+With the server running, open [Russian](http://127.0.0.1:41873/cli/) or [English](http://127.0.0.1:41873/en/cli/) and try `help`, `demo ci` or `demo terraform`. The [browser CLI](web/README.md) runs a limited offline command set in WebAssembly. Use the native CLI for `ru` commands. Stop the preview with Ctrl+C.
+
 ## Install
 
 Choose a [v2.8.1 download and checksum](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.8.1). The platform guides include SHA-256 verification. No Go installation is needed for these downloads.

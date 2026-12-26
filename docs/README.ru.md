@@ -95,3 +95,5 @@
 [К выбору задачи](#выбор-задачи) · [OpenDevOps на русском](../README.ru.md) · [OpenDevOps in English](../README.md)
 
 [Yandex, Selectel, GitFlic and GitVerse](regional.md)
+
+[Browser CLI (WebAssembly)](../web/README.md)

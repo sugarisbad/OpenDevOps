@@ -93,3 +93,5 @@ Diagnosing a problem and approving a write are separate decisions. For Deploymen
 [Back to the task paths](#start-by-task) · [OpenDevOps in English](../README.md) · [OpenDevOps на русском](../README.ru.md)
 
 [Yandex, Selectel, GitFlic and GitVerse](regional.md)
+
+[Browser CLI (WebAssembly)](../web/README.md)
