@@ -15,7 +15,7 @@ import (
 
 func projectScan(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
 	fail := func(msg string) int { fmt.Fprintln(stderr, "opendevops project:", msg); return 2 }
-	const help = "Usage: opendevops project scan --root DIR [--save NEW_FILE]"
+	const help = "Usage: opendevops project scan --root DIR [--graph [--names]] [--save NEW_FILE]"
 	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
 		fmt.Fprintln(out, help)
 		return 0
@@ -23,6 +23,8 @@ func projectScan(ctx context.Context, args []string, in io.Reader, out, stderr i
 	fs := flag.NewFlagSet("project scan", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	dir := fs.String("root", "", "Git workspace")
+	graph := fs.Bool("graph", false, "read supported manifests locally")
+	names := fs.Bool("names", false, "show service identifiers locally, cannot save")
 	save := fs.String("save", "", "optional new descriptor")
 	if args[0] != "scan" {
 		return fail(help)
@@ -33,7 +35,16 @@ func projectScan(ctx context.Context, args []string, in io.Reader, out, stderr i
 	} else if e != nil || fs.NArg() != 0 || *dir == "" {
 		return fail(help)
 	}
-	report, e := source.ScanProject(ctx, *dir)
+	if *names && (!*graph || *save != "") {
+		return fail("--names requires --graph without --save")
+	}
+	var report source.ProjectInventory
+	var e error
+	if *graph {
+		report, e = source.ScanProjectGraph(ctx, *dir, *names)
+	} else {
+		report, e = source.ScanProject(ctx, *dir)
+	}
 	if e != nil {
 		return fail("scan cancelled or invalid Git root")
 	}
@@ -52,7 +63,7 @@ func projectScan(ctx context.Context, args []string, in io.Reader, out, stderr i
 		return 0
 	}
 	c := chat{reader: bufio.NewReaderSize(in, 1024), prompts: stderr}
-	answer, e := c.read(ctx, "Save these metadata counts to the new file? Type yes: ")
+	answer, e := c.read(ctx, "Save this project inventory to the new file? Type yes: ")
 	if e != nil || strings.TrimSpace(answer) != "yes" || ctx.Err() != nil {
 		return fail("save cancelled")
 	}

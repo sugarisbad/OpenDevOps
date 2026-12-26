@@ -65,7 +65,7 @@ Usage:
   opendevops gitops --kind argocd|flux|helmrelease --name NAME [--namespace NS] (--file JSON | --context NAME)
   opendevops check-api   Check model metadata without generating tokens
   opendevops review [--staged | --base REF | --file PATCH] [--github]
-  opendevops project scan --root DIR [--save NEW_FILE]
+  opendevops project scan --root DIR [--graph [--names]] [--save NEW_FILE]
   opendevops ru capabilities | inspect | gitverse
   opendevops ci --file JOBS.json [--json] [--fail-on-finding]
   opendevops checklist --version vX.Y.Z [--base REF | --file PATCH] [--json]

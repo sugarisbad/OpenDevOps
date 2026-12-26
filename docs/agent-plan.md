@@ -21,7 +21,7 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 
 ### B. Project context and memory (after A1)
 
-- [ ] B1. Discover Git roots, manifests, Compose, Helm, Terraform, Ansible, CI, service dependencies and environment names in a bounded read-only scan. Introduce a versioned project descriptor. Exclude secrets, symlink escapes, generated trees and untrusted executable configuration. Show the proposed context before saving.
+- [x] B1. Discover Git roots, manifests, Compose, Helm, Terraform, Ansible, CI, service dependencies and environment names in a bounded read-only scan. Introduce a versioned project descriptor. Exclude secrets, symlink escapes, generated trees and untrusted executable configuration. Show the proposed context before saving.
 - [ ] B2. Persist opt-in project history and incident timelines locally with expiry, deletion, migration and corruption recovery. Compare existing session storage with SQLite before adding dependencies. Separate projects and environments. A historical result must never authorize a current change.
 
 ### C. Safe workspace changes (after A3 and B1)
@@ -74,4 +74,6 @@ An operator asks in Russian or English why a deployment failed. The agent identi
 
 - A4 implemented. [Nine deterministic incident cases](../internal/analysis/regional_priority_test.go), checkpoint and resume CLI smoke tests, vet and all ten Go packages passed on Windows. The recommendation cites an observation. Generated prose is marked advisory, displayed with the evidence supplied and never used as proof of recovery. Real model accuracy remains an independent G3 gate. Corrected task finalization so a normal timeout cleanup no longer reports cancellation.
 
-- B1 in progress. [Project scan](manual.md#project-inventory-preview) and [entry point tests](../cmd/opendevops/project_scan_test.go) implement bounded metadata discovery and explicit descriptor creation. On this checkout the CLI found one container definition, eleven GitHub Actions workflows and one Go module. No service topology is inferred yet. Next, add opt-in sanitized manifest parsing and dependency edges with source attribution and isolation tests.
+- B1 initial pass. [Project scan](manual.md#project-inventory-preview) and [entry point tests](../cmd/opendevops/project_scan_test.go) implement bounded metadata discovery and explicit descriptor creation. On this checkout the CLI found one container definition, eleven GitHub Actions workflows and one Go module. No service topology is inferred yet. Next, add opt-in sanitized manifest parsing and dependency edges with source attribution and isolation tests.
+
+- B1 completed for the [documented formats](manual.md#opt-in-dependency-graph). The CLI produced eight pseudonymous nodes and five attributed edges for a Compose, Helm and Kubernetes fixture. Metadata-only JSON remains the default. [Boundary tests](../cmd/opendevops/project_graph_test.go) reject ambiguous YAML, credential canaries, excessive size and saving named graphs. Template rendering and runtime discovery are outside this scan.

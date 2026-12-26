@@ -10,9 +10,10 @@ import (
 	"time"
 )
 
-// ProjectInventory contains only allowlisted labels. It deliberately carries
+// ProjectInventory defaults to allowlisted labels. The opt-in local graph can include names but carries
 // neither repository paths nor inferred permissions or execution targets.
 type ProjectInventory struct {
+	Graph        *ProjectGraph  `json:"graph,omitempty"`
 	Schema       int            `json:"schema"`
 	Signals      map[string]int `json:"signals"`
 	Environments map[string]int `json:"environment_hints"`
@@ -69,6 +70,9 @@ func projectSignal(dir, base string) string {
 // ScanProject only enumerates directory metadata. No file content, config,
 // VCS commands, plugins, hooks, manifests or subprocesses are loaded.
 func ScanProject(ctx context.Context, path string) (ProjectInventory, error) {
+	return scanProject(ctx, path, nil)
+}
+func scanProject(ctx context.Context, path string, g *graphBuilder) (ProjectInventory, error) {
 	r := ProjectInventory{Schema: 1, Signals: map[string]int{}, Environments: map[string]int{}}
 	invalid := errors.New("expected a readable Git project root without symlinks")
 	info, e := os.Lstat(path)
@@ -151,6 +155,9 @@ func ScanProject(ctx context.Context, path string) (ProjectInventory, error) {
 				kind := projectSignal(strings.ToLower(dir), base)
 				if kind == "" {
 					continue
+				}
+				if g != nil {
+					g.read(root, child, kind, meta)
 				}
 				r.Signals[kind]++
 				for _, part := range strings.Split(strings.ToLower(filepath.ToSlash(dir)), "/") {
