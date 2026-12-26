@@ -86,6 +86,24 @@ jobs:
         run: |
           python3 evaluations/first_check.py ./opendevops
           python3 evaluations/score_priority.py ./opendevops
+      - name: Check locked Terraform and OpenTofu plans without networking
+        if: runner.os == 'Linux'
+        timeout-minutes: 7
+        run: |
+          set -euo pipefail
+          lab=$(mktemp -d "$RUNNER_TEMP/locked.XXXXXXXX")
+          chmod 755 "$lab"
+          cp opendevops "$lab/od"
+          cp scripts/test_locked_plan.py "$lab/check.py"
+          cd "$lab"
+          fetch() { curl --proto '=https' --max-filesize 120000000 --max-time 100 -fsSL "$1" -o "$2"; }
+          fetch https://releases.hashicorp.com/terraform/1.12.2/terraform_1.12.2_linux_amd64.zip terraform.zip
+          fetch https://github.com/opentofu/opentofu/releases/download/v1.10.6/tofu_1.10.6_linux_amd64.zip tofu.zip
+          fetch https://releases.hashicorp.com/terraform-provider-random/3.7.2/terraform-provider-random_3.7.2_linux_amd64.zip provider.zip
+          chmod 644 ./*.zip check.py
+          docker run --rm --network none --read-only --user 65532:65532 --security-opt no-new-privileges \
+            --cap-drop ALL --pids-limit 128 --memory 2g --tmpfs /tmp:rw,exec,nosuid,nodev,size=900m \
+            -v "$lab:/lab:ro" python:3.13-slim-trixie python -B /lab/check.py
       - name: Restore broker state across pinned revisions
         if: runner.os == 'Linux'
         run: |
@@ -93,7 +111,31 @@ jobs:
           old=$(mktemp -d "$RUNNER_TEMP/previous.XXXXXXXX")
           git archive 3bedb7f5b70fbd077903306cf187a2611615ac6f | tar -x -C "$old"
           (cd "$old" && go build -mod=readonly -o previous ./cmd/opendevops)
-          python3 scripts/test_revision_restore.py "$old/previous" ./opendevops
+          # Sign two locally built revisions with an ephemeral, non-release key.
+          sign=$(mktemp -d "$RUNNER_TEMP/signing.XXXXXXXX")
+          umask 077
+          cp "$old/previous" "$sign/previous"
+          cp opendevops "$sign/candidate"
+          (
+            cd "$sign"
+            openssl genpkey -algorithm ED25519 -out ephemeral.key
+            openssl pkey -in ephemeral.key -pubout -out public.pem
+            sha256sum previous candidate > SHA256SUMS
+            openssl pkeyutl -sign -inkey ephemeral.key -rawin -in SHA256SUMS -out test.sig
+            rm -- ephemeral.key
+            verify() { openssl pkeyutl -verify -pubin -inkey public.pem -rawin -in "$1" -sigfile test.sig; }
+            verify SHA256SUMS
+            cp SHA256SUMS tampered
+            echo changed >> tampered
+            if verify tampered; then exit 1; fi
+            cp candidate damaged
+            printf x >> candidate
+            if sha256sum -c SHA256SUMS; then exit 1; fi
+            mv damaged candidate
+            verify SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
+          python3 scripts/test_revision_restore.py "$sign/previous" "$sign/candidate"
       - name: Exercise local registry then offline installation
         if: runner.os == 'Linux'
         run: |

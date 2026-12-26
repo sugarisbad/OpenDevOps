@@ -103,6 +103,10 @@ Repeat on the branch SHA. [Observe suite](../scripts/test-observe.py) exercises 
 - F/G. Require distinct operator identities, independent retention, signed cross-version packages, UI diff verification, an authorized notification destination and a separately adjudicated incident set. Live approvals and paid operations remain disabled.
 - Final candidate. Audit outstanding issues, release notes, signatures, version alignment and rollback, then require fresh CI including native macOS and a verified final main SHA. No release or tag while any mandatory item is open.
 
+### Locked-plan and signing rehearsal
+
+- Require [isolated provider checks](../scripts/test_locked_plan.py) for both engines, negative lock verification, state serial and lineage binding, and no apply. [Linux CI](../.github/workflows/ci.yml) also verifies a local disposable Ed25519 signature and rejects changed checksums and binaries before the upgrade rehearsal. A test key cannot establish release authenticity.
+
 ## Single release checklist
 
 - [ ] Require successful native macOS build and tests on the final candidate and verified main SHA. Record the Actions job URLs. Queued, cancelled, skipped or missing results block release. On baseline c8d8a2e the [macOS job](https://github.com/sugarisbad/OpenDevOps/actions/runs/51967855838/job/160675692491) was cancelled with no available log. The cause is unknown. This is neither a test failure nor a pass.
