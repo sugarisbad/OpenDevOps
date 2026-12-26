@@ -29,10 +29,12 @@ func digest(token string) string { h := sha256.Sum256([]byte(token)); return hex
 func action(s string) bool       { return s == "iac-plan" || s == "iac" || s == "ansible" || s == "triage" }
 
 type Task struct {
-	Proof   *BuildReview `json:"proof,omitempty"`
-	Refusal string       `json:"refusal,omitempty"`
-	Input   string       `json:"input,omitempty"`
-	Actor   string       `json:"actor,omitempty"`
+	Lab      *LabChange   `json:"lab,omitempty"`
+	LabAfter string       `json:"lab_after,omitempty"`
+	Proof    *BuildReview `json:"proof,omitempty"`
+	Refusal  string       `json:"refusal,omitempty"`
+	Input    string       `json:"input,omitempty"`
+	Actor    string       `json:"actor,omitempty"`
 
 	ID       string    `json:"id"`
 	Action   string    `json:"action"`
@@ -311,7 +313,7 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 	if op == "approve" && a.role != "approver" {
 		return 403, nil
 	}
-	runner := op == "claim" || op == "finish"
+	runner := op == "lab-take" || op == "lab-finish" || op == "claim" || op == "finish"
 	scoped := a.role == "approver" && (op == "approve" || op == "cancel") || op == "submit" && len(args) >= 1 && (a.role == "advisor" && args[0] == "triage" || a.role == "automation-iac" && args[0] == "iac")
 	if runner && (a.role != "runner" || p.revoked) || !runner && a.role != "operator" && !scoped {
 		return 403, nil
@@ -334,6 +336,8 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 	}
 	a.seen[n[2]] = now
 	switch op {
+	case "lab-propose", "lab-take", "lab-finish":
+		return s.lab(a, op, args, now)
 	case "incidents":
 		if a.role != "operator" || p.revoked || a.principal == "" || len(args) != 0 {
 			return 403, nil
@@ -423,7 +427,7 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 			return 400, nil
 		}
 		t := p.find(args[0])
-		if t == nil || t.State != "leased" || t.lease != args[1] {
+		if t == nil || t.Lab != nil || t.State != "leased" || t.lease != args[1] {
 			return 409, nil
 		}
 		if t.Action == "triage" {
@@ -451,7 +455,7 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 			return 400, nil
 		}
 		t := p.find(args[0])
-		if t == nil || !t.active() {
+		if t == nil || !t.active() || t.Lab != nil && t.State == "leased" {
 			return 409, nil
 		}
 		t.State = "cancelled"

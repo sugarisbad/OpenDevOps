@@ -2,11 +2,12 @@ name: Observe integration
 
 on:
   push:
-    branches: [main, develop/agent]
+    branches: [main, develop/agent, develop/3.0]
     paths: &observe-paths
       - .github/workflows/observe-integration.yml
       - scripts/test-observe.py
       - scripts/test_kind_review.py
+      - scripts/test_kind_probe.py
       - scripts/test_mesh_profile.sh
       - internal/taskapi/**
       - cmd/opendevops/**
@@ -69,6 +70,12 @@ jobs:
       - name: Check signed OCI artifact against Helm render and fresh Deployment
         timeout-minutes: 5
         run: python3.12 -u scripts/test_kind_review.py
+      - name: Exercise one-use probe correction and separately approved reversal
+        if: github.ref == 'refs/heads/develop/3.0' && github.event_name == 'push'
+        env:
+          OD_TEST_PROBE: disposable-only
+        timeout-minutes: 5
+        run: python3.12 -u scripts/test_kind_probe.py
       - name: Exercise the Istio profile with live 200 and 503 traffic
         if: runner.arch == 'X64'
         timeout-minutes: 10

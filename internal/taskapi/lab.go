@@ -1,0 +1,149 @@
+package taskapi
+
+import (
+	"encoding/json"
+	"regexp"
+	"time"
+
+	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+)
+
+const probePath = "/spec/template/spec/containers/0/readinessProbe/httpGet/port"
+
+var uidLab = regexp.MustCompile("^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$")
+var rvLab = regexp.MustCompile("^[1-9][0-9]{0,19}$")
+var incidentLab = regexp.MustCompile("^[a-f0-9]{32}$")
+
+type LabChange struct {
+	Operation    string `json:"operation"`
+	NamespaceUID string `json:"namespace_uid"`
+	UID          string `json:"uid"`
+	Revision     string `json:"resource_version"`
+	Snapshot     string `json:"snapshot"`
+	Incident     string `json:"incident"`
+	Target       string `json:"target"`
+	Path         string `json:"path"`
+	Before       int    `json:"before"`
+	After        int    `json:"after"`
+}
+
+func labChange(a []string) *LabChange {
+	if len(a) != 6 || !uidLab.MatchString(a[1]) || !uidLab.MatchString(a[2]) || !rvLab.MatchString(a[3]) || !tokenPattern.MatchString(a[4]) || !incidentLab.MatchString(a[5]) {
+		return nil
+	}
+	v := &LabChange{a[0], a[1], a[2], a[3], a[4], a[5], "od-probe/deployment/api", probePath, 8081, 8080}
+	switch a[0] {
+	case "repair":
+	case "rollback":
+		v.Before, v.After = v.After, v.Before
+	default:
+		return nil
+	}
+	return v
+}
+
+// LabPlan only projects an exported Deployment. No kubeconfig, network or mutation.
+func LabPlan(raw []byte, operation, incident string) *LabChange {
+	if len(raw) > 256<<10 || !analysis.UniqueJSON(raw) {
+		return nil
+	}
+	d := parseObject(raw)
+	m := obj(d["metadata"])
+	spec := obj(d["spec"])
+	tpl := obj(spec["template"])
+	containers := items(obj(tpl["spec"])["containers"])
+	if d["kind"] != "Deployment" || d["apiVersion"] != "apps/v1" || m["namespace"] != "od-probe" || m["name"] != "api" || m["deletionTimestamp"] != nil || num(spec["replicas"]) != 1 || len(containers) != 1 {
+		return nil
+	}
+	c := obj(containers[0])
+	probe := obj(obj(c["readinessProbe"])["httpGet"])
+	if c["name"] != "app" || probe["path"] != "/healthz" || probe["scheme"] != "HTTP" || probe["host"] != nil || probe["httpHeaders"] != nil {
+		return nil
+	}
+	status := obj(d["status"])
+	if num(m["generation"]) < 1 || num(status["observedGeneration"]) != num(m["generation"]) || num(status["updatedReplicas"]) != 1 {
+		return nil
+	}
+	v := labChange([]string{operation, field(obj(m["labels"]), "lab-namespace"), field(m, "uid"), field(m, "resourceVersion"), digest(string(raw)), incident})
+	if status["readyReplicas"] == nil {
+		status["readyReplicas"] = json.Number("0")
+	}
+	if v == nil || num(probe["port"]) != v.Before || num(status["readyReplicas"]) != map[string]int{"repair": 0, "rollback": 1}[operation] {
+		return nil
+	}
+	return v
+}
+
+func (s *Server) lab(a *account, op string, args []string, now time.Time) (int, []byte) {
+	p := a.p
+	if p.revoked || !p.review || p.j == nil || p.name != "demo" || p.names["operator"] == "" || p.names["approver"] == "" || p.names["runner"] == "" {
+		return 403, nil
+	}
+	encode := func(value any) (int, []byte) { b, _ := json.Marshal(value); return 200, b }
+	if op == "lab-propose" {
+		if a.role != "operator" || len(p.tasks) >= 64 {
+			return 403, nil
+		}
+		v := labChange(args)
+		if v == nil {
+			return 400, nil
+		}
+		var last *Task
+		for i := range p.tasks {
+			t := &p.tasks[i]
+			if t.Lab != nil && t.Lab.NamespaceUID == v.NamespaceUID {
+				if t.active() {
+					return 409, nil
+				}
+				if t.LabAfter != "" {
+					last = t
+				}
+			}
+		}
+		if v.Operation == "rollback" && (last == nil || last.Lab.Operation != "repair" || last.LabAfter != v.Snapshot || last.Lab.UID != v.UID || last.Lab.Incident != v.Incident) {
+			return 409, nil
+		}
+		id := randomID()
+		b, _ := json.Marshal([]any{p.name, id, a.principal, v})
+		t := Task{ID: id, Actor: a.principal, Action: "lab-probe", Lab: v, Input: digest(string(b)), State: "pending", Deadline: now.Add(time.Minute).UTC()}
+		p.tasks = append(p.tasks, t)
+		p.record(now, id, a.role, t.State)
+		return encode(t)
+	}
+	if a.role != "runner" || len(args) < 2 {
+		return 403, nil
+	}
+	t := p.find(args[0])
+	if t == nil || t.Lab == nil {
+		return 409, nil
+	}
+	if op == "lab-take" {
+		if len(args) != 3 || t.State != "queued" || args[1] != t.Input || args[2] != t.Lab.Snapshot || t.Deadline.Sub(now) < 10*time.Second {
+			return 409, nil
+		}
+		t.State = "leased"
+		t.lease = randomID()
+		p.record(now, t.ID, a.role, "consumed")
+		return encode(map[string]any{"lease": t.lease, "deadline": t.Deadline, "change": t.Lab})
+	}
+	if len(args) != 4 || t.State != "leased" || t.lease != args[1] {
+		return 409, nil
+	}
+	switch args[2] {
+	case "verified", "reverted":
+		if !tokenPattern.MatchString(args[3]) || (args[2] == "verified") != (t.Lab.Operation == "repair") {
+			return 400, nil
+		}
+	case "uncertain":
+		if args[3] != "" {
+			return 400, nil
+		}
+	default:
+		return 400, nil
+	}
+	t.State = args[2]
+	t.LabAfter = args[3]
+	t.lease = ""
+	p.record(now, t.ID, a.role, t.State)
+	return encode(t)
+}

@@ -27,10 +27,12 @@ image = "opendevops-check:fixture"
 ctx = work / "context"
 ctx.mkdir()
 (work / "probe.go").write_text("""package main
-import ("net/http";"time")
+import ("net/http";"time";"sync/atomic";"fmt")
 func main(){
  http.HandleFunc("/failure",func(w http.ResponseWriter,r *http.Request){w.WriteHeader(503)})
- http.HandleFunc("/healthz",func(w http.ResponseWriter,r *http.Request){w.WriteHeader(200)})
+ var requests atomic.Int64
+ http.HandleFunc("/metrics",func(w http.ResponseWriter,r *http.Request){fmt.Fprintln(w,"probe_health_requests_total",requests.Load())})
+ http.HandleFunc("/healthz",func(w http.ResponseWriter,r *http.Request){requests.Add(1);w.WriteHeader(200)})
  if http.ListenAndServe(":8080",nil)!=nil{for{time.Sleep(time.Hour)}}
 }
 """)

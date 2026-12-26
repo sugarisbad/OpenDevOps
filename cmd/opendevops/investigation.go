@@ -10,6 +10,7 @@ import (
 	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
 	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
 	"github.com/sugarisbad/OpenDevOps/v2/internal/session"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/taskapi"
 	"io"
 	"os"
 	"strings"
@@ -21,7 +22,7 @@ func runInvestigation(ctx context.Context, args []string, in io.Reader, out, std
 		return 2
 	}
 	if len(args) == 0 || args[0] == "--help" {
-		fmt.Fprintln(out, "agent investigate --help")
+		fmt.Fprintln(out, "agent investigate --help | agent memory --help | agent lab-plan repair|rollback INCIDENT_ID < deployment.json")
 		return 0
 	}
 	open := func() (session.IncidentMemory, error) {
@@ -30,6 +31,21 @@ func runInvestigation(ctx context.Context, args []string, in io.Reader, out, std
 	memoryFail := func() int {
 		fmt.Fprintln(stderr, "Memory unavailable or conflicting. Check scope, integrity and retention in docs/agent-3.md.")
 		return 1
+	}
+	if args[0] == "lab-plan" {
+		if len(args) != 3 {
+			return fail()
+		}
+		b, e := io.ReadAll(io.LimitReader(in, (256<<10)+1))
+		v := taskapi.LabPlan(b, args[1], args[2])
+		if e != nil || v == nil {
+			fmt.Fprintln(stderr, "unsupported disposable lab snapshot")
+			return 2
+		}
+		if json.NewEncoder(out).Encode(v) != nil {
+			return 1
+		}
+		return 0
 	}
 	if args[0] == "memory" {
 		if len(args) == 2 && args[1] == "--help" {
