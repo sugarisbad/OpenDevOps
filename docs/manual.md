@@ -756,3 +756,27 @@ For a fresh local byte comparison use `opendevops tasks runner --project demo --
 [Linux CI](../.github/workflows/ci.yml) fetches explicit Terraform 1.12.2, OpenTofu 1.10.6 and separate random 3.7.2 archives from [HashiCorp](https://releases.hashicorp.com/terraform-provider-random/3.7.2/) and [OpenTofu](https://github.com/opentofu/terraform-provider-random/releases/tag/v3.7.2). Use the respective registry address in each lockfile. [The fixture](../scripts/test_locked_plan.py) verifies SHA-256 before execution, supplies an isolated filesystem mirror and synthetic local backend and refuses a wrong lock. Installation adds the engine's unpacked checksum to the verified zip checksum. The workflow then requires read-only initialization, validation, a saved plan with refresh disabled and matching prior state identity. No user modules, cloud credentials or apply. Changes in state lineage or serial must change the approval fingerprint.
 
 The signing rehearsal builds the previous and current CLI locally, signs a SHA-256 manifest with a disposable Ed25519 key, removes the private key and checks signature and binary tamper refusals before rollback testing. The trust root is temporary and local. No release certificates, production signatures or artifacts are published. The disconnected registry rehearsal is separate. Do not treat the unsigned container archive as authenticated by the binary signature.
+
+## Signed plan review / Согласование плана со сборкой
+
+Opt in on the broker with `opendevops tasks serve --journal /private/audit --init-journal --build-root /private/reviews < accounts`. Omit --init-journal on subsequent starts. Use named separate operator and approver principals. This option covers **every iac-plan task** on that broker. Other analyses remain unsigned. Without it the existing fingerprint-only path remains available.
+
+For project demo, an independent verifier prepares /private/reviews/demo on trusted local storage. No uploaded path or command is accepted. Keep this directory inaccessible to submitters, model tools and runners. Publish a complete snapshot before submitting. Use regular files and no links.
+
+| Entry | Meaning |
+|---|---|
+| expected.json, trusted.pem, signed.json | [Build policy and key](regional.md), pinned independently of the CI record |
+| artifact | Exact signed manifest bytes, up to 16 MiB |
+| commit | Expected full lowercase Git SHA from a trusted checkout |
+| target | Reviewed alias such as lab |
+| plan.json, plan.sha256 | Exact saved plan input up to 2 MiB and its lowercase SHA-256 hex |
+| state, state.sha256 | Isolated state snapshot up to 16 MiB and its lowercase SHA-256 hex |
+| used/ | Existing private persistent directory for one-use run markers |
+
+Use the scoped fingerprint and runner commands above. Compare the repository, run, issuer, key fingerprint and artifact digest against independent records before approving. Only non-secret identifiers belong in the policy. Project members can see these fields. The broker checks at submission, approval and matching claim. Approval commits to actor, task ID, project, target, plan, state and signed build. Drift cancels the task. A successful claim consumes the run even if analysis fails. A new approval needs a fresh run after consumption. Approval is valid for at most 60 seconds. The broker journal records the binding and refusal code. A mismatched runner fingerprint gets no task.
+
+Запустите брокер с --build-root и отдельными именованными ролями. В каталоге проекта подготовьте проверенные файлы из таблицы. Оператор подаёт отпечаток плана. Второй участник самостоятельно сверяет файл, цель, состояние и реквизиты сборки в панели. При подмене данных брокер отменяет задачу. После выдачи запуск считается использованным. Для повторного анализа с подписью нужна новая сборка.
+
+**Trust boundary.** The issuer signs the artifact, not the infrastructure plan. The approver associates the two. The broker checks local bytes at discrete points. It cannot prove that the plan deploys that artifact, that Git HEAD or a remote backend still matches the export, or that the files never changed between reads. No backend lock, deployment or apply. Подпись относится к артефакту. Связь с планом подтверждает согласующий. Файлы состояния и коммита остаются локальными снимками. Доступа к живой инфраструктуре нет.
+
+Reproduce with the [browser test](../scripts/test_web_cli.mjs) after building the website and setting OPENDEVOPS_TASK_BINARY to the CLI path. It creates a disposable Git commit and ephemeral key, signs a synthetic manifest with the CLI, reviews a masked plan and checks the one-use claim. [API tests](../internal/taskapi/build_test.go) exercise drift, expiry and revocation.

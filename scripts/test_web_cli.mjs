@@ -93,7 +93,7 @@ try{
    const secret=()=>randomBytes(32).toString("hex")
    const operator=secret(),runner=secret(),reviewer=secret()
    const hash=v=>createHash("sha256").update(v).digest("hex")
-   const api=spawn(binary,["tasks","serve","--listen","127.0.0.1:0","--journal",join(profile,"task-audit"),"--init-journal"],{windowsHide:true,stdio:["pipe","pipe","inherit"]})
+   const api=spawn(binary,["tasks","serve","--listen","127.0.0.1:0","--journal",join(profile,"task-audit"),"--init-journal","--build-root",profile],{windowsHide:true,stdio:["pipe","pipe","inherit"]})
    try{
      api.stdin.end("demo operator "+hash(operator)+" alice\ndemo runner "+hash(runner)+"\ndemo approver "+hash(reviewer)+" bob\n")
      const [data]=await once(api.stdout,"data")
@@ -123,6 +123,26 @@ try{
      change.after={replicas:3,port:456790}
      const raw=JSON.stringify(plan)
      const state=hash("synthetic-backend")
+     const {execFileSync}=await import("node:child_process")
+     const {mkdir}=await import("node:fs/promises")
+     const {generateKeyPairSync}=await import("node:crypto")
+     const dir=join(profile,"demo")
+     await mkdir(join(dir,"used"),{recursive:true})
+     const git=(...args)=>execFileSync("git",args,{cwd:dir,windowsHide:true,encoding:"utf8"})
+     git("init","-q")
+     await writeFile(join(dir,"plan.json"),raw)
+     git("add","plan.json")
+     git("-c","user.name=Test","-c","user.email=test@example.invalid","-c","commit.gpgsign=false","-c","core.hooksPath=empty-hooks","commit","-qm","fixture")
+     const commit=git("rev-parse","HEAD").trim()
+     const pair=generateKeyPairSync("ed25519")
+     const artifact="synthetic manifest"
+     async function publish(run){
+       const job={issuer:"local-test",provider:"github",project:"demo/app",workflow:"ci.yml",run,sha:commit}
+       for(const [name,value] of Object.entries({"job.json":JSON.stringify(job),"expected.json":JSON.stringify({...job,digest:"sha256:"+hash(artifact)}),"trusted.pem":pair.publicKey.export({type:"spki",format:"pem"}),state:"synthetic-backend","state.sha256":state,"plan.sha256":hash(raw),target:"lab",artifact,commit}))await writeFile(join(dir,name),value)
+       const signed=execFileSync(binary,["ru","sign-build","job.json","artifact"],{cwd:dir,windowsHide:true,input:pair.privateKey.export({type:"pkcs8",format:"pem"})})
+       await writeFile(join(dir,"signed.json"),signed)
+     }
+     await publish("11")
      const sha=hash(["iac-plan-v1","demo","lab",state,hash(raw)].join("/"))
      await evaluate("document.querySelector('#action').value='iac-plan';true")
      await evaluate("document.querySelector('#sha').value="+JSON.stringify(sha)+";true")
@@ -130,7 +150,12 @@ try{
      await until("document.querySelector('#tasks').textContent.includes('pending')")
      await click("disconnect")
      await login(reviewer)
+     await until("document.querySelector('.proof')?.textContent.includes('Broker checked signature')")
+     assert(await evaluate("document.querySelector('.proof').textContent.includes("+JSON.stringify(commit)+")"))
      assert(await evaluate("document.querySelector('.approve').disabled"))
+     await click("lang")
+     await until("document.querySelector('.proof')?.textContent.includes('Брокер проверил подпись')")
+     await click("lang")
      const setField=(n,value)=>evaluate("(()=>{const el=document.querySelectorAll('#tasks input')["+n+"];el.value="+JSON.stringify(value)+";el.dispatchEvent(new Event('input'));return true})()")
      const choose=text=>evaluate("(()=>{const el=document.querySelector('#tasks input[type=file]'),d=new DataTransfer();d.items.add(new File(["+JSON.stringify(text)+"],'plan.json'));el.files=d.files;el.dispatchEvent(new Event('change'));return true})()")
      await setField(1,"lab")
@@ -161,6 +186,13 @@ try{
      await click("disconnect")
      assert(await evaluate("!document.querySelector('#tasks').textContent"))
      await login()
+     await evaluate("document.querySelector('#action').value='iac-plan';true")
+     await evaluate("document.querySelector('#sha').value="+JSON.stringify(sha)+";true")
+     await click("submit")
+     await until("document.querySelector('#tasks').textContent.includes('Run already used')")
+     await click("disconnect")
+     await publish("12")
+     await login()
      await until("document.querySelector('#tasks').textContent.includes('blocked')")
      await evaluate("document.querySelector('#sha').value="+JSON.stringify(sha)+";true")
      await click("submit")
@@ -168,7 +200,7 @@ try{
      await evaluate("document.querySelector('#tasks button').click();true")
      await until("document.querySelector('#tasks').textContent.includes('cancelled')")
      await click("disconnect")
-     console.log("PASS loopback tasks: RU/EN, mobile, masked diff, altered input/state refusal, runner, stream, history, reconnect, cancellation")
+     console.log("PASS loopback tasks: signed Git fixture, replay refusal, RU/EN, mobile, masked diff, altered input/state refusal, runner, stream, history, reconnect, cancellation")
    }finally{api.kill()}
  }
  // Optional sibling OPSMITH build: test product links without contacting production.

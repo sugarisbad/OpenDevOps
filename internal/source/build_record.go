@@ -123,6 +123,24 @@ func SignBuild(target, artifact string, in io.Reader, out io.Writer) error {
 // VerifyBuild consumes one trusted run in a verifier-owned directory. An optional
 // release snapshot must agree with the signed identity before consuming it.
 func VerifyBuild(policy, pub, record, dir string, release []byte) analysis.RegionalCheck {
+	return verifyRecord(policy, pub, record, dir, release, nil, true)
+}
+
+type CheckedBuild struct {
+	buildTarget
+	Issued int64  `json:"issued"`
+	Key    string `json:"key"`
+}
+
+// CheckTaskBuild reuses the offline verifier. Only a matching claim consumes the run.
+func CheckTaskBuild(dir string, accept func(CheckedBuild) bool, consume bool) string {
+	if accept == nil {
+		return "invalid_policy"
+	}
+	return verifyRecord(filepath.Join(dir, "expected.json"), filepath.Join(dir, "trusted.pem"), filepath.Join(dir, "signed.json"), filepath.Join(dir, "used"), nil, accept, consume).State
+}
+
+func verifyRecord(policy, pub, record, dir string, release []byte, accept func(CheckedBuild) bool, consume bool) analysis.RegionalCheck {
 	result := func(state string) analysis.RegionalCheck { return check("build.provenance", state) }
 	var expected buildTarget
 	var envelope signedBuild
@@ -172,7 +190,20 @@ func VerifyBuild(policy, pub, record, dir string, release []byte) analysis.Regio
 	}
 	identity, _ := json.Marshal([]string{s.Provider, s.Project, s.Workflow, s.Run})
 	id := sha256.Sum256(identity)
-	marker, e := os.OpenFile(filepath.Join(dir, hex.EncodeToString(id[:])+".used"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	path := filepath.Join(dir, hex.EncodeToString(id[:])+".used")
+	if accept != nil {
+		fp := sha256.Sum256(key)
+		if !accept(CheckedBuild{s.buildTarget, s.Issued, hex.EncodeToString(fp[:])}) {
+			return result("source_changed")
+		}
+	}
+	if !consume {
+		if _, err := os.Lstat(path); os.IsNotExist(err) {
+			return result("ok")
+		}
+		return result("replay")
+	}
+	marker, e := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if errors.Is(e, os.ErrExist) {
 		return result("replay")
 	}

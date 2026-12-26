@@ -28,8 +28,10 @@ func digest(token string) string { h := sha256.Sum256([]byte(token)); return hex
 func action(s string) bool       { return s == "iac-plan" || s == "iac" || s == "ansible" || s == "triage" }
 
 type Task struct {
-	Input string `json:"input,omitempty"`
-	Actor string `json:"actor,omitempty"`
+	Proof   *BuildReview `json:"proof,omitempty"`
+	Refusal string       `json:"refusal,omitempty"`
+	Input   string       `json:"input,omitempty"`
+	Actor   string       `json:"actor,omitempty"`
 
 	ID       string    `json:"id"`
 	Action   string    `json:"action"`
@@ -40,6 +42,8 @@ type Task struct {
 	lease    string
 }
 type Event struct {
+	Binding   string    `json:"binding,omitempty"`
+	Refusal   string    `json:"refusal,omitempty"`
 	Principal string    `json:"principal,omitempty"`
 	Action    string    `json:"action,omitempty"`
 	Input     string    `json:"input,omitempty"`
@@ -50,13 +54,14 @@ type Event struct {
 	State     string    `json:"state"`
 }
 type project struct {
-	names   map[string]string
-	review  bool
-	name    string
-	j       *journal
-	tasks   []Task
-	events  []Event
-	revoked bool
+	buildRoot string
+	names     map[string]string
+	review    bool
+	name      string
+	j         *journal
+	tasks     []Task
+	events    []Event
+	revoked   bool
 }
 type account struct {
 	principal string
@@ -120,6 +125,10 @@ func (p *project) record(now time.Time, id, role, state string) {
 		e.Action = t.Action
 		e.Input = t.Input
 		e.Actor = t.Actor
+		if t.Proof != nil {
+			e.Binding = t.Proof.Binding
+			e.Refusal = t.Refusal
+		}
 	}
 	if p.j != nil {
 		p.j.append(p.name, e)
@@ -305,7 +314,14 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 			return 403, nil
 		}
 		t := p.find(args[0])
-		if t == nil || t.State != "pending" || args[1] != t.Action || args[2] != t.Input || args[3] != t.Actor {
+		if t == nil || t.State != "pending" || args[1] != t.Action || args[3] != t.Actor {
+			return 409, nil
+		}
+		expected := t.Input
+		if t.Proof != nil {
+			expected = t.Proof.Binding
+		}
+		if args[2] != expected || !p.revalidate(t, now, false) {
 			return 409, nil
 		}
 		t.State = "queued"
@@ -337,6 +353,12 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 			}
 			t.State = "pending"
 		}
+		if p.buildRoot != "" && t.Action == "iac-plan" {
+			t.Proof, t.Refusal = p.inspectBuild(&t, false)
+			if t.Refusal != "" {
+				t.State = "cancelled"
+			}
+		}
 		p.tasks = append(p.tasks, t)
 		p.record(now, t.ID, a.role, t.State)
 		return encode(t)
@@ -348,6 +370,9 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 			t := &p.tasks[i]
 			if t.State != "queued" || t.Action != args[0] || p.review && t.Input != args[1] {
 				continue
+			}
+			if !p.revalidate(t, now, true) {
+				return 409, nil
 			}
 			t.State = "leased"
 			t.lease = randomID()

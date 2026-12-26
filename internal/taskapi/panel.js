@@ -137,11 +137,12 @@ function approvalControls(line,row){
    preview.textContent=evidenceSummary(row.action,parseEvidence(bytes))
    if(verify.value.trim().toLowerCase()!==hash)return
    if(!send){approve.disabled=false;return}
-   await post('approve',[row.id,row.action,hash,row.actor])
+   await post('approve',[row.id,row.action,row.proof?.binding||hash,row.actor])
    if(session!==version)return
    await refresh()
    if(session===version)perform(()=>watch(row.id))
   }catch{
+   if(send&&current()){try{await refresh();return}catch{}}
    if(current())preview.textContent=t('Evidence mismatch, expiry or unsupported input. Refresh before retrying.','Файл не совпадает, истёк срок или формат не поддерживается. Обновите данные.')
   }
  }
@@ -158,6 +159,27 @@ function render(){
  for(const row of [...(records.tasks||[])].reverse()){
  const line=document.createElement('article')
  line.textContent=row.id.slice(0,8)+' · '+row.action+' · '+row.state+' · '+(row.priority||t('findings','сигналы')+' '+row.findings)
+ if(row.action==='iac-plan'){
+ const info=document.createElement('code')
+ info.className='proof'
+ const reasons={
+ state_changed:t('State snapshot changed','Изменился снимок состояния'),
+ plan_changed:t('Plan or target changed','Изменился план или цель'),
+ source_changed:t('Artifact, commit or trusted source changed','Изменился артефакт, коммит или источник доверия'),
+ scope_mismatch:t('Issuer or build identity mismatch','Издатель или данные сборки не совпадают'),
+ replay:t('Run already used','Запуск уже использован'),
+ expired:t('Signature expired','Срок подписи истёк'),
+ invalid_signature:t('Invalid signature','Неверная подпись'),
+ invalid_key:t('Invalid trust key','Недействительный доверенный ключ'),
+ invalid_store:t('Replay store unavailable','Хранилище проверок недоступно'),
+ invalid_policy:t('Invalid local policy','Недействительная локальная политика')
+ }
+ const proof=row.proof,b=proof?.build
+ const warning=t('Dry run only. State is an unverified export.','Только анализ. Состояние взято из неподтверждённого экспорта.')
+ info.textContent=warning+' '+(row.refusal?(reasons[row.refusal]||t('Verification refused','Проверка отклонена')):row.state==='expired'?t('Approval expired','Срок согласования истёк'):row.state==='cancelled'?t('Cancelled or revoked','Отменено или доступ отозван'):b?t('Broker checked signature and artifact','Брокер проверил подпись и артефакт'):t('No signed artifact','Нет подписанного артефакта'))
+ if(b)info.textContent+=' · '+[b.issuer,b.provider,b.project,b.workflow,'#'+b.run,b.sha,b.digest,proof.target,'state '+proof.state,'plan '+proof.plan,'key '+b.key].join(' · ')
+ line.append(info)
+ }
  if(row.input){
  const detail=document.createElement('code')
  detail.textContent=row.actor+' / '+row.input+' / '+row.deadline

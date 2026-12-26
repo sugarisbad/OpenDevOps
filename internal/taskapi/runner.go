@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -24,7 +25,7 @@ import (
 func Serve(ctx context.Context, addr, cert, key string, config io.Reader, out io.Writer) error {
 	return ServeJournal(ctx, addr, cert, key, config, out, "", false)
 }
-func ServeJournal(ctx context.Context, addr, cert, key string, config io.Reader, out io.Writer, path string, create bool) error {
+func ServeJournal(ctx context.Context, addr, cert, key string, config io.Reader, out io.Writer, path string, create bool, roots ...string) error {
 	host, _, err := net.SplitHostPort(addr)
 	ip := net.ParseIP(host)
 	if err != nil || ip == nil || ip.IsUnspecified() || !ip.IsLoopback() && cert == "" || (cert == "") != (key == "") {
@@ -42,6 +43,14 @@ func ServeJournal(ctx context.Context, addr, cert, key string, config io.Reader,
 		defer func() { s.mu.Lock(); defer s.mu.Unlock(); j.close() }()
 	} else if create {
 		return invalid
+	}
+	if len(roots) > 0 && roots[0] != "" {
+		if path == "" || !filepath.IsAbs(roots[0]) {
+			return invalid
+		}
+		for _, p := range s.projects {
+			p.buildRoot = roots[0]
+		}
 	}
 	var pair tls.Certificate
 	if cert != "" {

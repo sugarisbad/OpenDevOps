@@ -19,6 +19,7 @@ func runTasks(ctx context.Context, args []string, in io.Reader, out, stderr io.W
 	fs.SetOutput(stderr)
 	switch args[0] {
 	case "serve":
+		root := fs.String("build-root", "", "absolute broker-owned signed plan directory")
 		journal := fs.String("journal", "", "absolute audit file path")
 		initJournal := fs.Bool("init-journal", false, "create new journal exclusively")
 		addr := fs.String("listen", "127.0.0.1:8787", "literal IP:port, TLS required off loopback")
@@ -27,7 +28,7 @@ func runTasks(ctx context.Context, args []string, in io.Reader, out, stderr io.W
 		if fs.Parse(args[1:]) != nil || fs.NArg() != 0 {
 			return 2
 		}
-		if taskapi.ServeJournal(ctx, *addr, *cert, *key, in, out, *journal, *initJournal) != nil {
+		if taskapi.ServeJournal(ctx, *addr, *cert, *key, in, out, *journal, *initJournal, *root) != nil {
 			fmt.Fprintln(stderr, "Task server configuration or listener failed")
 			return 1
 		}
