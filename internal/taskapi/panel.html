@@ -1,0 +1,6 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpenDevOps · Tasks</title><link rel="stylesheet" href="/panel.css">
+<main><header><strong>OpenDevOps</strong><button id="lang">RU</button></header>
+<h1 id="title"></h1><p id="hint"></p>
+<section id="login"><label><span id="pl"></span><input id="project" maxlength="32" autocomplete="off"></label><label><span id="tl"></span><input type="password" id="token" maxlength="64" autocomplete="off" spellcheck="false"></label><button id="connect"></button></section>
+<section hidden id="session"><h2 id="scope"></h2><div><select id="action" aria-label="Check"><option value="iac">Terraform / OpenTofu</option><option value="ansible">Ansible</option></select><button id="submit"></button><button id="reload"></button><button id="disconnect"></button></div><h2 id="history"></h2><div id="tasks"></div><h2 id="audit"></h2><div id="events"></div></section><p role="status" id="status"></p></main>
+<script src="/panel.js"></script></html>

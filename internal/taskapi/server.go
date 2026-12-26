@@ -1,0 +1,368 @@
+// Package taskapi implements a bounded single-process broker for offline checks.
+package taskapi
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+var projectName = regexp.MustCompile("^[a-z][a-z0-9-]{0,31}$")
+var opaque = regexp.MustCompile("^[0-9a-f]{32}$")
+var tokenPattern = regexp.MustCompile("^[0-9a-f]{64}$")
+var invalid = errors.New("invalid task configuration or response")
+
+func randomID() string           { var b [16]byte; rand.Read(b[:]); return hex.EncodeToString(b[:]) }
+func digest(token string) string { h := sha256.Sum256([]byte(token)); return hex.EncodeToString(h[:]) }
+func action(s string) bool       { return s == "iac" || s == "ansible" }
+
+type Task struct {
+	ID       string    `json:"id"`
+	Action   string    `json:"action"`
+	State    string    `json:"state"`
+	Findings int       `json:"findings"`
+	Deadline time.Time `json:"deadline"`
+	lease    string
+}
+type Event struct {
+	At    time.Time `json:"at"`
+	ID    string    `json:"id"`
+	Role  string    `json:"role"`
+	State string    `json:"state"`
+}
+type project struct {
+	tasks   []Task
+	events  []Event
+	revoked bool
+}
+type account struct {
+	p       *project
+	role    string
+	seen    map[string]time.Time
+	start   time.Time
+	calls   int
+	streams int
+}
+type Server struct {
+	mu       sync.Mutex
+	host     string
+	tls      bool
+	keys     map[string]*account
+	projects map[string]*project
+	now      func() time.Time
+	slots    chan struct{}
+	boot     string
+}
+
+func New(host string, tls bool, config io.Reader) (*Server, error) {
+	s := &Server{host: host, tls: tls, keys: map[string]*account{}, projects: map[string]*project{}, now: time.Now, slots: make(chan struct{}, 32), boot: randomID()}
+	b, e := io.ReadAll(io.LimitReader(config, 32769))
+	if e != nil || len(b) > 32768 || host == "" {
+		return nil, invalid
+	}
+	roles := map[string]bool{}
+	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		f := strings.Fields(line)
+		if len(f) != 3 || !projectName.MatchString(f[0]) || (f[1] != "operator" && f[1] != "viewer" && f[1] != "runner") || !tokenPattern.MatchString(f[2]) || s.keys[f[2]] != nil || roles[f[0]+"/"+f[1]] {
+			return nil, invalid
+		}
+		roles[f[0]+"/"+f[1]] = true
+		if s.projects[f[0]] == nil {
+			s.projects[f[0]] = &project{}
+		}
+		s.keys[f[2]] = &account{p: s.projects[f[0]], role: f[1], seen: map[string]time.Time{}}
+	}
+	return s, nil
+}
+func (p *project) record(now time.Time, id, role, state string) {
+	p.events = append(p.events, Event{now.UTC(), id, role, state})
+	if len(p.events) > 256 {
+		p.events = p.events[1:]
+	}
+}
+func (t *Task) active() bool { return t.State == "queued" || t.State == "leased" }
+func (p *project) expire(now time.Time) {
+	for i := range p.tasks {
+		t := &p.tasks[i]
+		if t.active() && !now.Before(t.Deadline) {
+			t.State = "expired"
+			t.lease = ""
+			p.record(now, t.ID, "server", t.State)
+		}
+	}
+}
+func (p *project) find(id string) *Task {
+	for i := range p.tasks {
+		if p.tasks[i].ID == id {
+			return &p.tasks[i]
+		}
+	}
+	return nil
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	scheme := "http"
+	if s.tls {
+		scheme = "https"
+	}
+	if r.Host != s.host || (r.TLS != nil) != s.tls || r.URL.RawQuery != "" || r.URL.RawPath != "" || r.URL.ForceQuery || r.URL.IsAbs() || len(r.Header.Values("Origin")) > 1 || r.Header.Get("Origin") != "" && r.Header.Get("Origin") != scheme+"://"+s.host || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		w.WriteHeader(403)
+		return
+	}
+	select {
+	case s.slots <- struct{}{}:
+		defer func() { <-s.slots }()
+	default:
+		w.WriteHeader(429)
+		return
+	}
+	if r.Method == "GET" {
+		switch r.URL.Path {
+		case "/":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			io.WriteString(w, page)
+		case "/panel.js":
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+			io.WriteString(w, script)
+		case "/panel.css":
+			w.Header().Set("Content-Type", "text/css")
+			io.WriteString(w, style)
+		case "/epoch":
+			w.Header().Set("Content-Type", "text/plain")
+			io.WriteString(w, s.boot)
+		default:
+			w.WriteHeader(404)
+		}
+		return
+	}
+	parts := strings.Split(r.URL.Path, "/")
+	if r.Method != "POST" || len(parts) != 4 || parts[1] != "v1" || r.Header.Get("Content-Type") != "application/json" || r.Header.Get("Content-Encoding") != "" {
+		w.WriteHeader(400)
+		return
+	}
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || !tokenPattern.MatchString(token) || len(r.Header.Values("Authorization")) != 1 {
+		w.WriteHeader(401)
+		return
+	}
+	s.mu.Lock()
+	a := s.keys[digest(token)]
+	now := s.now()
+	if a == nil || a.p != s.projects[parts[2]] || a.role == "runner" && a.p.revoked {
+		s.mu.Unlock()
+		w.WriteHeader(403)
+		return
+	}
+	if now.Sub(a.start) >= time.Minute {
+		a.start = now
+		a.calls = 0
+	}
+	a.calls++
+	if a.calls > 60 {
+		s.mu.Unlock()
+		w.WriteHeader(429)
+		return
+	}
+	s.mu.Unlock()
+	raw, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
+	if e != nil {
+		w.WriteHeader(413)
+		return
+	}
+	var args []string
+	if json.Unmarshal(raw, &args) != nil || args == nil {
+		w.WriteHeader(400)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if parts[3] == "stream" && a.role != "runner" && len(args) == 1 {
+		s.mu.Lock()
+		if a.streams >= 3 {
+			s.mu.Unlock()
+			w.WriteHeader(429)
+			return
+		}
+		a.streams++
+		s.mu.Unlock()
+		defer func() { s.mu.Lock(); a.streams--; s.mu.Unlock() }()
+		s.stream(w, r, a.p, args[0])
+		return
+	}
+	s.mu.Lock()
+	status, reply := s.route(a, parts[3], args, r.Header.Get("X-Request-ID"))
+	if status == 403 || status == 409 {
+		a.p.record(s.now(), "", a.role, "rejected")
+	}
+	s.mu.Unlock()
+	w.WriteHeader(status)
+	if reply != nil {
+		w.Write(reply)
+	}
+}
+
+func (s *Server) route(a *account, op string, args []string, nonce string) (int, []byte) {
+	now := s.now()
+	p := a.p
+	p.expire(now)
+	encode := func(v any) (int, []byte) { b, _ := json.Marshal(v); return 200, b }
+	if op == "history" && a.role != "runner" && len(args) == 0 {
+		return encode(map[string]any{"tasks": p.tasks, "audit": p.events})
+	}
+	runner := op == "claim" || op == "finish"
+	if runner && (a.role != "runner" || p.revoked) || !runner && a.role != "operator" {
+		return 403, nil
+	}
+	n := strings.Split(nonce, ".")
+	if len(n) != 3 || n[0] != s.boot || !opaque.MatchString(n[2]) {
+		return 400, nil
+	}
+	at, err := strconv.ParseInt(n[1], 10, 64)
+	if err != nil || at < now.Unix()-30 || at > now.Unix()+30 {
+		return 409, nil
+	}
+	for k, v := range a.seen {
+		if now.Sub(v) > time.Minute+time.Second {
+			delete(a.seen, k)
+		}
+	}
+	if _, ok := a.seen[n[2]]; ok {
+		return 409, nil
+	}
+	a.seen[n[2]] = now
+	switch op {
+	case "submit":
+		if len(args) != 1 || !action(args[0]) {
+			return 400, nil
+		}
+		if p.revoked {
+			return 409, nil
+		}
+		if len(p.tasks) >= 64 {
+			if p.tasks[0].active() {
+				return 429, nil
+			}
+			p.tasks = p.tasks[1:]
+		}
+		t := Task{ID: randomID(), Action: args[0], State: "queued", Deadline: now.Add(2 * time.Minute).UTC()}
+		p.tasks = append(p.tasks, t)
+		p.record(now, t.ID, a.role, t.State)
+		return encode(t)
+	case "claim":
+		if len(args) != 1 || !action(args[0]) {
+			return 400, nil
+		}
+		for i := range p.tasks {
+			t := &p.tasks[i]
+			if t.State != "queued" || t.Action != args[0] {
+				continue
+			}
+			t.State = "leased"
+			t.lease = randomID()
+			if d := now.Add(30 * time.Second).UTC(); d.Before(t.Deadline) {
+				t.Deadline = d
+			}
+			p.record(now, t.ID, a.role, t.State)
+			return encode(map[string]string{"id": t.ID, "action": t.Action, "lease": t.lease})
+		}
+		return 204, nil
+	case "finish":
+		if len(args) != 4 {
+			return 400, nil
+		}
+		t := p.find(args[0])
+		if t == nil || t.State != "leased" || t.lease != args[1] {
+			return 409, nil
+		}
+		count, e := strconv.Atoi(args[3])
+		if e != nil || count < 0 || count > 1000000 || args[2] != "clear" && args[2] != "blocked" && args[2] != "invalid" || args[2] == "clear" && count != 0 {
+			return 400, nil
+		}
+		t.State = args[2]
+		t.Findings = count
+		t.lease = ""
+		p.record(now, t.ID, a.role, t.State)
+		return encode(t)
+	case "cancel":
+		if len(args) != 1 {
+			return 400, nil
+		}
+		t := p.find(args[0])
+		if t == nil || !t.active() {
+			return 409, nil
+		}
+		t.State = "cancelled"
+		t.lease = ""
+		p.record(now, t.ID, a.role, t.State)
+		return encode(t)
+	case "revoke":
+		if len(args) != 0 || p.revoked {
+			return 409, nil
+		}
+		p.revoked = true
+		for i := range p.tasks {
+			t := &p.tasks[i]
+			if t.active() {
+				t.State = "cancelled"
+				t.lease = ""
+				p.record(now, t.ID, a.role, t.State)
+			}
+		}
+		p.record(now, "", a.role, "runner_revoked")
+		return 204, nil
+	}
+	return 400, nil
+}
+
+func (s *Server) stream(w http.ResponseWriter, r *http.Request, p *project, id string) {
+	w.Header().Set("Content-Type", "application/x-ndjson")
+	tick := time.NewTicker(250 * time.Millisecond)
+	defer tick.Stop()
+	end := time.NewTimer(15 * time.Second)
+	defer end.Stop()
+	last := ""
+	for {
+		s.mu.Lock()
+		p.expire(s.now())
+		var t Task
+		if v := p.find(id); v != nil {
+			t = *v
+		}
+		s.mu.Unlock()
+		if t.ID == "" {
+			if last == "" {
+				w.WriteHeader(404)
+			}
+			return
+		}
+		if t.State != last {
+			if json.NewEncoder(w).Encode(t) != nil {
+				return
+			}
+			http.NewResponseController(w).Flush()
+			last = t.State
+		}
+		if !t.active() {
+			return
+		}
+		select {
+		case <-r.Context().Done():
+			return
+		case <-end.C:
+			return
+		case <-tick.C:
+		}
+	}
+}

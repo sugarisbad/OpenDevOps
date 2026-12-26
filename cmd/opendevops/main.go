@@ -57,6 +57,7 @@ Usage:
   opendevops observe --kubeconfig ABS --context NAME --namespace NS --name NAME --admin-secret NAME
       [--slack-secret NAME] [--telegram-secret NAME --telegram-chat-id ID] [--run] [--json]
   opendevops ansible-check < recap.json
+  opendevops tasks serve | runner
   opendevops image-check < image.json
   opendevops selectel-check (--project UUID --cluster UUID | --domain HOST --bucket NAME --url ROOT)
   opendevops yc-check --kind service-account|lockbox|postgresql|metric --folder ID --id ID
@@ -105,6 +106,9 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "tasks" {
+		return runTasks(ctx, args[1:], in, out, stderr)
+	}
 	explicit := len(args) > 0 && args[0] == "setup"
 	if explicit || (automaticSetup(args) && interactive(in, out, stderr)) {
 		var options []string

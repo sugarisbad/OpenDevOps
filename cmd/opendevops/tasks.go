@@ -1,0 +1,50 @@
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+
+	"github.com/sugarisbad/OpenDevOps/v2/internal/taskapi"
+)
+
+func runTasks(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
+	if len(args) < 1 {
+		fmt.Fprintln(stderr, "Usage: opendevops tasks serve | runner")
+		return 2
+	}
+	fs := flag.NewFlagSet("tasks", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	switch args[0] {
+	case "serve":
+		addr := fs.String("listen", "127.0.0.1:8787", "literal IP:port, TLS required off loopback")
+		cert := fs.String("tls-cert", "", "server certificate path")
+		key := fs.String("tls-key", "", "private key path")
+		if fs.Parse(args[1:]) != nil || fs.NArg() != 0 {
+			return 2
+		}
+		if taskapi.Serve(ctx, *addr, *cert, *key, in, out) != nil {
+			fmt.Fprintln(stderr, "Task server configuration or listener failed")
+			return 1
+		}
+	case "runner":
+		base := fs.String("server", "http://127.0.0.1:8787", "trusted broker IP origin")
+		project := fs.String("project", "", "assigned project")
+		kind := fs.String("action", "", "iac or ansible")
+		ca := fs.String("ca", "", "private CA bundle")
+		if fs.Parse(args[1:]) != nil || fs.NArg() != 0 {
+			return 2
+		}
+		state, e := taskapi.RunOnce(ctx, *base, *project, *kind, *ca, os.Getenv("OPENDEVOPS_RUNNER_TOKEN"), in)
+		if e != nil {
+			fmt.Fprintln(stderr, "Runner could not confirm delivery. Check task history before retrying.")
+			return 1
+		}
+		fmt.Fprintln(out, state)
+	default:
+		return 2
+	}
+	return 0
+}

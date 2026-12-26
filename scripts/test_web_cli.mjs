@@ -85,6 +85,56 @@ try{
       await writeFile(join(process.env.BRAND_PREVIEW_DIR,"opendevops-tools-"+scheme+"-mobile.png"),Buffer.from(shot.data,"base64"))
    }
  }
+ // Optional real loopback task broker and outbound runner. No external accounts.
+ if(process.env.OPENDEVOPS_TASK_BINARY){
+   const {randomBytes,createHash}=await import("node:crypto")
+   const {once}=await import("node:events")
+   const binary=resolve(process.env.OPENDEVOPS_TASK_BINARY)
+   const secret=()=>randomBytes(32).toString("hex")
+   const operator=secret(),runner=secret()
+   const hash=v=>createHash("sha256").update(v).digest("hex")
+   const api=spawn(binary,["tasks","serve","--listen","127.0.0.1:0"],{windowsHide:true,stdio:["pipe","pipe","inherit"]})
+   try{
+     api.stdin.end("demo operator "+hash(operator)+"\ndemo runner "+hash(runner)+"\n")
+     const [data]=await once(api.stdout,"data")
+     const base=data.toString().trim()
+     assert.match(base,/^http:\/\/127\.0\.0\.1:\d+$/)
+     await cdp("Emulation.setDeviceMetricsOverride",{width:375,height:720,deviceScaleFactor:1,mobile:true})
+     await cdp("Page.navigate",{url:base+"/"})
+     await until("document.readyState==='complete' && !!document.querySelector('#connect')?.textContent")
+     const click=id=>evaluate("document.getElementById("+JSON.stringify(id)+").click();true")
+     const login=async()=>{
+       await evaluate("document.querySelector('#project').value='demo';document.querySelector('#token').value="+JSON.stringify(operator)+";true")
+       await click("connect")
+       await until("!document.querySelector('#session').hidden")
+       assert(await evaluate("!document.querySelector('#token').value && !localStorage.length && !sessionStorage.length && !location.search"))
+     }
+     await login()
+     for(const lang of ["ru","en"]){
+       if(await evaluate("document.documentElement.lang")!==lang)await click("lang")
+       assert.equal(await evaluate("document.documentElement.lang"),lang)
+       assert(await evaluate("document.documentElement.scrollWidth<=innerWidth"))
+     }
+     await click("submit")
+     await until("document.querySelector('#tasks').textContent.includes('queued')")
+     const worker=spawn(binary,["tasks","runner","--server",base,"--project","demo","--action","iac"],{windowsHide:true,env:{...process.env,OPENDEVOPS_RUNNER_TOKEN:runner},stdio:["pipe","ignore","inherit"]})
+     const finished=once(worker,"exit")
+     worker.stdin.end(await readFile("examples/iac/risk.json"))
+     assert.equal((await finished)[0],0)
+     await until("document.querySelector('#tasks').textContent.includes('blocked')")
+     assert(await evaluate("document.querySelector('#events').textContent.includes('leased') && !document.body.textContent.includes('CANARY')"))
+     await click("disconnect")
+     assert(await evaluate("!document.querySelector('#tasks').textContent"))
+     await login()
+     await until("document.querySelector('#tasks').textContent.includes('blocked')")
+     await click("submit")
+     await until("!!document.querySelector('#tasks button')")
+     await evaluate("document.querySelector('#tasks button').click();true")
+     await until("document.querySelector('#tasks').textContent.includes('cancelled')")
+     await click("disconnect")
+     console.log("PASS loopback tasks: RU/EN, mobile, runner, stream, history, reconnect, cancellation")
+   }finally{api.kill()}
+ }
  // Optional sibling OPSMITH build: test product links without contacting production.
  if(process.env.OPSMITH_PREVIEW_DIR){
    const siteRoot=resolve(process.env.OPSMITH_PREVIEW_DIR)

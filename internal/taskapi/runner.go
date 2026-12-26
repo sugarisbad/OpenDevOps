@@ -1,0 +1,172 @@
+package taskapi
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+)
+
+func Serve(ctx context.Context, addr, cert, key string, config io.Reader, out io.Writer) error {
+	host, _, err := net.SplitHostPort(addr)
+	ip := net.ParseIP(host)
+	if err != nil || ip == nil || ip.IsUnspecified() || !ip.IsLoopback() && cert == "" || (cert == "") != (key == "") {
+		return invalid
+	}
+	s, err := New(addr, cert != "", config)
+	if err != nil {
+		return err
+	}
+	var pair tls.Certificate
+	if cert != "" {
+		pair, err = tls.LoadX509KeyPair(cert, key)
+		if err != nil {
+			return invalid
+		}
+	}
+	l, err := net.Listen("tcp", addr)
+	if err != nil {
+		return invalid
+	}
+	defer l.Close()
+	s.host = l.Addr().String()
+	server := http.Server{Handler: s, ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 20 * time.Second, MaxHeaderBytes: 8192, TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13}, ErrorLog: log.New(io.Discard, "", 0)}
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		select {
+		case <-ctx.Done():
+			server.Close()
+		case <-done:
+		}
+	}()
+	scheme := "http"
+	if cert != "" {
+		scheme = "https"
+	}
+	io.WriteString(out, scheme+"://"+s.host+"\n")
+	if cert != "" {
+		server.TLSConfig.Certificates = []tls.Certificate{pair}
+		err = server.ServeTLS(l, "", "")
+	} else {
+		err = server.Serve(l)
+	}
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return invalid
+}
+
+func evaluate(kind string, b []byte) (string, int) {
+	if kind == "iac" {
+		r, e := analysis.ReviewSavedPlan(b)
+		if e != nil {
+			return "invalid", 0
+		}
+		if r.Blocked {
+			return "blocked", r.Drift + r.Unexpected
+		}
+		return "clear", 0
+	}
+	if kind == "ansible" {
+		r, e := analysis.ReviewRecap(b)
+		if e != nil {
+			return "invalid", 0
+		}
+		if r.Blocked {
+			return "blocked", r.Failed + r.Unreachable + r.Missing
+		}
+		return "clear", 0
+	}
+	return "invalid", 0
+}
+
+// RunOnce consumes one locally supplied observation for one explicitly chosen
+// action. No paths, credentials, executable code or input data arrive via API.
+func RunOnce(ctx context.Context, base, project, kind, ca, token string, in io.Reader) (string, error) {
+	u, e := url.Parse(base)
+	if e != nil || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Path != "" || !projectName.MatchString(project) || !action(kind) || !tokenPattern.MatchString(token) {
+		return "", invalid
+	}
+	ip := net.ParseIP(u.Hostname())
+	if ip == nil || u.Port() == "" || u.Scheme != "https" && !(u.Scheme == "http" && ip.IsLoopback() && ca == "") {
+		return "", invalid
+	}
+	cfg := &tls.Config{MinVersion: tls.VersionTLS13}
+	if ca != "" {
+		pem, e := os.ReadFile(ca)
+		cfg.RootCAs = x509.NewCertPool()
+		if e != nil || !cfg.RootCAs.AppendCertsFromPEM(pem) {
+			return "", invalid
+		}
+	}
+	b, e := io.ReadAll(io.LimitReader(in, 2097153))
+	if e != nil || len(b) > 2097152 {
+		return "", invalid
+	}
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	tr := &http.Transport{TLSClientConfig: cfg, MaxResponseHeaderBytes: 8192}
+	defer tr.CloseIdleConnections()
+	client := http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	get, e := http.NewRequestWithContext(ctx, "GET", base+"/epoch", nil)
+	if e != nil {
+		return "", invalid
+	}
+	res, e := client.Do(get)
+	if e != nil {
+		return "", invalid
+	}
+	boot, e := io.ReadAll(io.LimitReader(res.Body, 33))
+	res.Body.Close()
+	if e != nil || res.StatusCode != 200 || !opaque.Match(boot) {
+		return "", invalid
+	}
+	post := func(op string, args ...string) ([]byte, int) {
+		raw, _ := json.Marshal(args)
+		req, err := http.NewRequestWithContext(ctx, "POST", base+"/v1/"+project+"/"+op, strings.NewReader(string(raw)))
+		if err != nil {
+			return nil, 0
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Request-ID", string(boot)+"."+strconv.FormatInt(time.Now().Unix(), 10)+"."+randomID())
+		resp, e := client.Do(req)
+		if e != nil {
+			return nil, 0
+		}
+		defer resp.Body.Close()
+		data, e := io.ReadAll(io.LimitReader(resp.Body, 1025))
+		if e != nil || len(data) > 1024 {
+			return nil, 0
+		}
+		return data, resp.StatusCode
+	}
+	raw, status := post("claim", kind)
+	if status == 204 {
+		return "idle", nil
+	}
+	var job struct{ ID, Action, Lease string }
+	if status != 200 || json.Unmarshal(raw, &job) != nil || !opaque.MatchString(job.ID) || !opaque.MatchString(job.Lease) || job.Action != kind {
+		return "", invalid
+	}
+	result, count := evaluate(kind, b)
+	raw, status = post("finish", job.ID, job.Lease, result, strconv.Itoa(count))
+	var ack Task
+	if status != 200 || json.Unmarshal(raw, &ack) != nil || ack.ID != job.ID || ack.Action != kind || ack.State != result || ack.Findings != count {
+		return "", invalid
+	}
+	return result, nil
+}
