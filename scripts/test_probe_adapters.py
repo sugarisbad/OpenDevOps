@@ -114,6 +114,15 @@ def exercise(root,binary,run,post,wait,env,node,digest):
         exact(source(port),expected)
         run(*helm,"upgrade",*flags,"--reset-values","--set","port="+str(port),timeout=20)
 
+    # Refuse any additional template before invoking Helm.
+    hook=chart/"templates/extra.yaml"
+    hook.write_text("metadata: {annotations: {helm.sh/hook: pre-upgrade}}")
+    try:
+        chart_guard()
+    except ValueError:
+        hook.unlink()
+    else:
+        raise AssertionError("chart hook accepted")
     helm_prepare(8081)
     run(*helm,"install",*flags,"--set","port=8081",timeout=30)
     svc=json.loads(run(*k,"expose","deployment/api","--port=80","--target-port=8080","-o","json"))["spec"]["clusterIP"]
@@ -163,3 +172,96 @@ def exercise(root,binary,run,post,wait,env,node,digest):
 
     incident=remember(helm_verify(8081))
     cycle("helm",scope,identity,incident,helm_read,helm_prepare,helm_apply,helm_verify)
+
+    # A fresh project with no networks, mounts, plugins or host environment.
+    workspace=root/"compose-probe"
+    workspace.mkdir()
+    project="odcompose"
+    scope,identity=str(uuid.uuid4()),str(uuid.uuid4())
+    docker=["docker","--host","unix:///var/run/docker.sock"]
+    image="opendevops-check:fixture"
+    image_id=run(*docker,"image","inspect",image,"--format","{{.Id}}").strip().decode()
+    assert image_id.startswith("sha256:")
+    selector=["ps","-aq","--filter","label=com.docker.compose.project="+project]
+    assert not run(*docker,*selector).strip()
+    revision=0
+    def compose_source(port):
+        assert port in (8080,8081)
+        service=dict(image=image,pull_policy="never",user="65532:65532",read_only=True,network_mode="none",
+            cap_drop=["ALL"],security_opt=["no-new-privileges:true"],labels={"od.scope":scope,"od.target":identity},
+            healthcheck=dict(test=["CMD","/app","probe",str(port)],interval="2s",timeout="2s",retries=1))
+        return encode(dict(services=dict(api=service)))
+
+    def compose(raw,*args):
+        if raw not in (compose_source(8080),compose_source(8081)):
+            raise ValueError("untrusted Compose source")
+        cmd=[*docker,"compose","--project-directory",str(workspace),"-p",project,"-f","-",*args]
+        return subprocess.run(cmd,input=raw,check=True,capture_output=True,cwd=workspace,timeout=20,
+            env=dict(PATH=os.environ["PATH"],HOME=str(workspace),COMPOSE_DISABLE_ENV_FILE="1")).stdout
+
+    up=["up","--detach","--no-build","--no-deps","--force-recreate","--pull","never","api"]
+    def compose_prepare(port):
+        raw=compose_source(port)
+        config=json.loads(compose(raw,"config","--format","json"))
+        assert set(config["services"])=={"api"} and not any(config.get(k) for k in ("volumes","secrets","configs"))
+        service=config["services"]["api"]
+        assert not any(service.get(k) for k in ("privileged","volumes","build","ports","environment","secrets","devices","entrypoint","command"))
+        assert service["network_mode"]=="none" and service["image"]==image
+        exact(service["healthcheck"]["test"],["CMD","/app","probe",str(port)])
+        compose(raw,"--dry-run",*up)
+        return raw,encode(config)
+
+    def container():
+        cid,=run(*docker,*selector).split()
+        item,=json.loads(run(*docker,"inspect",cid))
+        assert item["Config"]["Labels"]["od.scope"]==scope and item["Config"]["Labels"]["od.target"]==identity
+        host=item["HostConfig"]
+        assert item["Image"]==image_id and not host["Privileged"] and not item["Mounts"] and host["NetworkMode"]=="none"
+        return item
+
+    def compose_read(port):
+        item=container()
+        exact(item["Config"]["Healthcheck"]["Test"],["CMD","/app","probe",str(port)])
+        assert item["State"]["Health"]["Status"]==("healthy" if port==8080 else "unhealthy")
+        fp=sha(encode([scope,identity,item["Id"],item["Image"],item["Config"],item["HostConfig"],item["State"]["StartedAt"],item["RestartCount"]]))
+        return str(revision),str(revision),fp
+
+    def compose_apply(port,expected):
+        nonlocal revision
+        exact(compose_source(port),expected)
+        exact(run(*docker,"image","inspect",image,"--format","{{.Id}}").strip().decode(),image_id)
+        compose(expected,*up)
+        revision+=1
+
+    def compose_verify(port):
+        wait(lambda: container()["State"]["Health"]["Status"]==("healthy" if port==8080 else "unhealthy"))
+        item=container()
+        cmd=[*docker,"exec",item["Id"],"/app"]
+        exact(run(*cmd,"probe","8080").strip(),b"HTTP 200")
+        metrics=run(*cmd,"metrics","8080").split()
+        assert metrics[:3]==[b"HTTP",b"200",b"probe_health_requests_total"] and int(metrics[3])>=1
+        print("PASS Compose",item["State"]["Health"]["Status"],"HTTP 200 requests",int(metrics[3]))
+
+    for forbidden in ({"privileged":True},{"volumes":["/:/host"]},{"secrets":["token"]},{"post_start":[{"command":"denied"}]}):
+        rejected=json.loads(compose_source(8080))
+        rejected["services"]["api"].update(forbidden)
+        try:
+            compose(encode(rejected),"config")
+        except ValueError:
+            continue
+        raise AssertionError("unsafe Compose config accepted")
+
+    try:
+        raw,_=compose_prepare(8081)
+        compose_apply(8081,raw)
+        compose_verify(8081)
+        incident=remember(b"(unhealthy)")
+        cycle("compose",scope,identity,incident,compose_read,compose_prepare,compose_apply,compose_verify)
+    finally:
+        if run(*docker,*selector).strip():
+            owned=container()
+            run(*docker,"rm","-f",owned["Id"])
+    assert not run(*docker,*selector).strip()
+    history=post("operator","history",[])
+    assert [t["state"] for t in history["tasks"]]==["verified","reverted"]*3
+    assert sum(e["state"]=="approved" for e in history["audit"])==6
