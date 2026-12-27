@@ -142,7 +142,7 @@ jobs:
         run: |
           set -euo pipefail
           old=$(mktemp -d "$RUNNER_TEMP/previous.XXXXXXXX")
-          git archive 3bedb7f5b70fbd077903306cf187a2611615ac6f | tar -x -C "$old"
+          git archive 2608f41be03f43e18aa4d723e6b400ff8190d56f | tar -x -C "$old"
           (cd "$old" && go build -mod=readonly -o previous ./cmd/opendevops)
           # Sign two locally built revisions with an ephemeral, non-release key.
           sign=$(mktemp -d "$RUNNER_TEMP/signing.XXXXXXXX")

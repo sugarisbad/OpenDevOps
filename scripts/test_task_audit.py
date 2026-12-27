@@ -77,6 +77,20 @@ def test(folder):
     finally:
         broker.terminate()
         broker.wait(timeout=10)
+    sealed = folder / "snapshot.odexport"
+    tool = [sys.executable, root / "scripts/audit_export.py", sealed]
+    receipt = json.loads(subprocess.check_output([*tool,"--seal-from",archive,"--days","30"], timeout=10))
+    verify = [*tool,"--expect",receipt["sha256"]]
+    assert not json.loads(subprocess.check_output(verify,timeout=10))["deleted"]
+    assert subprocess.run([*verify,"--delete-expired"],capture_output=True,timeout=10).returncode
+    assert sealed.exists()
+    # Only the temporary test export is backdated. The old external anchor must now reject it.
+    sealed.write_bytes(sealed.read_bytes().replace(str(receipt["expires"]).encode(),b"1",1))
+    assert subprocess.run(verify,capture_output=True,timeout=10).returncode
+    expired = hashlib.sha256(sealed.read_bytes()).hexdigest()
+    assert json.loads(subprocess.check_output([*tool,"--expect",expired,"--delete-expired"],timeout=10))["deleted"]
+    assert not sealed.exists() and archive.read_bytes()==saved
+    print("PASS separate process sealed export, anchor and expiry refusal")
     source.write_bytes(old)
     copy(ok=False)
     source.write_bytes(saved.replace(b"blocked", b"altered"))

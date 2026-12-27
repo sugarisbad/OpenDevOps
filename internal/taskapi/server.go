@@ -182,7 +182,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.tls {
 		scheme = "https"
 	}
-	if r.Host != s.host || (r.TLS != nil) != s.tls || r.URL.RawQuery != "" || r.URL.RawPath != "" || r.URL.ForceQuery || r.URL.IsAbs() || len(r.Header.Values("Origin")) > 1 || r.Header.Get("Origin") != "" && r.Header.Get("Origin") != scheme+"://"+s.host || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+	if r.Host != s.host || (r.TLS != nil) != s.tls || r.URL.RawQuery != "" || r.URL.RawPath != "" || r.URL.ForceQuery || r.URL.IsAbs() || len(r.Header.Values("Origin")) > 1 || r.Header.Get("Origin") != "" && r.Header.Get("Origin") != scheme+"://"+s.host || r.Header.Get("Sec-Fetch-Site") == "cross-site" && !(s.sso != nil && r.Method == "GET" && r.URL.Path == "/" && r.Header.Get("Sec-Fetch-Mode") == "navigate") {
 		w.WriteHeader(403)
 		return
 	}

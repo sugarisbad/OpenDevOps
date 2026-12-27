@@ -58,12 +58,13 @@ try{
  let id=0
  function cdp(method,params={}){
   return new Promise(resolve=>{
-   socket.onmessage=e=>{const msg=JSON.parse(e.data);if(msg.id===id)resolve(msg.result)}
+   socket.onmessage=e=>{const msg=JSON.parse(e.data);if(msg.method==="Network.responseReceived"){const r=msg.params.response;console.log("TLS fixture",new URL(r.url).pathname,r.status)};if(msg.id===id)resolve(msg.result)}
    socket.send(JSON.stringify({id:++id,method,params}))
   })
  }
  async function js(expression){return (await cdp("Runtime.evaluate",{expression,returnByValue:true}))?.result?.value}
  async function until(expr){for(let i=0;i<100;i++){if(await js(expr))return;await sleep(100)}throw Error("panel condition failed: "+expr)}
+ await cdp("Network.enable")
  await cdp("Emulation.setDeviceMetricsOverride",{width:375,height:720,deviceScaleFactor:1,mobile:true})
  await cdp("Page.navigate",{url:base+"/"})
  await until("document.querySelector('#sso')?.hidden===false")
