@@ -154,7 +154,7 @@ func (f *federation) active(ctx context.Context, g grant, now time.Time) bool {
 		Client   string `json:"client_id"`
 		Exp      int64
 	}
-	return g.access != "" && f.unchanged() && f.exchange(ctx, "/introspect", url.Values{"token": {g.access}}, &v) && v.Active && v.Sub == g.subject && v.Iss == f.Issuer && v.Client == f.Client && v.Exp > now.Unix()
+	return g.access != "" && f.unchanged() && f.exchange(ctx, "/introspect", url.Values{"token": {g.access}}, &v) && v.Active && v.Sub == g.subject && v.Iss == f.Issuer && v.Client == f.Client && v.Exp > now.Unix() && v.Exp > time.Now().Unix() && f.unchanged()
 }
 func (s *Server) validMember(hash string, a *account) bool {
 	if s.sso == nil {
@@ -167,6 +167,8 @@ func (s *Server) validMember(hash string, a *account) bool {
 		return s.sso.unchanged()
 	}
 	if !s.activeSession(hash, a) {
+		delete(s.sso.grants, hash)
+		delete(s.sessions, hash)
 		return false
 	}
 	if !s.sso.active(context.Background(), s.sso.grants[hash], s.now()) || !s.activeSession(hash, a) {
@@ -186,12 +188,24 @@ func (s *Server) authorizeLease(t *Task) bool {
 			return false
 		}
 	}
+	for _, hash := range t.authorizers {
+		if !s.activeSession(hash, s.sessions[hash].owner) {
+			return false
+		}
+	}
 	return s.now().Before(t.Deadline) && s.sso.unchanged()
 }
 
 func (s *Server) oidc(w http.ResponseWriter, r *http.Request) {
 	f := s.sso
 	deny := func() { w.WriteHeader(403) }
+	select {
+	case s.slots <- struct{}{}:
+		defer func() { <-s.slots }()
+	default:
+		w.WriteHeader(429)
+		return
+	}
 	if f == nil || r.Host != s.host || r.TLS == nil || r.Method != "GET" || r.URL.RawPath != "" || r.URL.IsAbs() || !f.unchanged() {
 		deny()
 		return
@@ -282,7 +296,7 @@ func (s *Server) oidc(w http.ResponseWriter, r *http.Request) {
 	if expires.After(now.Add(15 * time.Minute)) {
 		expires = now.Add(15 * time.Minute)
 	}
-	if len(s.sessions) >= 32 || !s.now().Before(expires) || !f.unchanged() {
+	if !s.now().Before(flow.until) || len(s.sessions) >= 32 || !s.now().Before(expires) || !f.unchanged() {
 		deny()
 		return
 	}

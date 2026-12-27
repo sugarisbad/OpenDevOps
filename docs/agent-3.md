@@ -152,3 +152,9 @@ Raw model proposals agreed 14 times and contradicted the deterministic compariso
 ### Stage 7 bounded SRE review
 
 [Local loop](observe.md#local-sre-loop-in-30) consumes a scoped file, applies severity and cooldown, and records compact checks. Monitor inputs are separate from action permissions. CI combines four disposable APIs with an injected 502. The separate kind probe exercises a local gateway across a repaired and reverted workload. Synthetic regression checks cover 1,000 alerts, silence, loss of data, stale frames, cancellation, scope conflict, corruption and two positive samples. No production notification or execution path. Stage 8 follows the team and release criteria above.
+
+### Stage 8 team preview and release decision
+
+[Team configuration and rollback](manual.md#team-sso-preview-and-migration-from-290). One isolated TLS broker per tenant/project and explicit subject mappings. TestOIDCTeam covers key rotation, forged tokens, replay, role conflicts, scope and revocation before claim. scripts/test_oidc.mjs uses a disposable TLS issuer. scripts/test_task_audit.py exercises the external copy and expiry policy. Restore CI now pins the v2.9.0 commit. External SSO remains preview.
+
+Development milestones 1–8 are represented. No release authorization is implied. Keep the module at /v2 and the existing release version during development. Before 3.0.0 decide and rehearse the Go module path transition with external v2 caller fixtures, compare CLI/JSON schemas, review security and package provenance, and rerun all required platform and migration checks on the release SHA. Hosted tests are deferred. The model pilot does not establish improved diagnosis. Local lab changes do not qualify production writes.

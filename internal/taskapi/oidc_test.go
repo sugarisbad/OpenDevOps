@@ -31,7 +31,11 @@ func TestOIDCTeam(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer j.close()
+	defer func() {
+		if j != nil {
+			j.close()
+		}
+	}()
 	var mu sync.Mutex
 	var issuer, subject, challenge, n, mode, revoked string
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -183,6 +187,27 @@ func TestOIDCTeam(t *testing.T) {
 		json.Unmarshal(w.Body.Bytes(), &task)
 		return task
 	}
+	for _, cross := range []struct{ path, origin string }{
+		{"/v1/other-demo/history", "https://" + s.host}, {"/v1/org-demo/history", "https://blocked.invalid"}, {"/v1/org-demo/history", ""},
+	} {
+		r := request(s, operator, "history", "[]", nonce(s))
+		r.TLS = &tls.ConnectionState{}
+		r.URL.Path = cross.path
+		r.Header.Del("Authorization")
+		r.AddCookie(alice)
+		r.Header.Set("Origin", cross.origin)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if w.Code == 200 {
+			t.Fatal("cross-project or origin accepted")
+		}
+	}
+	okArgs := []string{"iac", digest("known")}
+	approved := post(alice, "submit", okArgs, 200)
+	post(bob, "approve", []string{approved.ID, approved.Action, approved.Input, approved.Actor}, 200)
+	post(nil, "claim", []string{"iac", digest("changed")}, 204)
+	post(nil, "claim", okArgs, 200)
+	post(nil, "claim", okArgs, 204)
 	args := []string{"iac", digest("plan")}
 	post(admin, "submit", args, 403)
 	post(bob, "submit", args, 403)
@@ -196,5 +221,32 @@ func TestOIDCTeam(t *testing.T) {
 	post(nil, "claim", args, 409)
 	post(bob, "history", []string{}, 403)
 	post(admin, "end-all", []string{}, 200)
+	post(alice, "history", []string{}, 403)
+	fresh := login("A", "")
+	post(fresh, "history", []string{}, 200)
+	write(members[:2])
+	post(fresh, "history", []string{}, 403)
+	write(members)
+	post(fresh, "history", []string{}, 403)
+	newer, e := New(s.host, true, strings.NewReader(config))
+	if e != nil {
+		t.Fatal(e)
+	}
+	oldSession := login("A", "")
+	j.close()
+	j = nil
+	s = newer
+	j, e = s.attach(filepath.Join(dir, "audit"), false)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if s.enableSSO(policy) != nil {
+		t.Fatal("restart")
+	}
+	s.sso.client = idp.Client()
+	post(oldSession, "history", []string{}, 403)
+	if len(s.projects["org-demo"].tasks) != 0 {
+		t.Fatal("restored live task")
+	}
 	post(alice, "history", []string{}, 403)
 }

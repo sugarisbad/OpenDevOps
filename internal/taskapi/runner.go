@@ -57,6 +57,13 @@ func ServeJournal(ctx context.Context, addr, cert, key string, config io.Reader,
 			return err
 		}
 	}
+	if s.sso == nil {
+		for _, a := range s.keys {
+			if a.role == "admin" {
+				return invalid
+			}
+		}
+	}
 	var pair tls.Certificate
 	if cert != "" {
 		pair, err = tls.LoadX509KeyPair(cert, key)

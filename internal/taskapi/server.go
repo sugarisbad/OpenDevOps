@@ -468,7 +468,7 @@ func (s *Server) route(a *account, op string, args []string, nonce string, sessi
 			return 409, nil
 		}
 		if s.sso != nil {
-			if !s.validMember(t.authorizers[0], s.sessions[t.authorizers[0]].owner) {
+			if !s.validMember(t.authorizers[0], s.sessions[t.authorizers[0]].owner) || !s.activeSession(auth, a) || !s.now().Before(t.Deadline) {
 				return 403, nil
 			}
 			t.authorizers[1] = auth
