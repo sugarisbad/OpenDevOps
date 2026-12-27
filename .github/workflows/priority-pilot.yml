@@ -71,6 +71,15 @@ jobs:
           if [[ "$GITHUB_REF" == refs/heads/develop/console-workspace ]]; then
             go test ./internal/advisor -count=1 -v
             OD_PILOT=yes go test ./internal/agentwire -run TestAdvice -count=1 -v
+            export PATH="$(pg_config --bindir):$PATH"
+            db=$(mktemp -d)
+            export PGPASSWORD="$(openssl rand -hex 32)"
+            initdb -U labowner --auth-local=trust --auth-host=scram-sha-256 --pwfile=<(printf '%s\n' "$PGPASSWORD") "$db"
+            pg_ctl -D "$db" -o "-h 127.0.0.1 -k $db -p 56481" -l "$db/server.log" start
+            trap 'kill "$pid" 2>/dev/null || true; pg_ctl -D "$db" stop' EXIT
+            export OD_TEMP_TEST="host=127.0.0.1 port=56481 dbname=postgres sslmode=disable user=labowner"
+            for f in cmd/od-public/00*.sql; do psql "$OD_TEMP_TEST" -v ON_ERROR_STOP=1 -f "$f"; done
+            OD_PILOT=yes go test -count=1 -v ./cmd/od-public
           elif [[ "$GITHUB_REF" == refs/heads/develop/3.0 || "$GITHUB_REF" == refs/heads/develop/platform ]]; then
             OD_PILOT=yes go test ./internal/taskapi -run ^TestPanelPilot$ -v -count=1
             timeout 300 python3 evaluations/score_review.py ./opendevops --pilot

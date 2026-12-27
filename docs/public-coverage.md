@@ -164,3 +164,49 @@ attestation. Test accounts in CI simulate the local roles.
 проверьте журнал и состояние на узле. Отмена после выдачи допуска не
 останавливает локальное выполнение. Удалённое управление production
 отсутствует. Изменяется только число в изолированном тестовом состоянии.
+
+## Project AI and memory / AI и память проекта
+
+Apply migration 005.sql after 004.sql, using the migration owner and a
+tested backup. Require RLS on od_advice and a non-owner runtime role.
+On Windows the service opens the bounded database pool before listening.
+Allow up to 90 seconds for that step. Keep the existing reports and
+device journal separate from saved observations.
+
+1. Choose a named project, review a Git diff and open AI. Rules always run.
+   Save an observation explicitly to keep the catalog IDs and time. Only
+   the owner can read, download or delete these observations. The newest
+   ten are kept until deleted or displaced. Clearing history is separate.
+   Memory is never an approval, current evidence or automatic prompt.
+2. Select Qwen, GigaChat or YandexGPT for that project. A change drops
+   outstanding model plans, but cannot undo a request already sent.
+   Configure a paired runner and a separate verified approver. Stop the
+   regular poller before approval. Ranking requires 2–10 distinct rule IDs
+   in the most recent review. Verify IDs and hash, opt in once and submit.
+3. After approval run the command displayed by AI on the enrolled machine.
+   Qwen uses only http://127.0.0.1:18089/v1 with alias od-pilot. The operator
+   is responsible for loading the correct model. No remote fallback.
+   Hosted preview requires --share-ids and OD_AI_PROJECT matching the local
+   enrollment. Inject OPENDEVOPS_GIGACHAT_ACCESS or OPENDEVOPS_YC_IAM plus
+   OPENDEVOPS_YC_FOLDER from the device's isolated project environment.
+   Never store tokens in the browser, terminal history or project files.
+   Hosted calls may cost money. No provider credentials are configured by
+   this deployment. Only fixed HTTPS endpoints are supported.
+4. One attempt per approval, 25 s model timeout, 32 output tokens, no
+   retries. Only catalog IDs and static titles enter the ranking prompt.
+   A suggestion must match an input ID. Otherwise the rules remain
+   authoritative. Look for suggestion=ID or rules:reason under Agents.
+   A signed device report is not proof of model quality or identity.
+
+Выберите именованный проект и проверьте Git diff. В разделе AI вручную
+сохраните наблюдение, если хотите оставить ID правил и время. Владелец
+может выгрузить JSON и очистить память. В ней до десяти наблюдений,
+история отчётов очищается отдельно. Другой аккаунт видит только данные
+запроса, который ему назначен для согласования.
+
+По умолчанию работают правила. Для ранжирования выберите модель, остановите
+обычный опрос, сверьте ID и хеш, разрешите один запрос. После независимого
+согласования выполните показанную команду на подключённом узле. Ключи
+провайдеров остаются на узле. Внешние сервисы доступны в режиме preview и
+могут тарифицироваться. Результат в разделе агентов. Ответ вне списка ID
+отклоняется, модель не может запускать операции.

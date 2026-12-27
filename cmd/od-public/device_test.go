@@ -22,7 +22,15 @@ func testDevice(t *testing.T, s *httptest.Server, a, b, project string, db *sql.
 	t.Helper()
 	post := func(user, op, kind, reviewer, digest string, expected int) map[string]any {
 		t.Helper()
-		data, _ := json.Marshal(map[string]string{"op": op, "project": project, "kind": kind, "reviewer": reviewer, "digest": digest})
+		sample := ""
+		if op == "diagnose" {
+			raw, err := os.ReadFile("../../examples/deployment.diff")
+			if err != nil {
+				t.Fatal(err)
+			}
+			sample = string(raw)
+		}
+		data, _ := json.Marshal(map[string]string{"snapshot": sample, "op": op, "project": project, "kind": kind, "reviewer": reviewer, "digest": digest})
 		req, _ := http.NewRequest("POST", s.URL+"/console/api", bytes.NewReader(data))
 		req.AddCookie(&http.Cookie{Name: "__Host-od", Value: user})
 		req.Header.Set("Content-Type", "application/json")
@@ -37,6 +45,9 @@ func testDevice(t *testing.T, s *httptest.Server, a, b, project string, db *sql.
 			t.Fatalf("%s got %d expected %d", op, r.StatusCode, expected)
 		}
 		var v map[string]any
+		if op == "diagnose" || op == "clear" {
+			return nil
+		}
 		if expected == 200 && json.NewDecoder(r.Body).Decode(&v) != nil {
 			t.Fatal("bad response")
 		}
@@ -98,6 +109,50 @@ func testDevice(t *testing.T, s *httptest.Server, a, b, project string, db *sql.
 	post(a, "configure", "qwen", "", "", 200)
 	post(a, "plan", "ai-qwen", "", strings.Repeat("a", 64), 403)
 	post(a, "configure", "rules", "", "", 200)
+	if _, e := db.Exec("DELETE FROM throttle"); e != nil {
+		t.Fatal(e)
+	}
+	post(a, "diagnose", "review", "", "", 200)
+	opt := post(a, "configure", "qwen", "", "", 200)
+	input := opt["digest"].(string)
+	if input == "" {
+		t.Fatal("missing rule IDs")
+	}
+	if len(post(a, "remember", "", "", "", 200)["memory"].([]any)) != 1 {
+		t.Fatal("memory")
+	}
+	post(b, "remember", "", "", "", 403)
+	if len(post(a, "forget", "", "", "", 200)["memory"].([]any)) != 0 {
+		t.Fatal("erase")
+	}
+	post(a, "plan", "ai-qwen", "", input, 200)
+	post(a, "configure", "rules", "", "", 200)
+	if len(post(b, "inbox", "", "", "", 200)["requests"].([]any)) != 0 {
+		t.Fatal("approval survived mode change")
+	}
+	if os.Getenv("OD_PILOT") == "yes" {
+		post(a, "configure", "qwen", "", "", 200)
+		post(a, "plan", "ai-qwen", "", input, 200)
+		d := post(b, "inbox", "", "", "", 200)["requests"].([]any)[0].(map[string]any)["job"].(map[string]any)["Digest"].(string)
+		post(a, "approve", "", "", d, 403)
+		post(b, "approve", "", "", d, 200)
+		if err := runner.Rank(ctx, "ai-qwen", input, false); err != nil {
+			t.Fatal(err)
+		}
+		report := post(a, "device", "", "", "", 200)["job"].(map[string]any)["Result"].(string)
+		t.Log("approved Qwen report", report)
+		if report == "rules:unavailable" || report == "rules:timeout" {
+			t.Fatal("pilot unavailable")
+		}
+		if runner.Rank(ctx, "ai-qwen", input, false) == nil {
+			t.Fatal("replay")
+		}
+		post(a, "configure", "rules", "", "", 200)
+	}
+	post(a, "clear", "", "", "", 200)
+	if _, e := db.Exec("DELETE FROM throttle"); e != nil {
+		t.Fatal(e)
+	}
 	handoffLab(t, db, &runner, a, b, reviewer, post)
 	ans, err := os.ReadFile("../../examples/ansible/failed.json")
 	if err != nil {
