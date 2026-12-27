@@ -239,7 +239,7 @@ def check_commands(cli):
     dialogue = ("Разбери инцидент\ncheckout\n2\n3\npods,events,releases\nyes\n"
                 "Run a team investigation\npods,events\nyes\nShow CLI version\n/exit\n")
     result = cli.run(*chat, input_text=dialogue, expected_prompt="Collect this evidence?")
-    if "Incident | diagnosed" not in result or result.count("Team | complete") != 2 or "opendevops 2." not in result:
+    if "Incident | diagnosed" not in result or result.count("Team | complete") != 2 or cli.run("version") not in result:
         raise AssertionError("Bilingual workflows lost input or did not complete")
     cli.run(*chat, "Увеличь число реплик до трёх", input_text="yes\n", exit_code=2,
             expected_prompt="changes are disabled")

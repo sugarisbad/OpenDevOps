@@ -5,6 +5,7 @@ on:
     branches: [develop/agent, develop/3.0]
     paths:
       - go.mod
+      - go.sum
       - .github/workflows/priority-pilot.yml
       - evaluations/score_priority.py
       - evaluations/score_review.py

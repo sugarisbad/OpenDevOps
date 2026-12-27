@@ -10,6 +10,7 @@ on:
       - internal/source/**
       - internal/change/**
       - go.mod
+      - go.sum
   pull_request:
     paths: *infra-paths
   workflow_dispatch:
