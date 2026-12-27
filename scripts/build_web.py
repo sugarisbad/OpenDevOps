@@ -32,4 +32,7 @@ shutil.copytree(root / "web/brand", out / "brand", dirs_exist_ok=True)
 render_pages(root / "web", out)
 for name in ("app.css", "app.js", "console.js", "console.css", "worker.js", "mark.svg", "cli.js", "cli.css"):
     shutil.copyfile(root / "web" / name, out / name)
+# Only the presentation helper is shared. No broker code in the static bundle.
+console = out / "console.js"
+console.write_bytes((root / "internal/taskapi/workspace.js").read_bytes() + b"\n;" + console.read_bytes())
 wasm.with_suffix(".wasm.gz").write_bytes(gzip.compress(wasm.read_bytes(), compresslevel=7, mtime=0))

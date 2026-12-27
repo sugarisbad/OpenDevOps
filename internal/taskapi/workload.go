@@ -39,6 +39,10 @@ func boundedFile(dir, name string) []byte {
 		return nil
 	}
 	defer f.Close()
+	opened, e := f.Stat()
+	if e != nil || !opened.Mode().IsRegular() || !os.SameFile(st, opened) {
+		return nil
+	}
 	b, e := io.ReadAll(io.LimitReader(f, (2<<20)+1))
 	if e != nil || len(b) > 2<<20 {
 		return nil

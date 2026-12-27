@@ -874,3 +874,9 @@ Run scripts/audit_copy.py under an independent account with read-only journal ac
 Open [Investigation](https://app.opsmith.ru/en/) and wait for WASM. Attach sanitized UTF-8 logs in time order, up to 64 KiB combined. Results come from local rules. Check the evidence lines and service health before drawing conclusions. Clear resets the form. For a fresh runtime close the tab.
 
 [File checks](https://app.opsmith.ru/en/#checks) accepts a diff, Ansible JSON, OpenTofu plan JSON or diagnostic text up to 256 KiB. [Incident 502](https://app.opsmith.ru/en/#incident) simulates approvals and recovery. It cannot authorize a change. [Cluster builder](https://app.opsmith.ru/en/#builder) and [terminal](https://app.opsmith.ru/en/cli/) remain available. Load each page online before disconnecting. Never enter credentials here.
+
+## Connected workspace
+
+Start the local broker with the named accounts and journal described above. For example, on first start in a POSIX shell run `opendevops tasks serve --journal /private/audit --init-journal --build-root /private/reviews < access.txt`. Remove `--init-journal` on restart. Open the printed loopback address in a private browser profile. Use the operator login for the exact project. Use a separate profile and identity for approval.
+
+Place a sanitized incident sample in `/private/reviews/PROJECT/incident.log` on the broker. Choose Investigation, add a sanitized `followup.log` beside the sample and recheck. The clock marks the read, not the age of the event. Only structured findings are returned. The browser cannot supply paths. Review SRE status, release trace and reports using existing project exports. Missing inputs do not establish recovery. Check history and pending approvals against the exact task fingerprint. Disconnect before switching projects. The static WASM page runs separately and cannot connect to this broker.

@@ -81,6 +81,9 @@ func (s *Server) panelReply(w http.ResponseWriter, a *account, hash string, data
 // Only server-owned fixtures can be scanned. No browser path or prompt.
 type investigationView struct {
 	analysis.Investigation
+	SnapshotAt  time.Time      `json:"checked_at"`
+	Input       bool           `json:"input_present"`
+	Follow      bool           `json:"followup_present"`
 	Review      advisor.Review `json:"review"`
 	Environment string         `json:"environment,omitempty"`
 	Target      string         `json:"target,omitempty"`
@@ -88,7 +91,7 @@ type investigationView struct {
 
 func panelInvestigation(ctx context.Context, root, name string) investigationView {
 	dir := filepath.Join(root, name)
-	var v investigationView
+	v := investigationView{SnapshotAt: time.Now().UTC()}
 	info, err := os.Lstat(dir)
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || !filepath.IsAbs(root) || !projectName.MatchString(name) {
 		v.State = "stopped"
@@ -102,6 +105,8 @@ func panelInvestigation(ctx context.Context, root, name string) investigationVie
 		v.Target = w.Namespace + "/" + w.Name + "/" + w.Container
 	}
 	first, follow := boundedFile(dir, "incident.log"), boundedFile(dir, "followup.log")
+	v.Input = len(first) > 0
+	v.Follow = len(follow) > 0
 	v.Review = advisor.ReviewSignals(ctx, string(first), string(follow), "", "", "", 0)
 	v.Investigation = analysis.Investigate(ctx, string(first), string(follow), analysis.IncidentPolicy{Budget: 3}, nil)
 	return v

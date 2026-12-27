@@ -75,13 +75,6 @@ function startLocal(){
 function lock(value){
   for(const el of view.querySelectorAll('#local input,#local button:not(#clearLocal),#local select'))el.disabled=value
 }
-const tips={
-  provide_incident_log:l('Нет совпадений. Нужны строки с ошибкой и контекстом.','No match. Include error lines and context.'),
-  provide_followup_log:l('Добавьте более поздний журнал того же сервиса и повторите анализ.','Add a later log from the same service and run again.'),
-  inspect_affected_component:l('Сигнал повторился. Проверьте затронутый компонент.','Signal repeated. Inspect the affected component.'),
-  verify_service_health:l('Сигнал не подтверждён. Проверьте доступность сервиса отдельно.','Signal unconfirmed. Check service health separately.'),
-  policy_denied:l('Сократите ввод до 64 КиБ и 1024 переносов строк.','Limit input to 64 KiB and 1,024 newlines.')
-}
 function result(data){
   const box=by('analysis')
   box.replaceChildren()
@@ -92,16 +85,7 @@ function result(data){
     return item
   }
   if(data.state){
-    add('small',l('Гипотеза по правилам','Rule-based hypothesis'))
-    add('h3',data.priority ? data.priority+' · '+data.title : l('Недостаточно данных','Insufficient data'))
-    if(data.evidence?.length){
-      if(data.evidence.length>30)add('p',l('Первые 30 совпадений. Полный список в JSON.','First 30 matches. See JSON for the full list.'))
-      add('small',l('Свидетельства','Evidence'))
-      for(const e of data.evidence.slice(0,30))add('p',e.rule+' / '+(e.source==='followup'?'f2':'f1')+l(' · строка ',' · line ')+e.line)
-    }
-    if(data.advice){add('small',l('Рекомендация · EN','Recommendation'));add('p',data.advice)}
-    add('h3',l('Следующий шаг','Next step'))
-    add('p',tips[data.next]||data.next||data.state)
+    showInvestigation(box,data,l)
   }else{
     add('h3',l('Отчёт по файлу','File report'))
     for(const [key,v] of Object.entries(data)){

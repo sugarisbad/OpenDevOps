@@ -159,7 +159,7 @@ try{
    const {once}=await import("node:events")
    const binary=resolve(process.env.OPENDEVOPS_TASK_BINARY)
    const secret=()=>randomBytes(32).toString("hex")
-   const operator=secret(),runner=secret(),reviewer=secret()
+   const operator=secret(),runner=secret(),reviewer=secret(),second=secret()
    const hash=v=>createHash("sha256").update(v).digest("hex")
    let proxy
    const memoryEnv={...process.env,OPENDEVOPS_MEMORY_KEY:secret(),OPENDEVOPS_MEMORY_DIR:profile,OPENDEVOPS_MEMORY_TENANT:"demo",OPENDEVOPS_MEMORY_ENV:"lab",OPENDEVOPS_MEMORY_ACTOR:"alice",OPENDEVOPS_MEMORY_PROJECT:"demo"}
@@ -169,7 +169,7 @@ try{
    }
    const api=spawn(binary,["tasks","serve","--listen","127.0.0.1:0","--journal",join(profile,"task-audit"),"--init-journal","--build-root",profile],{env:memoryEnv,windowsHide:true,stdio:["pipe","pipe","inherit"]})
    try{
-     api.stdin.end("demo operator "+hash(operator)+" alice\ndemo runner "+hash(runner)+" fixture\ndemo approver "+hash(reviewer)+" bob\n")
+     api.stdin.end("demo operator "+hash(operator)+" alice\ndemo runner "+hash(runner)+" fixture\ndemo approver "+hash(reviewer)+" bob\nsecond operator "+hash(second)+" charlie\n")
      const [data]=await once(api.stdout,"data")
      const base=data.toString().trim()
      assert.match(base,/^http:\/\/127\.0\.0\.1:\d+$/)
@@ -183,6 +183,39 @@ try{
        await until("!document.querySelector('#session').hidden")
        assert(await evaluate("!document.querySelector('#token').value && !localStorage.length && !sessionStorage.length && !location.search"))
      }
+     // A second identity and project exercise the visual console independently.
+     const {mkdir:makeDir}=await import("node:fs/promises")
+     const secondDir=join(profile,"second")
+     await makeDir(secondDir,{recursive:true})
+     await writeFile(join(secondDir,"incident.log"),"CrashLoopBackOff PRIVATE_CANARY")
+     await evaluate("document.querySelector('#project').value='second';document.querySelector('#token').value="+JSON.stringify(operator)+";true")
+     await click("connect")
+     await until("!document.querySelector('#connect').disabled && !!document.querySelector('#status').textContent")
+     assert(await evaluate("document.querySelector('#session').hidden && !document.querySelector('#token').value"))
+     await evaluate("document.querySelector('#project').value='second';document.querySelector('#token').value="+JSON.stringify(second)+";true")
+     await click("connect")
+     await until("document.querySelector('#scope').textContent==='second / operator'")
+     await cdp("Emulation.setDeviceMetricsOverride",{width:1366,height:900,deviceScaleFactor:1,mobile:false})
+     await click("inspect")
+     await until("!!document.querySelector('#recheck') && document.querySelector('#output').textContent.includes('provide_followup_log')")
+     assert(await evaluate("document.querySelector('#visual').textContent.includes('incident.log') && !document.body.textContent.includes('PRIVATE_CANARY')"))
+     await writeFile(join(secondDir,"followup.log"),"CrashLoopBackOff PRIVATE_CANARY")
+     await click("recheck")
+     await until("document.querySelector('#output').textContent.includes('persistent') && document.querySelector('#visual').textContent.includes('followup.log')")
+     for(const lang of ['ru','en']){
+       if(await evaluate('document.documentElement.lang')!==lang)await click("lang")
+       assert(await evaluate("document.querySelector('#visual').textContent.includes('POD001') && document.documentElement.scrollWidth<=innerWidth"))
+       if(process.env.CONSOLE_SHOTS){
+         const shot=await cdp("Page.captureScreenshot",{format:"png"})
+         await writeFile(join(process.env.CONSOLE_SHOTS,"broker-"+lang+".png"),Buffer.from(shot.data,"base64"))
+       }
+       await cdp("Emulation.setDeviceMetricsOverride",{width:375,height:812,deviceScaleFactor:1,mobile:true})
+     }
+     await click("sre")
+     await until("document.querySelector('#visual').textContent.includes('unavailable')")
+     await click("disconnect")
+     assert(await evaluate("!document.querySelector('#visual').textContent && !document.querySelector('#output').textContent && !document.querySelector('#scope').textContent"))
+     console.log("PASS connected workspace: isolated sign-in, followup, recheck, RU/EN, unavailable SRE, clear")
      await login()
      for(const lang of ["ru","en"]){
        if(await evaluate("document.documentElement.lang")!==lang)await click("lang")
@@ -274,6 +307,11 @@ try{
      await until("document.querySelector('#tasks').textContent.includes('pending')")
      await click("disconnect");assert(await evaluate("!document.querySelector('#past').textContent"))
      await login(reviewer)
+     assert(await evaluate("document.querySelector('#inspect').hidden && document.querySelector('#submit').hidden && !document.querySelector('#pending').hidden"))
+     await click("pending")
+     await until("document.querySelector('#pending').hasAttribute('aria-current')")
+     await click("allTasks")
+     await until("document.querySelector('#allTasks').hasAttribute('aria-current')")
      await until("document.querySelector('.proof')?.textContent.includes('Broker checked signature')")
      assert(await evaluate("document.querySelector('.proof').textContent.includes("+JSON.stringify(commit)+")"))
      assert(await evaluate("document.querySelector('.approve').disabled"))
@@ -315,8 +353,7 @@ try{
      await writeFile(join(dir,"sre.json"),JSON.stringify({...srePolicy,namespace:"demo",severity:"critical",rounds:1,intervalSeconds:10,cooldownSeconds:60}))
      await writeFile(join(dir,"sre-frame.json"),JSON.stringify({...srePolicy,http:502,ready:false,frame:{at:new Date().toISOString(),namespace:"demo",alerts:[]}}))
      execFileSync(binary,["alerts","loop","--project","demo","--build-root",profile,"--run"],{windowsHide:true})
-     await evaluate("document.querySelector('#command').value='sre';true")
-     await click("runRead")
+     await click("sre")
      await until("document.querySelector('#output').textContent.includes('review_readiness_and_service_diff_dry_run')")
      await click("lang")
      assert(await evaluate("document.querySelector('#output').textContent.includes('degraded')"))

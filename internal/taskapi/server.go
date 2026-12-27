@@ -103,7 +103,7 @@ func New(host string, tls bool, config io.Reader) (*Server, error) {
 		}
 		roles[f[0]+"/"+f[1]] = true
 		if s.projects[f[0]] == nil {
-			s.projects[f[0]] = &project{names: map[string]string{}}
+			s.projects[f[0]] = &project{name: f[0], names: map[string]string{}}
 		}
 		if f[1] == "approver" {
 			s.projects[f[0]].review = true
@@ -423,7 +423,12 @@ func (s *Server) route(a *account, op string, args []string, nonce string, sessi
 		return encode(true)
 	}
 	if op == "history" && a.role != "runner" && len(args) == 0 {
-		return encode(map[string]any{"tasks": p.tasks, "audit": p.events, "review": p.review, "role": a.role})
+		return encode(map[string]any{"tasks": p.tasks, "audit": p.events, "review": p.review, "role": a.role,
+			"workspace": map[string]any{
+				"project": p.name,
+				"sources": a.role == "operator" && p.buildRoot != "" && !p.revoked,
+				"memory":  a.role == "operator" && a.principal != "" && !p.revoked,
+			}})
 	}
 	if op == "approve" && a.role != "approver" {
 		return 403, nil

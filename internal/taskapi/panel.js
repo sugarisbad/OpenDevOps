@@ -9,7 +9,7 @@ function labels(){
  $('endAll').textContent=t('End all project sessions','Завершить все сеансы проекта')
  document.documentElement.lang=ru?'ru':'en'
  for(const [id,en,local] of [
- ['ai','Local AI · priority','Локальный ИИ · приоритет'],['lang','RU','EN'],['title','Connected checks','Подключённые проверки'],['hint','Same-origin task API. Only counts or one rule ID leave the runner. Never enter cloud credentials.','API на этом сервере. Исполнитель отправляет только счётчики или код правила. Не вводите облачные ключи.'],
+ ['ai','Local AI · priority','Локальный ИИ · приоритет'],['lang','RU','EN'],['title','Project workspace','Рабочая область проекта'],['hint','Self-hosted · Sign in with a project identity. Never enter cloud or runner credentials.','Собственный сервер · Войдите в проект. Не вводите ключи облака или исполнителя.'],
  ['pl','Project','Проект'],['tl','Task access token','Токен доступа к задачам'],['connect','Connect','Подключиться'],['disconnect','Disconnect','Отключиться'],['submit','Queue review','Поставить в очередь'],['reload','Refresh','Обновить'],['history','Task history','История задач'],['audit','Activity','Журнал']])$(id).textContent=t(en,local)
  render()
 }
@@ -154,6 +154,90 @@ function approvalControls(line,row){
  for(const el of [target,state,verify])if(el)el.oninput=()=>check(false)
  approve.onclick=()=>{if(!approve.disabled)check(true)}
 }
+let pendingOnly=false, card=null
+function navigate(id){
+ for(const b of $('sections').querySelectorAll('button')){
+  if(b.id===id)b.setAttribute('aria-current','page')
+  else b.removeAttribute('aria-current')
+ }
+}
+function drawCard(){
+ const box=$('visual')
+ box.replaceChildren()
+ box.hidden=!card
+ if(!card)return
+ const add=(tag,text)=>{
+  const el=document.createElement(tag)
+  el.textContent=text
+  box.append(el)
+ }
+ const r=card.data
+ if(card.op==='investigate'){
+  add('small',t('Investigation · server files','Расследование · файлы сервера'))
+  add('p',[project,r.environment,r.target,r.checked_at].filter(Boolean).join(' / '))
+  add('p',[r.input_present?'incident.log':'—',r.followup_present?'followup.log':'—'].join(' → '))
+  if(!r.input_present){
+   add('p',t('No readable incident.log in this project. Check the source before retrying.','В проекте нет доступного incident.log. Проверьте источник.'))
+   return
+  }
+  showInvestigation(box,r,(local,en)=>t(en,local),true)
+  const again=document.createElement('button')
+  again.id='recheck'
+  again.textContent=t('Recheck both sources','Проверить оба источника снова')
+  again.onclick=()=>$('inspect').click()
+  box.append(again)
+ }else{
+  add('small',t('SRE · recorded checks','SRE · сохранённые проверки'))
+  add('h3',r.state)
+  const p=r.policy
+  if(p)add('p',[p.Environment,p.Namespace,p.Workload,p.Incident,p.Severity].filter(Boolean).join(' / '))
+  if(!r.history?.length)add('p',t('No samples. Health unknown.','Нет наблюдений. Состояние неизвестно.'))
+  for(const item of (r.history||[]).slice(-5).reverse()){
+   add('p',[item.at,item.state,item.proposal,(item.sources||[]).join(' + ')].filter(Boolean).join(' · '))
+  }
+ }
+}
+function workspace(){
+ const scope=records.workspace
+ const operator=records.role==='operator'
+ const sources=operator&&scope?.sources===true
+ $('inspect').textContent=t('Investigation','Расследование')
+ $('sre').textContent=t('SRE status','Состояние SRE')
+ $('inspect').hidden=$('sre').hidden=$('trace').hidden=$('report').hidden=!sources
+ $('incidents').hidden=!(operator&&scope?.memory)
+ $('pending').hidden=!['operator','approver'].includes(records.role)||!records.review
+ $('pending').textContent=t('Approvals','Согласования')+' · '+(records.tasks||[]).filter(row=>row.state==='pending').length
+ $('allTasks').textContent=t('Task history','История задач')
+ $('activity').textContent=t('Audit','Аудит')
+ $('history').textContent=pendingOnly?t('Awaiting independent approval','Ждут независимого согласования'):$('allTasks').textContent
+ $('emptyTasks').textContent=(records.tasks||[]).some(row=>!pendingOnly||row.state==='pending')?'':t('No matching tasks.','Нет подходящих задач.')
+ $('sourceHint').textContent=operator?(sources?
+ t('Read project files on this server. Recheck after adding followup.log. No log uploads or public demo.','Чтение файлов проекта на сервере. После добавления followup.log повторите проверку. Исходные журналы остаются на сервере.'):
+ t('Project sources unavailable. Check --build-root on the broker.','Источники проекта недоступны. Проверьте --build-root сервера.')):
+ records.role==='approver'?t('Verify the fingerprint and exact change independently before approval.','Перед согласованием независимо проверьте отпечаток и точное изменение.'):t('Actions are limited by your role.','Доступные действия ограничены ролью.')
+ $('queue').hidden=$('submit').hidden
+ drawCard()
+}
+for(const [id,op] of [['inspect','investigate'],['sre','sre']]){
+ $(id).onclick=()=>{
+  if(reading)$('runRead').click()
+  navigate(id)
+  $('command').value=op
+  $('runRead').click()
+ }
+}
+for(const id of ['pending','allTasks','activity']){
+ $(id).onclick=()=>perform(async()=>{
+  const v=version
+  await refresh()
+  if(v!==version)return
+  pendingOnly=id==='pending'
+  navigate(id)
+  render()
+  $(id==='activity'?'audit':'history').focus()
+ })
+}
+
 let expiry,deadline,reading,heartbeat
 function expire(){
  reset()
@@ -168,6 +252,7 @@ function consoleLabels(){
 $('command').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('runRead').click()}}
 $('runRead').onclick=()=>perform(async()=>{
  if(reading){reading.abort();reading=null;$('output').textContent='';consoleLabels();return}
+ card=null;drawCard()
  const op=$('command').value.trim()
  $('command').value=''
  const dst=$('output')
@@ -181,8 +266,13 @@ $('runRead').onclick=()=>perform(async()=>{
  try{
  const result=await post(op,[],ctrl.signal)
  if(v!==version||reading!==ctrl)return
+ if(op==='investigate'||op==='sre'){
+   card={op,data:result}
+   drawCard()
+   $('visual').focus()
+ }
  if(op==='sre'){
- const p=result.policy
+ const p=result.policy||{}
  dst.textContent=[t('Read-only SRE · local checks','SRE · локальные проверки без изменений'),result.state,
  [p.Environment,p.Namespace,p.Workload,p.Pod,p.Incident,p.Severity].join(' / '),
  t('Rounds · interval · cooldown (s)','Циклы · интервал · пауза (с)')+' '+[p.Rounds,p.IntervalSeconds,p.CooldownSeconds].join(' / '),
@@ -199,7 +289,8 @@ $('runRead').onclick=()=>perform(async()=>{
  const view=op==='history'?(result.tasks||[]).map(x=>[x.id,x.action,x.state]):result
  const text=JSON.stringify(view,null,2)
  dst.textContent=text.length>12000?t('Output too large. Use the dedicated view.','Слишком большой вывод. Откройте раздел отчёта.'):text
- }finally{if(reading===ctrl){reading=null;consoleLabels()}}
+ }catch(error){if(v===version&&reading===ctrl){dst.textContent='';card=null;drawCard()}throw error}
+ finally{if(reading===ctrl){reading=null;consoleLabels()}}
 })
 let trace,traceRequest
 $('trace').onclick=()=>perform(async()=>{
@@ -212,7 +303,7 @@ $('trace').onclick=()=>perform(async()=>{
  const data=await post('trace',[],request.signal)
  if(v===version&&traceRequest===request)trace=data
  }finally{
- if(traceRequest===request){traceRequest=null;drawReport()}
+ if(traceRequest===request){traceRequest=null;drawReport();if(trace)$('chain').focus()}
  }
 })
 let observation
@@ -223,8 +314,9 @@ $('incidents').onclick=()=>perform(async()=>{
  const h=await post('incidents',[])
  if(v!==version||h.advisory_only!==true)return
  $('past').textContent=t('History only. No approval or current evidence.','Только история. Не даёт разрешений и не подтверждает текущее состояние.')+'\n'+JSON.stringify(h.records,null,2)
- $('past').hidden=false
+ $('past').hidden=false;$('past').focus()
 })
+for(const id of ['trace','report','incidents'])$(id).addEventListener('click',()=>navigate(id))
 function drawReport(){
  consoleLabels()
  $('trace').hidden=records.role!=='operator'
@@ -262,7 +354,7 @@ $('report').onclick=()=>perform(async()=>{
  const v=version
  $('report').disabled=true
  observation=null;drawReport()
- try{const value=await post('report',[]);if(v===version){observation=value;drawReport()}}
+ try{const value=await post('report',[]);if(v===version){observation=value;drawReport();$('result').focus()}}
  finally{$('report').disabled=false}
 })
 function render(){
@@ -270,10 +362,16 @@ function render(){
  drawReport()
  const canSubmit=['operator','advisor','automation-iac'].includes(records.role)
  $('submit').hidden=$('action').hidden=!canSubmit
+ for(const option of $('action').options){
+   option.disabled=records.role==='advisor'?option.value!=='triage':records.role==='automation-iac'?option.value!=='iac':false
+ }
+ if(records.role==='advisor')$('action').value='triage'
  $('scoped').disabled=!records.review||records.role!=='operator'
  $('fingerprint').hidden=!canSubmit||!records.review
+ workspace()
  $('tasks').replaceChildren()
  for(const row of [...(records.tasks||[])].reverse()){
+ if(pendingOnly&&row.state!=='pending')continue
  const line=document.createElement('article')
  line.textContent=row.id.slice(0,8)+' · '+row.action+' · '+row.state+' · '+(row.priority||t('findings','сигналы')+' '+row.findings)
  if(row.action==='iac-plan'){
@@ -352,20 +450,26 @@ async function post(op,args,signal){
  try{res=await fetch('/v1/'+project+'/'+op,{method:'POST',headers:{...(federation?{}:{Authorization:'Bearer '+key}),'Content-Type':'application/json','X-Request-ID':nonce},body:JSON.stringify(args),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(25000)]):AbortSignal.timeout(25000),redirect:'error',credentials:federation?'same-origin':'omit',cache:'no-store',keepalive:op==='logout'})
  }catch(e){if(v===version&&!signal?.aborted&&op!=='logout')expire();throw e}
  if(v===version&&(res.status===401||res.status===403)&&op!=='logout')expire()
- if(v!==version||!res.ok)throw Error()
+ if(v!==version||!res.ok)throw Object.assign(Error(),{status:res.status})
  if(op==='stream')return res
  const data=await res.json()
  if(v!==version)throw Error()
  return data
 }
 async function refresh(){
- records=await post('history',[])
+ const v=version
+ const next=await post('history',[])
+ if(v!==version)return
+ if(next.workspace?.project!==project&&next.role!=='admin'){expire();throw Error()}
+ records=next
  $('scope').textContent=project+' / '+records.role
  $('sso').hidden=true;$('login').hidden=true
  $('session').hidden=false
  render()
 }
 function reset(){
+ card=null;pendingOnly=false;navigate('')
+ $('action').selectedIndex=0
  clearInterval(heartbeat);clearTimeout(expiry);deadline=null
  reading?.abort();reading=null
  $('command').value='investigate';$('output').textContent=''
@@ -379,7 +483,11 @@ function reset(){
 async function perform(fn){
  const v=version
  $('status').textContent=''
- try{await fn()}catch(e){if(v===version&&e.name!=='AbortError')$('status').textContent=t('Check access and refresh history before retrying.','Проверьте доступ и обновите историю перед повтором.')}
+ try{await fn()}catch(e){if(v===version&&e.name!=='AbortError')$('status').textContent=({
+ 409:t('State changed. Review the current task before retrying.','Состояние изменилось. Сверьте задачу перед повтором.'),
+ 429:t('Too many requests. Wait before retrying.','Слишком много запросов. Повторите позже.'),
+ 503:t('Source or journal unavailable. No result confirmed.','Источник или журнал недоступен. Результат не подтверждён.')
+ })[e.status]||t('Check access and refresh history before retrying.','Проверьте доступ и обновите историю перед повтором.')}
 }
 async function watch(id){
  const v=version

@@ -1,6 +1,37 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpenDevOps · Tasks</title><link rel="stylesheet" href="/panel.css">
-<main><header><strong>OpenDevOps</strong><button id="lang">RU</button></header>
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenDevOps · Self-hosted</title><link rel="stylesheet" href="/panel.css"></head>
+<body><main>
+<header><strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M27 3H10L3 10V22L10 29H27" fill="none" stroke="currentColor" stroke-width="3"/><path d="m14 9 8 7-8 7" fill="none" stroke="#52d9b2" stroke-width="3"/></svg>OpenDevOps</strong><span>Self-hosted</span><button id="lang">RU</button></header>
 <h1 id="title"></h1><p id="hint"></p>
-<button id="sso" hidden></button><section id="login"><label><span id="pl"></span><input id="project" maxlength="32" autocomplete="off"></label><label><span id="tl"></span><input type="password" id="token" maxlength="64" autocomplete="off" spellcheck="false"></label><button id="connect"></button></section>
-<section hidden id="session"><h2 id="scope"></h2><button hidden id="endAll"></button><p id="lifetime"></p><section id="terminal" hidden><label for="command" id="commandLabel"></label><code id="allowed">investigate · sre · trace · history · report · incidents</code><input id="command" maxlength="16" autocapitalize="off" autocomplete="off" spellcheck="false" aria-describedby="allowed" value="investigate"><button id="runRead"></button><pre id="output" role="status" aria-live="polite"></pre></section><div><select id="action" aria-label="Check"><option value="iac">Terraform / OpenTofu</option><option id="scoped" value="iac-plan">IaC / scoped fingerprint</option><option value="ansible">Ansible</option><option id="ai" value="triage">Local AI</option></select><label hidden id="fingerprint">SHA-256<input id="sha" maxlength="64" autocomplete="off" spellcheck="false"></label><button id="submit"></button><button id="reload"></button><button id="disconnect"></button></div><button id="trace" hidden></button><pre hidden id="chain" aria-live="polite"></pre><button id="report" hidden></button><pre id="result" hidden></pre><button hidden id="incidents"></button><pre hidden id="past"></pre><h2 id="history"></h2><div id="tasks"></div><h2 id="audit"></h2><div id="events"></div></section><p role="status" id="status"></p></main>
-<script src="/panel.js"></script></html>
+<button id="sso" hidden></button>
+<section id="login">
+<label><span id="pl"></span><input id="project" maxlength="32" autocomplete="off" spellcheck="false"></label>
+<label><span id="tl"></span><input type="password" id="token" maxlength="64" autocomplete="off" spellcheck="false"></label>
+<button id="connect"></button></section>
+<p role="status" id="status"></p>
+<section hidden id="session">
+<div class="rail"><h2 id="scope"></h2><span id="lifetime"></span><button hidden id="endAll"></button><button id="reload"></button><button id="disconnect"></button></div>
+<div class="desk">
+<nav id="sections">
+<button id="inspect" hidden></button><button id="sre" hidden></button>
+<button id="trace" hidden></button><button id="report" hidden></button><button hidden id="incidents"></button>
+<button id="pending" hidden></button><button id="allTasks"></button><button id="activity"></button>
+</nav>
+<div class="workspace">
+<p id="sourceHint"></p>
+<section id="terminal" hidden>
+<div id="visual" hidden tabindex="-1" aria-live="polite"></div>
+<pre hidden id="chain" tabindex="-1" aria-live="polite"></pre>
+<pre id="result" tabindex="-1" hidden></pre><pre hidden id="past" tabindex="-1"></pre>
+<label for="command" id="commandLabel"></label>
+<code id="allowed">investigate · sre · trace · history · report · incidents</code>
+<div class="row"><input id="command" maxlength="16" autocapitalize="off" autocomplete="off" spellcheck="false" aria-describedby="allowed" value="investigate"><button id="runRead"></button></div>
+<pre id="output" role="status" aria-live="polite"></pre></section>
+<div id="queue"><select id="action" aria-label="Check"><option value="iac">Terraform / OpenTofu</option><option id="scoped" value="iac-plan">IaC / scoped fingerprint</option><option value="ansible">Ansible</option><option id="ai" value="triage">Local AI</option></select>
+<label hidden id="fingerprint">SHA-256<input id="sha" maxlength="64" autocomplete="off" spellcheck="false"></label><button id="submit"></button></div>
+<h2 id="history" tabindex="-1"></h2><p id="emptyTasks"></p><div id="tasks"></div>
+<h2 id="audit" tabindex="-1"></h2><div id="events"></div>
+</div></div></section></main>
+<script src="/panel.js"></script></body></html>
