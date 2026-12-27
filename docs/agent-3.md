@@ -158,3 +158,17 @@ Raw model proposals agreed 14 times and contradicted the deterministic compariso
 [Team configuration and rollback](manual.md#team-sso-preview-and-migration-from-290). One isolated TLS broker per tenant/project and explicit subject mappings. TestOIDCTeam covers key rotation, forged tokens, replay, role conflicts, scope and revocation before claim. scripts/test_oidc.mjs uses a disposable TLS issuer. scripts/test_task_audit.py exercises the external copy and expiry policy. Restore CI now pins the v2.9.0 commit. External SSO remains preview.
 
 The Go module uses /v3. See [migration](migration.md). Hosted tests are deferred. The model pilot does not establish improved diagnosis. Local lab changes do not qualify production writes.
+
+## Platform work after 3.0.0
+
+Development branch `develop/platform`. Public static WASM and the private broker are separate origins. No credentials, account discovery or API forwarding on the public site.
+
+| Stage | Existing boundary | End-to-end acceptance |
+| --- | --- | --- |
+| 1. Workspace | Static examples and a separate embedded task panel | Share evidence presentation. Sign in to one project, compare two server snapshots, inspect SRE and release data, independently review a task, disconnect and switch projects without retaining results. Run RU/EN Chrome and offline regression. |
+| 2. API | Typed POST operations and bounded streams | Publish versioned contracts, verify idempotent reconnect and stale state handling across clients. |
+| 3. Identity | Static hashes or explicit OIDC mappings | Exercise least privilege, secret rotation and immediate revocation across active sessions. Corporate SSO stays preview. |
+| 4. Execution | Fixed lab adapters | Revalidate target, permission and evidence before every disposable action. Require separate approval for rollback. No production writes. |
+| 5. Advice | Deterministic investigation and optional memory | Prove history isolation and deletion. Measure model value against a frozen baseline before changing defaults. |
+| 6. Regional trace | Signed builds and offline exports | Test missing identity, conflicting digest, incomplete pagination and IAM failures. Hosted services remain preview without accounts. |
+| 7. Operations | Bounded local scheduler and audit journal | Stress concurrent projects, deny on storage failure, restore and reconcile access, repeat native and browser tests. |
