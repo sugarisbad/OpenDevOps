@@ -174,3 +174,9 @@ Development branch `develop/platform`. Public static WASM and the private broker
 | 7. Operations | Bounded local scheduler and audit journal | Stress concurrent projects, deny on storage failure, restore and reconcile access, repeat native and browser tests. |
 
 Stage 1 local evidence on Windows. The embedded panel shares the offline evidence renderer and uses the existing broker routes. Chrome exercised operator and approver flows, cross-project refusal, a second incident read, missing SRE state, trace and report, reconnect and cancellation. The static console stayed offline. Installation and restore smoke used the current binary only. Hosted accounts and production changes were outside this test.
+
+### Platform identity and persistence
+
+1. Opt-in PostgreSQL identity store per tenant/project. Test versioned transactional migration, restricted runtime grants, backup/restore and scope mismatch. Keep existing task journal until a separately verified data migration.
+2. Admin-controlled registration, email verification before password creation, Argon2id, single-use expiring links, cooldown, throttling and reset invalidation. Exercise HTTPS and local TLS SMTP with disposable PostgreSQL. No public accounts.
+3. Require explicit membership, rotation and a separate encrypted secret manager with keys outside PostgreSQL. Prove denial after revocation and test restore before widening roles or moving task data.
