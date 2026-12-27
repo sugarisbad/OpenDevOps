@@ -23,7 +23,6 @@ probe healthz
 probe readyz
 mkdir -m 700 "$OD_HOME/proxy"
 cat > "$OD_HOME/proxy/nginx.conf" <<'NGINX'
-load_module /usr/lib/nginx/modules/ngx_stream_module.so;
 pid /tmp/nginx.pid;
 error_log stderr;
 events {}
@@ -36,9 +35,15 @@ stream {
   }
 }
 NGINX
-proxy=$(docker run -d --rm --network host --user "$OD_UID:$OD_GID" --cap-drop ALL --read-only --security-opt no-new-privileges --tmpfs /tmp -v "$OD_HOME/proxy:/private" --entrypoint nginx nginx:stable-bookworm -c /private/nginx.conf -g 'daemon off;')
-trap 'docker stop "$proxy" >/dev/null || true; stack --profile dev down' EXIT
+image=nginx@sha256:552e7481ca93ffccd046aa658dbbed22caefbc09c66fa7cd247cbb90b8a5c609
+flags=$(docker run --rm --network none --entrypoint nginx "$image" -V 2>&1)
+if [[ "$flags" == *"--with-stream=dynamic"* ]]; then
+  sed -i '1i load_module /usr/lib/nginx/modules/ngx_stream_module.so;' "$OD_HOME/proxy/nginx.conf"
+fi
+proxy=$(docker run -d --network host --user "$OD_UID:$OD_GID" --cap-drop ALL --read-only --security-opt no-new-privileges --tmpfs /tmp --tmpfs /var/cache/nginx:mode=1777 -v "$OD_HOME/proxy:/private" --entrypoint nginx "$image" -e stderr -c /private/nginx.conf -g 'daemon off;')
+trap 'docker logs "$proxy"; docker rm -f "$proxy" >/dev/null; stack --profile dev down' EXIT
 for i in {1..20}; do test -S "$OD_HOME/proxy/tls.sock" && break; sleep .5; done
+test -S "$OD_HOME/proxy/tls.sock"
 test "$(curl -sS --unix-socket "$OD_HOME/proxy/tls.sock" --cacert "$OD_HOME/config/crt" -o /dev/null -w '%{http_code}' https://127.0.0.1:8787/readyz)" = 204
 echo "PASS nginx private stream TLS passthrough"
 python3 - <<'PY'
