@@ -86,6 +86,73 @@ try{
       await writeFile(join(process.env.BRAND_PREVIEW_DIR,"opendevops-tools-"+scheme+"-mobile.png"),Buffer.from(shot.data,"base64"))
    }
  }
+ // The dashboard operates on local files after worker initialization.
+ await cdp("Network.enable")
+ for(const [prefix,width] of [["/",1366],["/en/",375]]){
+  await cdp("Emulation.setDeviceMetricsOverride",{width,height:920,deviceScaleFactor:1,mobile:width===375})
+  const visit=async path=>{
+   const url=origin+prefix+path
+   await cdp("Page.navigate",{url})
+   await until("location.href==="+JSON.stringify(url)+" && document.readyState==='complete'")
+  }
+  const click=async selector=>evaluate("document.querySelector("+JSON.stringify(selector)+").click();true")
+  const switchTo=async name=>{
+   await click('#console a[href="#'+name+'"]')
+   await until("document.querySelector('#console a[aria-current]')?.hash==='#"+name+"'")
+   assert(await evaluate("document.documentElement.scrollWidth<=innerWidth"),"overflow "+name)
+  }
+  const attach=async (id,text)=>evaluate("(()=>{const dt=new DataTransfer();dt.items.add(new File(["+JSON.stringify(text)+"],'sample.log'));const input=document.getElementById("+JSON.stringify(id)+");input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));return true})()")
+  await visit("")
+  await until("document.querySelector('#runLocal')?.disabled===false")
+  if(process.env.CONSOLE_SHOTS){
+   const shot=await cdp("Page.captureScreenshot",{format:"png"})
+   await writeFile(join(process.env.CONSOLE_SHOTS,"console-"+width+".png"),Buffer.from(shot.data,"base64"))
+  }
+  await cdp("Network.emulateNetworkConditions",{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0})
+  await click("#runLocal")
+  await until("!!document.querySelector('#notice').textContent")
+  await attach("primary","Warning CrashLoopBackOff: OOMKilled")
+  await click("#runLocal")
+  await until("document.querySelector('#analysis').textContent.includes('provide_followup_log')")
+  await attach("later","Warning CrashLoopBackOff: OOMKilled")
+  await click("#runLocal")
+  await until("document.querySelector('#analysis').textContent.includes('persistent')")
+  await click("#clearLocal")
+  assert(await evaluate("!document.querySelector('#primary').files.length && !document.querySelector('#analysis pre')"))
+  await click("#sample")
+  await until("!!document.querySelector('#analysis pre')")
+  await cdp("Network.emulateNetworkConditions",{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1})
+  await click("#clearLocal")
+  await until("document.querySelector('#runLocal')?.disabled===false")
+  await switchTo("checks")
+  for(const kind of ["diagnose","review","ansible","opentofu"]){
+   await evaluate("document.querySelector('#kind').value='"+kind+"';document.querySelector('#kind').dispatchEvent(new Event('change'));true")
+   await click("#sample")
+   await until("!document.querySelector('#sample').disabled")
+   assert(await evaluate("!!document.querySelector('#analysis pre')"),kind+" "+await evaluate("document.querySelector('#notice').textContent"))
+  }
+  await switchTo("incident")
+  await click("#advance")
+  await until("location.hash==='#approvals' && !!document.querySelector('#advance')")
+  await click("#advance")
+  await click("#advance")
+  assert(await evaluate("document.querySelector('#view').textContent.includes('HTTP 200')"))
+  for(const page of ["history","audit","release","integrations","setup"]) {
+   await switchTo(page)
+   if(page==="audit")assert(await evaluate("document.querySelector('#view').textContent.includes('reviewer')"))
+   if(page==="integrations")assert(await evaluate("document.querySelector('#filter').value='Lab only';document.querySelector('#filter').dispatchEvent(new Event('change'));document.querySelector('#directory').children.length===1"))
+  }
+  for(const path of ["#builder","github-actions/","kubernetes-helm/","terraform/"]){
+   await visit(path)
+   await until("!document.querySelector('#utilities')?.hidden && document.querySelector('#submit')?.disabled===false")
+   if(path==="#builder"){
+    await click("#example")
+    await click("#submit")
+   }else await click("#overview button")
+   await until("document.querySelector('#report')?.hidden===false")
+  }
+  console.log("PASS visual console",prefix,width,"offline investigation, four file checks, demo, catalog and legacy routes")
+ }
  // Optional real loopback task broker and outbound runner. No external accounts.
  if(process.env.OPENDEVOPS_TASK_BINARY){
    const {randomBytes,createHash}=await import("node:crypto")

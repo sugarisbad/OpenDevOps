@@ -30,6 +30,6 @@ shutil.copytree(root / "web/fonts", out / "fonts", dirs_exist_ok=True)
 shutil.copytree(root / "web/icons", out / "icons", dirs_exist_ok=True)
 shutil.copytree(root / "web/brand", out / "brand", dirs_exist_ok=True)
 render_pages(root / "web", out)
-for name in ("app.css", "app.js", "worker.js", "mark.svg", "cli.js", "cli.css"):
+for name in ("app.css", "app.js", "console.js", "console.css", "worker.js", "mark.svg", "cli.js", "cli.css"):
     shutil.copyfile(root / "web" / name, out / name)
 wasm.with_suffix(".wasm.gz").write_bytes(gzip.compress(wasm.read_bytes(), compresslevel=7, mtime=0))

@@ -1,0 +1,78 @@
+.backdesk {display:inline-block;margin-bottom:14px}
+#console {
+  display:grid; grid-template-columns:222px minmax(0,1fr);
+  border:1px solid var(--line);border-radius:18px;overflow:hidden;
+  background:var(--window);box-shadow:0 24px 80px #00182224;
+  font:500 15px/1.55 Manrope,system-ui,sans-serif;overflow-wrap:anywhere
+}
+#console nav {padding:16px 13px;background:var(--panel);border-right:1px solid var(--line)}
+#console nav a {display:block;color:var(--ink);font-size:14px;padding:9px 12px;border-radius:7px}
+#console nav a[aria-current],#console nav a:hover {background:color-mix(in srgb,var(--mint) 12%,transparent);color:var(--mint)}
+#console nav a[aria-current] {box-shadow:inset 3px 0 var(--mint);font-weight:800}
+#console .group,#console small,#console .rail,#console #directory span {font:600 12px/1.6 var(--mono);color:var(--mint);letter-spacing:.025em}
+#console .group {text-transform:uppercase;font-size:11px;padding:15px 12px 6px;color:var(--muted)}
+#console .desk {min-width:0}
+#console .rail,#console .strip,#console .row {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#console .rail,#console .strip {justify-content:space-between}
+#console .rail {border-bottom:1px solid var(--line);padding:16px var(--pad);color:var(--muted)}
+#signal {color:var(--mint)}
+#view {padding:var(--pad);min-width:0}
+#console h1 {font:800 clamp(26px,3vw,40px)/1.16 Manrope,system-ui,sans-serif;letter-spacing:-.04em;margin:0 0 14px}
+#console h3 {font:750 19px/1.35 Manrope,system-ui,sans-serif;margin:14px 0 8px}
+#console p,#console label {color:var(--muted);max-width:72ch;margin:10px 0 16px}
+#console .split {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin:28px 0;border:1px solid var(--line);border-radius:13px}
+#console section,#console form {display:block;min-width:0;padding:clamp(16px,2.2vw,28px);border:0;margin:0}
+#console form {border-right:1px solid var(--line)}
+#console section {background:var(--panel);border-radius:0 12px 12px 0}
+#view>section {margin:18px 0;border-radius:12px}
+#console .empty {text-align:center;padding:55px 0 20px;background:radial-gradient(ellipse closest-side,#32ac9820,transparent)}
+#console input,#console select {width:100%;max-width:100%;background-color:var(--window);color:var(--ink);min-height:44px}
+#console input::file-selector-button {color:var(--window);background:var(--mint)}
+#console button {padding:10px 14px;border-radius:8px;border:1px solid var(--line);color:var(--ink);font-size:14px;font-weight:750;min-height:44px}
+#console button:hover {border-color:var(--mint)}
+#console #advance,#console #runLocal {background:var(--mint);color:var(--window);border-color:transparent}
+#console #clearLocal {border:0;padding-inline:2px;color:var(--muted)}
+#console .strip {border-top:1px solid var(--line);padding-top:18px;font-size:14px}
+#console a:hover {text-decoration:underline}
+#console .sim,#console #notice:not(:empty) {color:var(--ink);border-left:3px solid #df9741;padding:8px 14px;background:#df974113}
+#console #notice:empty {display:none}
+#console pre {font:13px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto;background:var(--window);color:var(--ink);padding:12px;border-radius:8px}
+#console .timeline {display:grid;grid-template-columns:repeat(4,1fr);list-style:none;padding:0;gap:4px}
+#console li {border-top:3px solid var(--line);padding:10px 6px;color:var(--muted);font-size:13px}
+#console li.done {border-color:var(--mint);color:var(--ink)}
+#console li strong,#console li span {display:block;margin:5px 0}
+#directory>div {display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;padding:16px 0;border-top:1px solid var(--line)}
+#console #directory p {grid-column:1/-1;margin:0}
+#console :focus-visible {outline:2px solid var(--mint);outline-offset:2px}
+@media(max-width:960px){
+  #console {grid-template-columns:minmax(0,1fr)}
+  #console nav {display:flex;gap:5px;overflow-x:auto;padding:9px;border:0;border-bottom:1px solid var(--line)}
+  #console nav a {white-space:nowrap;flex:none}
+  #console .group {display:none}
+}
+@media(max-width:740px){
+  #console .split,#console #directory>div {grid-template-columns:minmax(0,1fr)}
+  #console .timeline {grid-template-columns:1fr 1fr}
+  #console form {border-right:0;border-bottom:1px solid var(--line)}
+  #console .empty {padding:15px 0 0}
+  #console .rail,#view {padding:16px}
+  #console .rail {font-size:11px}
+  #console .row {gap:7px}
+  #console button {padding-inline:10px}
+}
+
+#console h1::before,#console h1::after {content:none}
+#console .modes {padding:20px var(--pad) 0;font:600 13px var(--mono);color:var(--muted)}
+#console .modes a {display:inline-block;padding:5px 0}
+#view {padding-top:16px}
+#console nav {scrollbar-width:thin}
+#console #heading:focus {outline:none}
+@media(max-width:740px){
+ #console .modes {padding:12px 16px 0;font-size:12px}
+ #console nav a {min-height:44px}
+}
+@media(max-width:450px){
+ .bar .product {display:none}
+ .bar .brand {margin-right:auto}
+ .bar {gap:8px}
+}

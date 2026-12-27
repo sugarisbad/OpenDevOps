@@ -475,22 +475,17 @@ function result(data) {
   $('report').hidden = false
   $('reportTitle').focus()
 }
-for(const a of tabs) {
-  const k = a.dataset.tool
-  a.prepend(icon(k))
-  a.onclick = e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.button !== 0) return
-    e.preventDefault()
-    if (mode === k) return
-    history.pushState(null,'',a.pathname)
-    choose(k)
-  }
+function resetUtility() {
+  generation++
+  worker?.terminate()
+  worker = undefined
+  ready = busy = false
+  clearResult()
+  $('form').reset()
+  windowState('normal')
 }
-window.onpopstate = () => {
-  const active = tabs.find(a=>a.pathname === location.pathname)
-  if (active && active.dataset.tool !== mode) choose(active.dataset.tool)
-}
+// Native navigation keeps the selected tool addressable and clears imported files.
+tabs.find(a=>a.dataset.tool==='infra').hash='builder'
 $('resetButton').onclick = () => choose(mode)
 window.onpagehide = () => {clearResult(); worker?.terminate(); $('form').reset()}
 window.onpageshow = e => {if(e.persisted) location.reload()}
-choose($('tools').querySelector('[aria-current]').dataset.tool)

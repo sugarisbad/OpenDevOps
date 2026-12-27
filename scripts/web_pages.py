@@ -114,8 +114,13 @@ def render_pages(web, out):
             )
             target = out / path.lstrip("/")
             target.mkdir(parents=True, exist_ok=True)
+            landing = dict(page)
+            if key == "infra":
+                landing["title"] = "OpenDevOps | Incident console" if en else "OpenDevOps | Расследование инцидентов"
+                landing["description"] = ("Investigate logs locally, review changes and explore a simulated incident."
+                                          if en else "Проверяйте журналы и изменения локально. Разберите учебный инцидент и соберите проект кластера.")
             html = template.substitute(
-                **{k: escape(v) for k, v in page.items()}, lang=lang, prefix=prefix,
+                **{k: escape(v) for k, v in landing.items()}, lang=lang, prefix=prefix,
                 canonical=canonical, route=ROUTES[key], nav=nav, key=key,
                 language="RU" if en else "EN", alternate=("/" if en else "/en/") + ROUTES[key],
                 service=SERVICES[key], schema=json.dumps(schema, ensure_ascii=False),
