@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	_ "github.com/lib/pq"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/agentwire"
 	"golang.org/x/crypto/argon2"
 	"io"
 	"log"
@@ -76,7 +77,10 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		deny(429)
 		return
 	}
-	var q struct{ Op, Email, Password, Token, Snapshot, Follow, Kind, Project, Name string }
+	var q struct {
+		agentwire.Request
+		Email, Password, Snapshot, Follow, Kind, Project, Name, Reviewer string
+	}
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32768))
 	d.DisallowUnknownFields()
 	if d.Decode(&q) != nil || d.Decode(new(any)) != io.EOF {
@@ -151,7 +155,7 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		salt := random(16)
-		stmt := "UPDATE members SET salt=$2,verifier=$3 WHERE email=$1 RETURNING id"
+		stmt := "UPDATE members SET credential_epoch=credential_epoch+1,salt=$2,verifier=$3 WHERE email=$1 RETURNING id"
 		if signup {
 			stmt = "INSERT INTO members(email,salt,verifier) VALUES($1,$2,$3) RETURNING id"
 		}
@@ -191,6 +195,13 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			cookie(t, 1800)
 			ok()
 		}
+	case "enroll", "poll", "complete":
+		if r.Header.Get("Cookie") != "" || q.Project != "" {
+			bad(w)
+			return
+		}
+		machine(ctx, w, tx, q.Request)
+		return
 	case "submit":
 		if q.Project != "" || r.Header.Get("Cookie") != "" {
 			deny(403)
@@ -198,7 +209,7 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		submit(ctx, w, tx, q.Token, q.Kind, q.Snapshot)
 		return
-	case "issue", "tickets", "revoke", "projects", "create", "logout", "history", "diagnose", "clear":
+	case "inbox", "device", "pair", "disconnect", "assign", "approve", "cancel", "plan", "issue", "tickets", "revoke", "projects", "create", "logout", "history", "diagnose", "clear":
 		c, err := r.Cookie("__Host-od")
 		if err != nil || !tokenRE.MatchString(c.Value) || tx.QueryRowContext(ctx, "SELECT member FROM sessions WHERE digest=$1 AND expires>now() FOR SHARE", hash(c.Value)).Scan(&id) != nil {
 			deny(401)
@@ -217,6 +228,11 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if _, err = tx.ExecContext(ctx, "SELECT set_config('app.member',$1,true)", id); err != nil {
 			deny(503)
+			return
+		}
+		switch q.Op {
+		case "inbox", "device", "pair", "disconnect", "assign", "approve", "cancel", "plan":
+			team(ctx, w, tx, id, q.Op, q.Project, q.Reviewer, q.Kind, q.Digest)
 			return
 		}
 		if q.Op == "projects" || q.Op == "create" {

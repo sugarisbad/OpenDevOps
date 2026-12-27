@@ -88,7 +88,7 @@ function draw(){
  for(const p of projects)sel.add(new Option(p.name,p.id))
  sel.value=project;sel.onchange=()=>{const id=sel.value;sel.value=project;task(()=>change(id))}
  const nav=$('nav');nav.replaceChildren()
- const pages={dashboard:t('Обзор','Overview'),checks:t('Проверки','Checks'),history:t('История','History'),projects:t('Проекты','Projects'),runner:t('Сборщик','Runner'),tools:t('Инструменты','Tools')}
+ const pages={dashboard:t('Обзор','Overview'),checks:t('Проверки','Checks'),history:t('История','History'),projects:t('Проекты','Projects'),runner:t('Импорт','Upload'),devices:t('Агенты','Agents'),tools:t('Инструменты','Tools')}
  for(const [key,title] of Object.entries(pages))action(nav,title,async()=>{if(key==='history')reports=await api('history',{project});go(key)},'',key).setAttribute('aria-current',String(key===view))
  main.replaceChildren();node(main,'div','OpenDevOps   /   '+sel.selectedOptions[0].text,'kicker')
  node(main,'h1',pages[view])
@@ -121,6 +121,7 @@ function draw(){
   for(const opt of sel.options)action(node(main,'article'),opt.text+' →',()=>change(opt.value))
  }
  if(view==='runner')runner()
+ if(view==='devices')devices()
  if(view==='tools'){
   node(main,'p',t('Данные браузерных инструментов остаются во вкладке. Для активных подключений нужен собственный сервер.','Browser tools keep inputs in this tab. Live connections require your own server.'))
   for(const [url,label] of [['cli/','WASM CLI'],['kubernetes-helm/','Kubernetes / Helm'],['terraform/','Terraform'],['github-actions/','GitHub Actions'],['#integrations',t('Каталог интеграций','Integration catalog')],['#setup','Self-hosted']])node(node(main,'article'),'a',label+' ↗').href=base()+url
@@ -237,3 +238,91 @@ function runner(){
  action(row,t('Статус','Status'),refresh,'','tickets')
  node(timeline,'p',t('Нажмите «Статус», чтобы получить журнал.','Select Status to fetch the log.'))
 }
+
+function devices(){
+ const control=node(main,'article'),inbox=node(main,'article')
+ const status=node(main,'section')
+ const title={platform:t('ОС и архитектура','OS and architecture'),memory:t('Доступная память Linux, %','Linux available memory, %')}
+ function preview(box,j){
+  node(box,'h3',title[j.Plan.Kind])
+  node(box,'p',j.State+' · '+t('до ','until ')+new Date(j.Deadline*1000).toLocaleString())
+  const p=j.Plan
+  for(const [key,value] of [[t('Проект','Project'),p.Project],[t('Инициатор','Requester'),p.Owner],[t('Согласующий','Approver'),p.Reviewer],[t('Устройство','Device'),p.Device],['SHA‑256',j.Digest]]){
+    node(box,'small',key);node(box,'pre',value)
+  }
+  if(j.Result)node(box,'h2',j.Result)
+ }
+ async function reviews(){
+  const data=await api('inbox')
+  inbox.replaceChildren()
+  node(inbox,'h2',t('Согласования','Approvals'))
+  node(inbox,'p',t('Передайте свой ID владельцу проекта для назначения согласующим. Роль не даёт доступа к истории.','Share your ID with a project owner to become their approver. No report access is granted.'))
+  node(inbox,'pre',data.id)
+  if(!data.requests.length)node(inbox,'p',t('Нет ожидающих запросов','No pending requests'))
+  for(const r of data.requests){
+   const b=node(inbox,'article');preview(b,r.job)
+   action(b,t('Одобрить эту проверку','Approve this check'),async()=>{
+    if(!confirm(t('Вы сверили ключ и хеш плана с владельцем?','Did you verify the key and plan hash with the owner?')))return
+    await api('approve',{project:r.project,digest:r.job.Digest});await reviews()
+   },'primary')
+  }
+ }
+ node(inbox,'h2',t('Для согласующего','For approvers'))
+ action(inbox,t('Мой ID и запросы','My ID and requests'),reviews,'','inbox')
+ node(control,'h2',t('Постоянное подключение','Persistent connection'))
+ node(control,'p',t('Только чтение. Одна машина на именованный проект. Подключение на 7 дней, без входящих портов. Доступ подтверждает другой пользователь.','Read only. One machine per named project for 7 days, no inbound ports. A separate account must approve each check.'))
+ if(!project){
+  action(control,t('Создать или выбрать проект','Create or select a project'),()=>go('projects'))
+  return
+ }
+ node(control,'pre','go build ./cmd/od-runner\n./od-runner enroll\n./od-runner run')
+ node(control,'p',t('Для проверки памяти в Linux укажите run --memory. Сверьте ID проекта и открытый ключ из терминала перед согласованием.','For memory checks on Linux use run --memory. Verify the project ID and public key from the terminal before approving.'))
+ node(control,'pre',project)
+ const row=node(control,'div','','row')
+ action(row,t('Код подключения','Pair device'),async()=>{
+  if(!confirm(t('Новый код отключит предыдущее устройство и отменит активный план. Продолжить?','A new code revokes the existing device and cancels any current plan. Continue?')))return
+  const {code}=await api('pair',{project});status.replaceChildren()
+  const b=node(status,'article')
+  node(b,'p',t('Одноразовый код на 10 минут. Введите его только в od-runner enroll.','Single-use code for 10 minutes. Enter only into od-runner enroll.'))
+  const v=node(b,'pre',code);setTimeout(()=>{v.textContent=''},600000)
+ },'primary','pair')
+ action(row,t('Обновить статус','Refresh status'),refresh,'','device')
+ async function refresh(){
+  const r=await api('device',{project})
+  status.replaceChildren()
+  const b=node(status,'article')
+  if(r.empty){node(b,'p',t('Нет подключения','No linked device'));return}
+  node(b,'h2',r.active?t('Ключ действителен','Valid credential'):t('Нет активного ключа','No active credential'))
+  node(b,'p',t('Последний контакт · ','Last contact · ')+(r.seen?new Date(r.seen*1000).toLocaleString():'—'))
+  node(b,'p',t('Срок · ','Expires · ')+new Date(r.expires*1000).toLocaleString())
+  node(b,'pre',r.key)
+  action(b,t('Отозвать подключение','Revoke connection'),async()=>{
+   if(confirm(t('Отключить устройство и отменить план?','Disconnect and cancel the plan?'))){await api('disconnect',{project});await refresh()}
+  },'danger','disconnect')
+  if(r.active){
+   const actor=field(b,t('ID согласующего','Approver ID'),'text','reviewer')
+   actor.value=r.reviewer
+   action(b,t('Назначить согласующего','Assign approver'),async()=>{
+    if(r.reviewer&&!confirm(t('Сбросить текущий план?','Reset current plan?')))return
+    await api('assign',{project,reviewer:actor.value.trim()});await refresh()
+   },'','assign')
+   if(r.reviewer&&!['approved','planned','running'].includes(r.job.State)){
+    const k=field(b,t('Новая проверка','New check'),'select','device-kind')
+    for(const key in title)k.add(new Option(title[key],key))
+    action(b,t('Подготовить план','Prepare plan'),async()=>{await api('plan',{project,kind:k.value});await refresh()},'primary','plan')
+   }
+  }
+  if(r.job.State){
+   const p=node(status,'article');preview(p,r.job)
+   if(['approved','planned','running'].includes(r.job.State))action(p,t('Отменить','Cancel'),async()=>{await api('cancel',{project,digest:r.job.Digest});await refresh()},'danger')
+  }
+  const audit=node(status,'article');node(audit,'h2',t('Журнал проекта','Project audit'))
+  for(const e of r.events){
+   const d=node(audit,'details')
+   node(d,'summary',e.event+' · '+new Date(e.at).toLocaleString())
+   node(d,'pre',e.actor+'\n'+e.manifest)
+  }
+ }
+ main.insertBefore(status,inbox)
+}
+

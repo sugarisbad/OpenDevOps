@@ -1,14 +1,15 @@
 # Public console candidate
 
 Separate service. The public WASM site and private broker stay independent.
-One verified member owns exactly one workspace. No shared projects, operator,
-admin, vault, runner or write API. The only investigation input is a sanitized
-snapshot up to 16 KiB. Only rule-derived results are stored (last 20).
+Each verified member owns a private workspace with named projects. An assigned
+second account can approve only an exact device probe. No shared reports,
+private broker, vault, admin or infrastructure write API. See the
+[coverage and runner guide](../../docs/public-coverage.md).
 The browser sends snapshots to the service, unlike offline WASM.
 
 ## Disposable verification
 Use a new local PostgreSQL cluster only. The test removes throttle records
-and expires challenges in that cluster. Run 001.sql as the migration owner.
+and expires challenges in that cluster. Run migrations 001.sql through 004.sql in order as the migration owner.
 The disposable test login labowner must be able to SET ROLE od_web.
 Set OD_TEMP_TEST to the exact string in main_test.go, PGPASSWORD via the
 test environment, and OD_TEST_CHROME=1 with Python Playwright and local Chrome.

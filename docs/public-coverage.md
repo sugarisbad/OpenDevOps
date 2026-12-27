@@ -3,14 +3,14 @@
 | Work | Public candidate | Private boundary |
 |---|---|---|
 | Identity | Email confirmation, reset, Argon2id, personal membership, session expiry | OIDC and team administration remain private |
-| Projects | Owner-only project IDs scoped by session + PostgreSQL RLS, last 20 reports per project | No shared role grants |
+| Projects | Owner-only project IDs scoped by session + PostgreSQL RLS, last 20 reports per project | Separate approval role for device plans only |
 | Incidents | Compare two sanitized snapshots, replay SRE exports, history/export | Live scraping and schedules require private installation |
 | Delivery | OCI comparisons, regional release export, CI jobs, review diff | Signing keys, registry access and provenance verification stay private |
 | Kubernetes / Helm | Log investigations, diff review and offline generator | kubectl, chart execution and approved repairs stay private |
 | IaC / hosts | Terraform/OpenTofu JSON, Compose snapshot, Ansible report, Linux samples | No SSH credentials, playbooks, apply or rollback on the public host |
 | Regional | Yandex, Selectel, VK inventory, supported regional release exports | Hosted providers remain contract preview. Other adapters via native CLI |
 | AI | Deterministic analysis. Offline browser tools linked independently | No model API key or automatic external calls. Private setup only |
-| Runner | One-use export grant, scoped to project and kind, revocation and expiry | No remote shell. Team approvals and write jobs require a separate release |
+| Runner | One-use export grant, scoped to project and kind, revocation and expiry | No remote shell. Use Devices for independent approval of read-only probes |
 
 Acceptance requires two accounts, distinct projects, no raw snapshot retention, rejected foreign reads, token replay denial, offline compatibility, RU/EN browser checks and restore rehearsal before rollout. Snapshot results do not prove live health.
 
@@ -33,8 +33,18 @@ Sign in at /console/. Use Projects to separate reports, Checks to import evidenc
 
 ## One-use collector / Одноразовый сборщик
 
-Build with go build ./cmd/od-submit from this branch. Run ./od-submit memory on Linux or ./od-submit ci sanitized.json. On the Runner page issue a matching ten-minute grant and enter it at the hidden terminal prompt after reviewing the local input and hash. A new grant revokes the previous one in that project. A grant authorizes only one successful submission. The client cannot request jobs, read history or approve changes. An export is untrusted. No persistent runner identity is established. Review the most recent 20 grant events using Status. The quota is 20 grants per account in 24 hours.
+Build with go build ./cmd/od-submit from this branch. Run ./od-submit memory on Linux or ./od-submit ci sanitized.json. On the Import page issue a matching ten-minute grant and enter it at the hidden terminal prompt after reviewing the local input and hash. A new grant revokes the previous one in that project. A grant authorizes only one successful submission. The client cannot request jobs, read history or approve changes. An export is untrusted. This one-shot import does not establish a persistent runner identity. Review the most recent 20 grant events using Status. The quota is 20 grants per account in 24 hours.
 
 Соберите CLI из этой ветки командой go build ./cmd/od-submit. В Linux запустите ./od-submit memory, для CI используйте ./od-submit ci sanitized.json. В разделе «Сборщик» выдайте код для нужного проекта и типа проверки. После проверки файла и его хеша введите код в терминале без эха. Код действует 10 минут, до первой успешной отправки или отзыва. Файлы передаются целиком. В режиме memory передаются только MemTotal и MemAvailable. Сборщик не выполняет удалённых команд. Журнал разрешений показывает последние 20 событий, лимит выдачи — 20 за сутки на аккаунт.
 
-Apply 001.sql, 002.sql, 003.sql in order to a new private database. For upgrades back up first and apply only missing migrations. Keep SQL, settings, keys and backups outside the web root. No database port is required. Restore using a separate database with roles provisioned and invalidate restored sessions, challenges and tickets before activation.
+Apply 001.sql, 002.sql, 003.sql, 004.sql in order to a new private database. For upgrades back up first and apply only missing migrations. Keep SQL, settings, keys and backups outside the web root. No database port is required. Restore using a separate database with roles provisioned and invalidate restored sessions, challenges tickets and device links before activation.
+
+## Devices / Исполнители
+
+Build from this branch with `go build ./cmd/od-runner`. Use a private terminal with an unlocked OS keyring. In your verified account select a project and issue a pairing code. Within ten minutes run `./od-runner enroll` and enter the code at the hidden prompt. Start `./od-runner run` in the foreground. Compare the public key in the console and terminal before requesting a probe. No inbound port is required. Stop with Ctrl+C. Restart manually after a network failure. One local identity per keyring, one runner per project.
+
+A second verified account shares its ID from Approvals. Assign this reviewer, prepare a plan, compare project, device, operation and SHA-256 independently, then approve from the second account. A plan lasts five minutes. Refresh to see the result and events. Only OS/architecture and, with explicit Linux `run --memory`, available memory percentage are supported. A signed report identifies the device, not the truth of its measurements. No infrastructure access, general shell, mutations, rollback or vault access. Cancellation cannot recall an already delivered observation. Disconnect on the server before local `./od-runner forget`. Pair again after seven days or credential reset. Treat codes as secrets and never paste them into messages.
+
+Соберите клиент из этой ветки командой `go build ./cmd/od-runner`. В проекте получите одноразовый код и введите его в скрытом приглашении `./od-runner enroll` за 10 минут. Нужна разблокированная системная связка ключей. Запустите `./od-runner run`, сверьте открытый ключ. Для процента доступной памяти Linux нужен явный флаг `--memory`. Без него доступна только проверка ОС и архитектуры.
+
+Назначьте согласующего по ID из раздела согласований второго подтверждённого аккаунта. Создайте план. Согласующий сверяет проект, устройство, операцию и SHA-256 и подтверждает запрос за пять минут. Доступа к истории проекта у него нет. Обновите статус для просмотра результата и журнала. После остановки или ошибки сети клиент запускают вручную. Для отзыва отключите устройство в кабинете, затем удалите локальный ключ через `./od-runner forget`. Через семь дней требуется повторная привязка. Исполнитель только читает данные. Подпись не гарантирует достоверность измерений.

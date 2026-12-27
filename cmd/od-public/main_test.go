@@ -29,6 +29,7 @@ func TestWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
+	db.SetMaxOpenConns(10) // Match the deployed connection pool.
 	links := make(chan string, 5)
 	s := &service{db, "", func(_, l string) { links <- strings.Split(l, "#")[1] }, make(chan struct{}, 2)}
 	server := httptest.NewTLSServer(s)
@@ -98,6 +99,7 @@ func TestWorkspace(t *testing.T) {
 		t.Fatal("project")
 	}
 	project = items[0].ID
+	testDevice(t, server, a, b, project, owner)
 	post(b, "issue", "", "", origin, 403)
 	issue := func() string {
 		_, v := post(a, "issue", "", "", origin, 200)
@@ -184,6 +186,9 @@ func TestWorkspace(t *testing.T) {
 		srv := httptest.NewTLSServer(web)
 		defer srv.Close()
 		web.origin = srv.URL
+		stop := make(chan struct{})
+		defer close(stop)
+		go fixtureCollector(srv, mail, stop)
 		cmd := exec.Command("python", "browser_test.py", srv.URL, mail)
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
