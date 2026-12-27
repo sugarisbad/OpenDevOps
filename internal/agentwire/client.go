@@ -20,6 +20,7 @@ import (
 var ErrRefused = errors.New("runner request refused or expired")
 
 type Client struct {
+	Input           *Snapshot
 	HTTP            *http.Client
 	Origin, Project string
 	Key             ed25519.PrivateKey
@@ -75,6 +76,18 @@ func (c *Client) Once(ctx context.Context, memory bool) (bool, error) {
 	p := j.Plan
 	now := time.Now().Unix()
 	if p.Project != c.Project || p.Device != c.Device() || p.Owner == "" || p.Reviewer == "" || p.Owner == p.Reviewer || p.Digest() != j.Digest || j.State != "running" || j.Deadline <= now || j.Deadline > p.Until || p.Until > now+360 {
+		return false, ErrRefused
+	}
+	if c.Input != nil {
+		if c.Input.kind != p.Kind || c.Input.hash != p.Input {
+			return false, ErrRefused
+		}
+		ctx, stop := context.WithDeadline(ctx, time.Unix(j.Deadline, 0))
+		defer stop()
+		_, e = c.request(ctx, Packet{Op: "complete", Digest: j.Digest, Result: c.Input.report}, "")
+		return e == nil, e
+	}
+	if p.Input != "" {
 		return false, ErrRefused
 	}
 	var result string

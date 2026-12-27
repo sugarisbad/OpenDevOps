@@ -8,6 +8,7 @@ import (
 )
 
 type Plan struct {
+	Input                                      string `json:",omitempty"`
 	ID, Project, Owner, Reviewer, Device, Kind string
 	Until                                      int64
 }

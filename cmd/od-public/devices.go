@@ -135,7 +135,7 @@ func team(ctx context.Context, w http.ResponseWriter, tx *sql.Tx, actor, op, pro
 		}
 		_, e = tx.ExecContext(ctx, "UPDATE od_links SET reviewer=$1,reviewer_epoch=(SELECT credential_epoch FROM members WHERE id=$1),job='{}' WHERE project=$2", reviewer, project)
 	case "plan":
-		if !l.valid || l.key == "" || l.expires < now+300 || l.reviewer == "" || kind != "platform" && kind != "memory" || l.job.State == "running" || l.job.State == "approved" || l.job.State == "planned" {
+		if !l.valid || l.key == "" || l.expires < now+300 || l.reviewer == "" || !((kind == "platform" || kind == "memory") && digest == "" || agentwire.ValidInput(kind, digest)) || l.job.State == "running" || l.job.State == "approved" || l.job.State == "planned" {
 			bad(w)
 			return
 		}
@@ -144,7 +144,7 @@ func team(ctx context.Context, w http.ResponseWriter, tx *sql.Tx, actor, op, pro
 			bad(w)
 			return
 		}
-		p := agentwire.Plan{ID: hex.EncodeToString(random(16)), Project: project, Owner: actor, Reviewer: l.reviewer, Device: l.key, Kind: kind, Until: now + 300}
+		p := agentwire.Plan{ID: hex.EncodeToString(random(16)), Project: project, Owner: actor, Reviewer: l.reviewer, Device: l.key, Kind: kind, Input: digest, Until: now + 300}
 		l.job = agentwire.Job{Plan: p, Digest: p.Digest(), State: "planned", Deadline: p.Until}
 		if !storeJob(ctx, tx, l) {
 			bad(w)
@@ -249,7 +249,7 @@ func machine(ctx context.Context, w http.ResponseWriter, tx *sql.Tx, q agentwire
 		l.job.Deadline = min(p.Until, time.Now().Unix()+45)
 		res.Job = &l.job
 	case "complete":
-		if l.job.State != "running" || q.Digest != l.job.Digest || !(p.Kind == "platform" && platformResult.MatchString(q.Result) || p.Kind == "memory" && memoryResult.MatchString(q.Result)) {
+		if l.job.State != "running" || q.Digest != l.job.Digest || !(agentwire.ValidInput(p.Kind, p.Input) && agentwire.ValidSummary(p.Kind, q.Result) || p.Kind == "platform" && platformResult.MatchString(q.Result) || p.Kind == "memory" && memoryResult.MatchString(q.Result)) {
 			bad(w)
 			return
 		}

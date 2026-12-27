@@ -9,6 +9,7 @@ import (
 	"github.com/sugarisbad/OpenDevOps/v3/internal/agentwire"
 	"github.com/zalando/go-keyring"
 	"golang.org/x/term"
+	"io"
 	"net/http"
 	"os"
 	"os/signal"
@@ -20,8 +21,8 @@ const service = "OpenDevOps.console.runner.v1"
 
 func stop(reason string) { fmt.Fprintln(os.Stderr, reason); os.Exit(1) }
 func main() {
-	if len(os.Args) < 2 || len(os.Args) > 3 || len(os.Args) == 3 && (os.Args[1] != "run" || os.Args[2] != "--memory") {
-		stop("od-runner enroll | run [--memory] | forget")
+	if len(os.Args) < 2 || len(os.Args) > 3 || len(os.Args) == 3 && (os.Args[1] != "run" || (os.Args[2] != "--memory" && !strings.HasPrefix(os.Args[2], "--stdin="))) {
+		stop("od-runner enroll | run [--memory | --stdin=KIND] | forget")
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
@@ -63,9 +64,21 @@ func main() {
 		}
 		c.Project = project
 		c.Key = ed25519.NewKeyFromSeed(seed)
-		fmt.Println("Project", project, "public key", c.Device(), "memory permission", len(os.Args) == 3)
+		memory := len(os.Args) == 3 && os.Args[2] == "--memory"
+		fmt.Println("Project", project, "public key", c.Device(), "memory permission", memory)
+		if len(os.Args) == 3 && !memory {
+			b, err := io.ReadAll(io.LimitReader(os.Stdin, (1<<20)+1))
+			if err != nil {
+				stop("Input failed")
+			}
+			c.Input, err = agentwire.ParseSnapshot(strings.TrimPrefix(os.Args[2], "--stdin="), b)
+			if err != nil {
+				stop("Invalid or stale snapshot, unsupported kind or size above 1 MiB")
+			}
+			fmt.Println("Input SHA-256", c.Input.Fingerprint())
+		}
 		for {
-			done, e := c.Once(ctx, len(os.Args) == 3)
+			done, e := c.Once(ctx, memory)
 			if ctx.Err() != nil {
 				return
 			}
@@ -74,6 +87,9 @@ func main() {
 			}
 			if done {
 				fmt.Println("Report acknowledged")
+				if c.Input != nil {
+					return
+				}
 			}
 			select {
 			case <-ctx.Done():
@@ -82,6 +98,6 @@ func main() {
 			}
 		}
 	default:
-		stop("od-runner enroll | run [--memory] | forget")
+		stop("od-runner enroll | run [--memory | --stdin=KIND] | forget")
 	}
 }

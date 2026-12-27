@@ -242,15 +242,16 @@ function runner(){
 function devices(){
  const control=node(main,'article'),inbox=node(main,'article')
  const status=node(main,'section')
- const title={platform:t('ОС и архитектура','OS and architecture'),memory:t('Доступная память Linux, %','Linux available memory, %')}
+ const title={platform:t('ОС и архитектура','OS and architecture'),memory:t('Доступная память Linux, %','Linux available memory, %'),deployment:'Kubernetes Deployment',helm:'Helm',compose:'Docker Compose',terraform:'Terraform',opentofu:'OpenTofu',ansible:'Ansible',ci:'GitHub Actions',systemd:'Linux systemd'}
  function preview(box,j){
   node(box,'h3',title[j.Plan.Kind])
   node(box,'p',j.State+' · '+t('до ','until ')+new Date(j.Deadline*1000).toLocaleString())
   const p=j.Plan
+  if(p.Input){node(box,'small',t('SHA-256 локальной выгрузки · актуальность не подтверждена','Export SHA-256 · freshness unverified'));node(box,'pre',p.Input)}
   for(const [key,value] of [[t('Проект','Project'),p.Project],[t('Инициатор','Requester'),p.Owner],[t('Согласующий','Approver'),p.Reviewer],[t('Устройство','Device'),p.Device],['SHA‑256',j.Digest]]){
     node(box,'small',key);node(box,'pre',value)
   }
-  if(j.Result)node(box,'h2',j.Result)
+  if(j.Result)node(box,'pre',j.Result)
  }
  async function reviews(){
   const data=await api('inbox')
@@ -309,7 +310,13 @@ function devices(){
    if(r.reviewer&&!['approved','planned','running'].includes(r.job.State)){
     const k=field(b,t('Новая проверка','New check'),'select','device-kind')
     for(const key in title)k.add(new Option(title[key],key))
-    action(b,t('Подготовить план','Prepare plan'),async()=>{await api('plan',{project,kind:k.value});await refresh()},'primary','plan')
+    const panel=node(b,'div')
+    node(panel,'p',t('Локальный экспорт JSON до 1 МиБ. В терминале передайте данные через stdin. На сервер попадут только хеш и счётчики.','Local JSON export up to 1 MiB. Pipe into stdin. Only the hash and counters leave your machine.'))
+    const cmd=node(panel,'pre')
+    const hash=field(panel,'SHA-256','text','input-hash')
+    k.onchange=()=>{panel.hidden=['platform','memory'].includes(k.value);hash.value='';cmd.textContent='./od-runner run --stdin='+k.value}
+    k.onchange()
+    action(b,t('Подготовить план','Prepare plan'),async()=>{const digest=hash.value.trim();if(!panel.hidden&&!/^[a-f0-9]{64}$/.test(digest))throw Error(t('Проверьте SHA-256','Check SHA-256'));await api('plan',{project,kind:k.value,digest});await refresh()},'primary','plan')
    }
   }
   if(r.job.State){
@@ -325,4 +332,3 @@ function devices(){
  }
  main.insertBefore(status,inbox)
 }
-

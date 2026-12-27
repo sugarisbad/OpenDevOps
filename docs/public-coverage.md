@@ -43,8 +43,51 @@ Apply 001.sql, 002.sql, 003.sql, 004.sql in order to a new private database. For
 
 Build from this branch with `go build ./cmd/od-runner`. Use a private terminal with an unlocked OS keyring. In your verified account select a project and issue a pairing code. Within ten minutes run `./od-runner enroll` and enter the code at the hidden prompt. Start `./od-runner run` in the foreground. Compare the public key in the console and terminal before requesting a probe. No inbound port is required. Stop with Ctrl+C. Restart manually after a network failure. One local identity per keyring, one runner per project.
 
-A second verified account shares its ID from Approvals. Assign this reviewer, prepare a plan, compare project, device, operation and SHA-256 independently, then approve from the second account. A plan lasts five minutes. Refresh to see the result and events. Only OS/architecture and, with explicit Linux `run --memory`, available memory percentage are supported. A signed report identifies the device, not the truth of its measurements. No infrastructure access, general shell, mutations, rollback or vault access. Cancellation cannot recall an already delivered observation. Disconnect on the server before local `./od-runner forget`. Pair again after seven days or credential reset. Treat codes as secrets and never paste them into messages.
+A second verified account shares its ID from Approvals. Assign this reviewer, prepare a plan, compare project, device, operation and SHA-256 independently, then approve from the second account. A plan lasts five minutes. Refresh to see the result and events. In normal polling mode only OS/architecture and, with explicit Linux `run --memory`, available memory percentage are supported. A signed report identifies the device, not the truth of its measurements. No infrastructure access, general shell, mutations, rollback or vault access. Cancellation cannot recall an already delivered observation. Disconnect on the server before local `./od-runner forget`. Pair again after seven days or credential reset. Treat codes as secrets and never paste them into messages.
 
-Соберите клиент из этой ветки командой `go build ./cmd/od-runner`. В проекте получите одноразовый код и введите его в скрытом приглашении `./od-runner enroll` за 10 минут. Нужна разблокированная системная связка ключей. Запустите `./od-runner run`, сверьте открытый ключ. Для процента доступной памяти Linux нужен явный флаг `--memory`. Без него доступна только проверка ОС и архитектуры.
+Соберите клиент из этой ветки командой `go build ./cmd/od-runner`. В проекте получите одноразовый код и введите его в скрытом приглашении `./od-runner enroll` за 10 минут. Нужна разблокированная системная связка ключей. Запустите `./od-runner run`, сверьте открытый ключ. Для процента доступной памяти Linux нужен явный флаг `--memory`. В обычном режиме без него доступна только проверка ОС и архитектуры.
 
 Назначьте согласующего по ID из раздела согласований второго подтверждённого аккаунта. Создайте план. Согласующий сверяет проект, устройство, операцию и SHA-256 и подтверждает запрос за пять минут. Доступа к истории проекта у него нет. Обновите статус для просмотра результата и журнала. После остановки или ошибки сети клиент запускают вручную. Для отзыва отключите устройство в кабинете, затем удалите локальный ключ через `./od-runner forget`. Через семь дней требуется повторная привязка. Исполнитель только читает данные. Подпись не гарантирует достоверность измерений.
+
+## Local probe inputs / Локальные снимки
+
+Use the runner built from this branch. Stop its normal polling loop first.
+Run exactly one consumer per project. In a trusted local shell pipe one
+UTF-8 JSON document up to 1 MiB to `./od-runner run --stdin=KIND`.
+The enrolled machine prints the SHA-256 of the bytes it received.
+Select that kind under Devices, paste the fingerprint, prepare the plan,
+then have the reviewer independently check the source, target, digest,
+device and account IDs before approval. The client exits after one accepted
+report. A conflicting plan stops it. No path, URL, command, credential or
+raw document is sent by this protocol. The digest can reveal equality
+between exports. Only use inputs approved for that disclosure.
+
+Остановите обычный цикл опроса. Для проекта оставьте один экземпляр клиента.
+Передайте JSON через stdin на доверенном узле. Выберите тип проверки,
+введите напечатанный SHA-256 и создайте план. Согласующий отдельно сверяет
+источник, цель, идентификаторы и хеш. Исполнитель отправляет только счётчики
+и служебные поля. После отчёта он завершит работу. Подлинность, полнота
+и актуальность выгрузки зависят от того, кто её подготовил. Хеш позволяет
+сравнивать выгрузки. Учитывайте это при выборе данных.
+
+| KIND | Local input / Локальный источник | Counts / Счётчики |
+|---|---|---|
+| deployment | kubectl get deployment NAME -n NS -o json | desired, updated, ready, available. Requires observed generation match |
+| helm | helm list -n NS --all -o json | deployed, failed, other for supplied page |
+| compose | docker compose ps --all --format json (array only, use jq -s for NDJSON) | running excluding unhealthy, unhealthy, other |
+| systemd | systemctl list-units --type=service --all --output=json | active, failed, other. Use an existing authenticated SSH session for a remote export |
+| terraform | terraform show -json PLAN | create, update, delete, replace, forget |
+| opentofu | tofu show -json PLAN | same counts |
+| ansible | JSON callback output from an existing run | tasks, failed, unreachable, changed |
+| ci | gh run view RUN_ID --json jobs | jobs, failed, cancelled, pending |
+
+Example in a local lab / Пример на локальном стенде
+
+```sh
+kubectl --context kind-lab get deployment web -n lab -o json | ./od-runner run --stdin=deployment
+```
+
+These are observations of submitted records only. No direct SaaS connection
+to the infrastructure or authorization to change it. Changes and rollback
+remain exclusive to the separate self-hosted lab broker. Never run untrusted
+project configurations to create an export.

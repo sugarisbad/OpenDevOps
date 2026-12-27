@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -88,6 +89,48 @@ func testDevice(t *testing.T, s *httptest.Server, a, b, project string, db *sql.
 	if job["State"] != "reported" || job["Result"] == "" {
 		t.Fatal("missing report")
 	}
+	ans, err := os.ReadFile("../../examples/ansible/failed.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tf := `{"format_version":"1.0","resource_changes":[{"change":{"actions":["delete"]}}]}`
+	for k, raw := range map[string]string{
+		"deployment": `{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"x","namespace":"test","uid":"abc","resourceVersion":"5","generation":2},"spec":{"replicas":3},"status":{"observedGeneration":2,"readyReplicas":1}}`,
+		"helm":       `[{"name":"private-canary","namespace":"test","status":"failed"}]`,
+		"compose":    `[{"Project":"private-canary","Service":"web","State":"running","Health":"unhealthy"}]`,
+		"ansible":    string(ans), "terraform": tf, "opentofu": tf,
+		"systemd": `[{"unit":"private-canary.service","active":"failed"}]`,
+		"ci":      `[{"name":"private-canary","conclusion":"failure","status":"completed"}]`,
+	} {
+		if _, err = db.Exec("DELETE FROM throttle"); err != nil {
+			t.Fatal(err)
+		}
+		runner.Input, err = agentwire.ParseSnapshot(k, []byte(raw))
+		if err != nil {
+			t.Fatal(k, err)
+		}
+		post(a, "plan", k, "", "../path", 403)
+		post(a, "plan", k, "", runner.Input.Fingerprint(), 200)
+		items := post(b, "inbox", "", "", "", 200)["requests"].([]any)
+		digest = items[0].(map[string]any)["job"].(map[string]any)["Digest"].(string)
+		post(b, "approve", "", "", digest, 200)
+		if done, err := runner.Once(ctx, false); !done || err != nil {
+			t.Fatal(k, err)
+		}
+		result := post(a, "device", "", "", "", 200)["job"].(map[string]any)["Result"].(string)
+		if !agentwire.ValidSummary(k, result) || strings.Contains(result, "private-canary") {
+			t.Fatal(k)
+		}
+		t.Log(k, result)
+	}
+	post(a, "plan", "ci", "", strings.Repeat("0", 64), 200)
+	items := post(b, "inbox", "", "", "", 200)["requests"].([]any)
+	digest = items[0].(map[string]any)["job"].(map[string]any)["Digest"].(string)
+	post(b, "approve", "", "", digest, 200)
+	if done, err := runner.Once(ctx, false); done || err == nil {
+		t.Fatal("mismatched input accepted")
+	}
+	runner.Input = nil
 	post(b, "device", "", "", "", 403)
 	post(a, "disconnect", "", "", "", 200)
 	if _, e := runner.Once(ctx, false); e == nil {
