@@ -1,5 +1,8 @@
 # OpenDevOps troubleshooting
 
+For a private installation check /healthz and /readyz separately. If the latter returns 503, verify PostgreSQL TLS, the exclusive broker lease, schema version and journal integrity. [Recovery procedure](operations.md#vault-and-recovery).
+
+
 [Knowledge base](README.md) · [Решение проблем на русском](how-to.ru.md#решение-проблем)
 
 Start with `opendevops version`, then run the [offline diagnostic](migration.md#verify-offline). If it finds `POD002`, the CLI can read stdin and run local rules. Check the failing command's input or provider next.

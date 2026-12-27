@@ -1,5 +1,8 @@
 # Finding local CLI tools · OpenDevOps v3.1.0
 
+**3.1.0 native guide.** Check the [mode matrix](features.md) before using these commands. The [private broker](operations.md) exposes a bounded subset.
+
+
 **English** · [Русский](tools.ru.md) · [Knowledge base](README.md) · [Feature inventory](features.md) · [Manual](manual.md) · [How-to](how-to.md)
 
 **Install only the clients you need.** To analyze a saved diff, log, plan, job list or snapshot you only need OpenDevOps and the files. A live Kubernetes check needs access to a cluster, which can be remote. You do not need to install Kubernetes locally.

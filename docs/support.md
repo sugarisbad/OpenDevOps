@@ -1,5 +1,8 @@
 # OpenDevOps v3.1.0 support matrix
 
+The following targets concern native binaries. [Linux Compose](manual.md#private-linux-compose-installation) is a separate single-host preview. ALT and Astra tests use container userspace only, not a full OS certification.
+
+
 [Knowledge base](README.md) · [Установка на русском](how-to.ru.md#установка)
 
 Choose the release for your **operating system and CPU**. The standalone binaries and Debian packages need no Go installation. The runners below are targets for native clean-install and v2.8.1 upgrade checks. See the [changelog](../CHANGELOG.md) for release results.

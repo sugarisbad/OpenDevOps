@@ -1,5 +1,8 @@
 # Install OpenDevOps on Linux
 
+The CLI runs without PostgreSQL. For team accounts install the [private Compose bundle](manual.md#private-linux-compose-installation) separately. The DEB contains the native tool and does not start a broker.
+
+
 [Knowledge base](README.md) · [Установка на русском](how-to.ru.md#установка)
 
 The [v3.1.0 release](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0) supports 64-bit x86 and ARM Linux. Both installation methods use the same static executable. Run the snippet for your distribution in Bash. It downloads into a temporary directory, verifies the SHA-256 checksum and removes the temporary files on exit.

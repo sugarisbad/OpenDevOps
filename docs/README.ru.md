@@ -1,5 +1,10 @@
 # База знаний OpenDevOps · v3.1.0
 
+**Выберите режим** · [Браузер](../web/README.md) · [Нативный CLI](manual.ru.md) · [Частная установка, API и восстановление](operations.ru.md) · [Дорожная карта](../ROADMAP.md)
+
+[English operations](operations.md) · [Эксплуатация на русском](operations.ru.md)
+
+
 [English](README.md) · **Русский** · [На главную](../README.ru.md) · [Скачать](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0)
 
 [Выбор задачи](#выбор-задачи) · [Настройка](#настройка) · [Диагностика](#диагностика) · [Системы](#системы) · [Изменения и CI](#изменения-и-ci) · [Справочники](#справочники) · [Проект](#проект)
@@ -98,8 +103,8 @@
 
 [Browser CLI (WebAssembly)](../web/README.md)
 
-[OpenDevOps 3.0 roadmap](agent-3.md)
+[Архитектура и проверка частной установки](agent-3.md)
 
-[Agent development plan and single release checklist](agent-plan.md)
+[Архив плана 2.9](agent-plan.md)
 
 - [Материалы бренда Open Loop](../assets/brand/README.md)

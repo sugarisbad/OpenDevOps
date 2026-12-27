@@ -1,6 +1,6 @@
-# OpenDevOps 3.0 development plan
+# OpenDevOps 3.x architecture and verification
 
-Released as [v3.0.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.0.0) from 864def5. This document records the development plan and its test boundaries.
+The original v3.0.0 plan and historical measurements follow. For the [current scope](../ROADMAP.md), [operator API](operations.md) and [3.1.0 installation matrix](#private-installation-verification-matrix), use the platform sections below.
 
 ## Architecture and trust boundaries
 
@@ -34,7 +34,7 @@ Record commit and job links per milestone. Require clean vet, tests, race, nativ
 
 ## Stage 1 operator guide
 
-Use the v3.0.0 binary or build with Go 1.26+. The browser runs only the supported WASM subset.
+Use the v3.1.0 binary or build with Go 1.26+. The browser runs only the supported WASM subset.
 
 ~~~sh
 go build -o ./opendevops ./cmd/opendevops
@@ -161,31 +161,13 @@ The Go module uses /v3. See [migration](migration.md). Hosted tests are deferred
 
 ## Platform work after 3.0.0
 
-Development branch `develop/platform`. Public static WASM and the private broker are separate origins. No credentials, account discovery or API forwarding on the public site.
-
-| Stage | Existing boundary | End-to-end acceptance |
-| --- | --- | --- |
-| 1. Workspace | Static examples and a separate embedded task panel | Share evidence presentation. Sign in to one project, compare two server snapshots, inspect SRE and release data, independently review a task, disconnect and switch projects without retaining results. Run RU/EN Chrome and offline regression. |
-| 2. API | Typed POST operations and bounded streams | Publish versioned contracts, verify idempotent reconnect and stale state handling across clients. |
-| 3. Identity | Static hashes or explicit OIDC mappings | Exercise least privilege, secret rotation and immediate revocation across active sessions. Corporate SSO stays preview. |
-| 4. Execution | Fixed lab adapters | Revalidate target, permission and evidence before every disposable action. Require separate approval for rollback. No production writes. |
-| 5. Advice | Deterministic investigation and optional memory | Prove history isolation and deletion. Measure model value against a frozen baseline before changing defaults. |
-| 6. Regional trace | Signed builds and offline exports | Test missing identity, conflicting digest, incomplete pagination and IAM failures. Hosted services remain preview without accounts. |
-| 7. Operations | Bounded local scheduler and audit journal | Stress concurrent projects, deny on storage failure, restore and reconcile access, repeat native and browser tests. |
-
-Stage 1 local evidence on Windows. The embedded panel shares the offline evidence renderer and uses the existing broker routes. Chrome exercised operator and approver flows, cross-project refusal, a second incident read, missing SRE state, trace and report, reconnect and cancellation. The static console stayed offline. Installation and restore smoke used the current binary only. Hosted accounts and production changes were outside this test.
+**3.1.0 self-hosted preview.** [Six completed workstreams and open items](../ROADMAP.md) · [Operator guide](operations.md) · [Эксплуатация](operations.ru.md).
 
 ### Platform identity and persistence
 
-1. Opt-in PostgreSQL identity store per tenant/project. Test versioned transactional migration, restricted runtime grants, backup/restore and scope mismatch. Keep existing task journal until a separately verified data migration.
-2. Admin-controlled registration, email verification before password creation, Argon2id, single-use expiring links, cooldown, throttling and reset invalidation. Exercise HTTPS and local TLS SMTP with disposable PostgreSQL. No public accounts.
-3. Require explicit membership, rotation and a separate encrypted secret manager with keys outside PostgreSQL. Prove denial after revocation and test restore before widening roles or moving task data.
+Schema 5 requires one dedicated PostgreSQL database per scope. The owner runs versioned migrations. Runtime, custodian and worker privileges are separate. The single broker holds a dedicated session lock. An outage can fence the process and require restart. Accounts are invite-gated by default. A model cannot grant permissions or start a runner.
 
-Schema 2 in develop/platform adds a bounded project snapshot, operator memory and explicit membership. The single-broker design uses separate databases per tenant/project/environment. The browser test exercises independent EN/RU users via loopback TLS and SMTP. The custodian command provisions encrypted values only. Direct runner injection, migration of legacy incident files, multiple active brokers and external email remain outside this preview.
-
-Schema 4 extends schema 2 with scoped administration, owner-approved legacy identity mapping, HMAC import preview and a restricted worker function. The disposable integration exercises three Chrome profiles and an independently approved Ansible port file repair and reversal. Automated test identities exercise the approval protocol. Human sign-off is still required outside the fixture. The other lab adapters and SSH are exercised by their separate harnesses. No HA or production execution claim.
-
-Schema 5 adds exact-plan dispatch and explicit sign-out before switching between independent loopback project brokers. The CI bridge waits for separate Chrome sessions and a matching vault authorization before the existing fixed harness can proceed. SSH uses inspect only. Roles and database creation remain owner-managed. There is no shared production scheduler or automatic fleet registration.
+Read the [installation and upgrade steps](manual.md#private-linux-compose-installation) before enabling password mode. Keep provider credentials separate from inference tokens. Imported history is advisory only.
 
 ### Private installation verification matrix
 

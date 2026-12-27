@@ -1,26 +1,36 @@
-# OpenDevOps
+# OpenDevOps 3.1.0
 
-> [Migration](docs/migration.md) · [Scope](docs/agent-3.md). Hosted services, corporate SSO and model advice remain preview. Changes are restricted to disposable labs.
-
-> **Released v3.1.0.** [Download binaries and SHA-256 checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0). No publisher signature is provided.
-
-> Self-hosted preview. [Private Linux Compose setup](docs/manual.md#private-linux-compose-installation). One broker per scope. Production execution disabled.
 <picture>
   <img src="assets/brand/github/readme-banner.png" alt="OpenDevOps. Plan. Diagnose. Verify." width="100%">
 </picture>
 
-**Plan. Diagnose. Verify.**
-
-[Browser CLI](https://app.opsmith.ru/en/cli/) · [Project builder](https://app.opsmith.ru/en/) · [Development roadmap](docs/agent-plan.md) · [Brand assets](assets/brand/README.md)
-
-**English** · [Русский](README.ru.md) · [Knowledge base](docs/README.md) · [CLI reference](docs/manual.md) · [Download v3.1.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0)
+[English](README.md) · [Русский](README.ru.md) · [CLI](docs/manual.md) · [GitHub Release v3.1.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0)
 
 [![CI](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml/badge.svg)](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml)
-[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-**OpenDevOps is a terminal assistant for setting up infrastructure and investigating deployment failures.** Start with an empty cloud folder or bring an existing cluster. For example, OpenDevOps can match a failed Helm release to Kubernetes warnings and a container that ran out of memory.
+OpenDevOps investigates deployment failures from logs and snapshots. Start with the offline browser or a native binary. Install the optional private platform only if you need project accounts, durable evidence and independent reviews.
 
-Ask in English or Russian, review the proposed checks, then collect evidence from saved files or live systems. The same local rules work without a model or API key. You can also catch risky Git changes before release and use the findings in CI.
+| Where | First action | Boundary |
+|---|---|---|
+| [Browser](https://app.opsmith.ru/en/cli/) | Run `demo ci` or import a sanitized file | WASM runs in this tab. The incident walkthrough is synthetic. |
+| [Native CLI](docs/manual.md) | Run `opendevops version`, then `opendevops diagnose --file examples/rollout.log --json` from a checkout | Local files and explicitly selected tools. Check the target before authorizing a write. |
+| [Private Linux Compose](docs/manual.md#private-linux-compose-installation) | Install the self-hosted bundle and Linux binary, then verify readiness | Preview. Separate TLS origin, PostgreSQL and a single broker for each environment. Changes are lab-only. |
+
+[Operator guide](docs/operations.md) · [Capability matrix](docs/features.md) · [Roadmap](ROADMAP.md) · [Migration](docs/migration.md)
+
+The release ships SHA-256 checksums and a Go module SBOM. There is no publisher signature. Hosted cloud accounts, corporate SSO and external mail remain unverified.
+
+## First offline investigation
+
+Run these commands from the repository root. The first snapshot shows a failed Yandex Cloud release. The second checks a Selectel fixture. Neither reads an account. The GitVerse command prints YAML for review.
+
+```sh
+opendevops diagnose --file examples/rollout.log --json
+opendevops ru capabilities
+opendevops ru inspect --snapshot examples/cloud/ru-release.json
+opendevops ru inspect --snapshot examples/cloud/ru-selectel.json
+opendevops ru gitverse
+```
 
 ## Local preview from source
 
@@ -59,6 +69,8 @@ go install github.com/sugarisbad/OpenDevOps/v3/cmd/opendevops@v3.1.0
 Check `opendevops version`. See [build from source or run in Docker](docs/how-to.md#get-the-examples) and [upgrade or roll back](docs/migration.md).
 
 ## Start with an empty cloud folder
+
+**Native CLI only.** Provisioning can create billable resources. Read the plan and provider requirements before execution.
 
 Run `opendevops chat --provider offline`. Choose a cloud and either managed Kubernetes or K3s on virtual machines. Both dialogs show access rules and estimated costs before approval.
 
@@ -128,4 +140,4 @@ Diagnostics are read-only. In a plan, `yes` authorizes collection. Scaling a Dep
 
 ## Release verification preview
 
-Build develop/agent from source. Start with `opendevops ru release init --help`. See [first run and Prometheus profiles](docs/regional.md). Templates are inactive. No deployment is performed.
+Start with `opendevops ru release init --help`. See [first run and Prometheus profiles](docs/regional.md). Templates are inactive. No deployment is performed.

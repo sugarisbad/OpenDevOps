@@ -1,5 +1,8 @@
 # Specialist teams and MCP
 
+For password-based projects use the [3.1.0 operator guide](operations.md). OIDC and static tokens are separate modes. Do not send credentials to the public WASM site.
+
+
 [Knowledge base](README.md) · [Команда специалистов на русском](how-to.ru.md#команда-специалистов-и-mcp) · [Подключение MCP](mcp.ru.md)
 
 Use `team` for one read-only investigation spanning several systems. Use `mcp` to let a local client call selected snapshot checks. Neither command can publish fixes, change infrastructure or execute a model's instructions.

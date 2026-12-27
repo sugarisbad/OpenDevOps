@@ -76,7 +76,7 @@ Expect `command` to be `incident` and `status` to be `preview`. The report inclu
 ## Prepare a release
 
 ```sh
-opendevops checklist --version v3.1.0 --base v2.8.1 > release.md
+opendevops checklist --version v3.1.0 --base v3.0.0 > release.md
 opendevops checklist --version v3.1.0 --file examples/deployment.diff --json
 ```
 

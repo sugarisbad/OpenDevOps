@@ -1,5 +1,8 @@
 # Deploy an application to an existing Kubernetes cluster
 
+**3.1.0 native guide.** Check the [mode matrix](features.md) before using these commands. The [private broker](operations.md) exposes a bounded subset.
+
+
 [Knowledge base](README.md) · [База знаний](README.ru.md) · [По-русски](platform.ru.md) · [Provision a cluster](provision.md)
 
 `opendevops platform` previews a Deployment and an internal ClusterIP Service offline. Chat and `platform --run` ask separately for live reads and writes. **After approval, resources can incur charges even if the run fails.** This is a create-or-resume workflow: it has no in-place upgrade, automatic rollback or destroy command.

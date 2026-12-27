@@ -1,5 +1,8 @@
 # First-run setup
 
+For standalone use, no project account is required. For PostgreSQL, invitations and SMTP follow [private setup](manual.md#private-linux-compose-installation).
+
+
 [Knowledge base](README.md) · [Мастер настройки на русском](manual.ru.md#setup) · [Подключения](connections.ru.md)
 
 Run `opendevops` or `opendevops chat` in a terminal. The first interactive `review`, `diagnose`, `ci`, `terraform`, `opentofu`, `ansible`, `gitops` or `check-api` also offers setup. Plans, checklists, help, version, CI jobs, `--github`, `--json`, `--fail-on-finding`, chat with arguments and redirected streams skip automatic setup.

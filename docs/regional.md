@@ -1,5 +1,8 @@
 # Regional release checks
 
+For the [current contract matrix](#self-hosted-contract-review), distinguish API reads, imported snapshots, configuration generation and lab-only operations. Hosted accounts remain unverified.
+
+
 [Knowledge base](README.md) · [VM inventory](cloud.md) · [Delivery](delivery.md)
 
 This source build adds an independent CLI report. Existing plan, MCP and JSON v1 reports are unchanged. No model, write operation, cloud provisioning or registry login is involved.

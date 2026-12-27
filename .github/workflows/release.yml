@@ -86,7 +86,7 @@ jobs:
           done
           zip -q opendevops-windows-amd64.zip opendevops-windows-amd64.exe
           cd ..
-          git archive --format=tar.gz --prefix="opendevops-$version/" -o "dist/opendevops-self-hosted-$version.tar.gz" HEAD -- scripts/platform.compose.yml scripts/platform_setup.py scripts/bootstrap_platform.py scripts/00*.sql docs/manual.md docs/manual.ru.md docs/agent-3.md LICENSE
+          git archive --format=tar.gz --prefix="opendevops-$version/" -o "dist/opendevops-self-hosted-$version.tar.gz" HEAD -- scripts/platform.compose.yml scripts/platform_setup.py scripts/bootstrap_platform.py scripts/00*.sql docs/manual.md docs/manual.ru.md docs/operations.md docs/operations.ru.md docs/agent-3.md docs/migration.md ROADMAP.md LICENSE
           go run github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.12.0 mod -json -output dist/modules.cdx.json .
           cd dist
           sha256sum opendevops* modules.cdx.json SHA256SUMS-deb > SHA256SUMS

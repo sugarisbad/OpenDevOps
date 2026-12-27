@@ -1,5 +1,8 @@
 # Set up CI/CD and promote an application image
 
+**3.1.0 native guide.** Check the [mode matrix](features.md) before using these commands. The [private broker](operations.md) exposes a bounded subset.
+
+
 [Knowledge base](README.md) · [База знаний](README.ru.md) · [Русский](delivery.ru.md) · [Deploy an application](platform.md) · [GitOps checks](infrastructure.md#inspect-a-gitops-resource)
 
 Use **`delivery`** to turn a local Git commit into a directory of files for review. Use **`rollout`** to change one container image in an existing Kubernetes Deployment. If GitOps already manages the Deployment, promote the image in Git: a controller can overwrite a direct patch.

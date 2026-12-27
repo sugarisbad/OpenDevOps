@@ -1,26 +1,36 @@
-# OpenDevOps
+# OpenDevOps 3.1.0
 
-> [Переход на 3.0](docs/migration.md) · [Возможности](docs/agent-3.md). Облачные интеграции, корпоративный SSO и рекомендации моделей экспериментальны. Изменения доступны только в одноразовой лаборатории.
-
-> **Выпущена версия v3.1.0.** [Скачать программы и контрольные суммы SHA-256](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0). Подпись издателя отсутствует.
-
-> Предварительная версия self-hosted. [Установка Linux Compose](docs/manual.ru.md#закрытая-установка-linux-compose). Один брокер на окружение. Изменения в production отключены.
 <picture>
   <img src="assets/brand/github/readme-banner.png" alt="OpenDevOps. Plan. Diagnose. Verify." width="100%">
 </picture>
 
-**Plan. Diagnose. Verify.**
-
-[CLI в браузере](https://app.opsmith.ru/cli/) · [Конструктор проекта](https://app.opsmith.ru/) · [План разработки](docs/agent-plan.md) · [Фирменный стиль](assets/brand/README.md)
-
-[English](README.md) · **Русский** · [База знаний](docs/README.ru.md) · [Справочник CLI](docs/manual.ru.md) · [Скачать v3.1.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0)
+[English](README.md) · [Русский](README.ru.md) · [CLI](docs/manual.ru.md) · [GitHub Release v3.1.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0)
 
 [![CI](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml/badge.svg)](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml)
-[![Лицензия: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-**OpenDevOps помогает настроить инфраструктуру и разобраться в сбоях развёртывания прямо из терминала.** Можно начать с пустого облачного каталога или подключить готовый кластер. Например, при сбое релиза Helm OpenDevOps сопоставит предупреждения Kubernetes с причиной остановки контейнера и покажет, если процессу не хватило памяти.
+OpenDevOps помогает найти причину сбоя по журналам и снимкам. Начните с браузера или локальной программы. Отдельная установка нужна командам, которым важны проектные роли, история расследований и независимые согласования.
 
-Опишите проблему на русском или английском, просмотрите план проверок и соберите данные из сохранённых файлов или работающих систем. Правила выполняются локально, без модели и API-ключа. Ещё до релиза можно проверить изменения в Git и использовать результаты в CI.
+| Где работать | Первый шаг | Границы |
+|---|---|---|
+| [Браузер](https://app.opsmith.ru/cli/) | Выполните `demo ci` или загрузите очищенный файл | WASM работает во вкладке. Сценарий инцидента демонстрационный. |
+| [Нативный CLI](docs/manual.ru.md) | Выполните `opendevops version`, затем `opendevops diagnose --file examples/rollout.log --json` из репозитория | Доступны локальные файлы и выбранные инструменты. Проверяйте цель перед разрешением изменений. |
+| [Частная установка Linux Compose](docs/manual.ru.md#закрытая-установка-linux-compose) | Установите архив self-hosted и Linux-бинарник, проверьте готовность | Предварительная версия. Для каждого окружения отдельный адрес HTTPS, PostgreSQL и один брокер. Изменения только в лаборатории. |
+
+[Руководство оператора](docs/operations.ru.md) · [Матрица функций](docs/features.ru.md) · [Дорожная карта](ROADMAP.md) · [Миграция](docs/migration.md)
+
+К выпуску приложены SHA-256 и перечень Go-модулей в формате CycloneDX. Подписи издателя нет. Работа с внешними облачными аккаунтами, корпоративным SSO и реальной почтой не подтверждена.
+
+## Быстрая проверка без подключения к облаку
+
+Из корня репозитория выполните команды ниже. Первая выгрузка показывает сбой релиза в Yandex Cloud, вторая — состояние тестового кластера Selectel. Это примеры сохранённых данных. Команда GitVerse создаёт YAML для ручной проверки.
+
+```sh
+opendevops diagnose --file examples/rollout.log --json
+opendevops ru capabilities
+opendevops ru inspect --snapshot examples/cloud/ru-release.json
+opendevops ru inspect --snapshot examples/cloud/ru-selectel.json
+opendevops ru gitverse
+```
 
 ## Установка
 
@@ -42,6 +52,8 @@ go install github.com/sugarisbad/OpenDevOps/v3/cmd/opendevops@v3.1.0
 Проверьте версию командой `opendevops version`. См. также: [сборка из исходников и запуск в Docker](docs/how-to.ru.md#как-получить-примеры) · [обновление и откат (EN)](docs/migration.md).
 
 ## Создать кластер с нуля
+
+**Только нативный CLI.** Создание ресурсов может потребовать оплаты. До выполнения проверьте план и условия провайдера.
 
 Запустите `opendevops chat --provider offline`. Выберите облако и тип кластера: управляемый Kubernetes или K3s на виртуальных машинах. До подтверждения вы увидите правила доступа и оценку расходов.
 
@@ -109,6 +121,6 @@ Pod checkout-76bc6
 
 [Вся база знаний](docs/README.ru.md) · [История версий](CHANGELOG.md) · [Планы](ROADMAP.md) · [Участие в проекте](CONTRIBUTING.md) · [Безопасность](SECURITY.md) · [Apache 2.0](LICENSE)
 
-## Проверка развёртывания в develop/agent
+## Проверка развёртывания в CLI
 
-Соберите CLI из исходников и выполните `opendevops ru release init --help`. В [инструкции первого запуска](docs/regional.md) описаны шаблоны и профили Prometheus. Команда не развёртывает сервисы.
+В установленной версии выполните `opendevops ru release init --help`. В [инструкции первого запуска](docs/regional.md) описаны шаблоны и профили Prometheus. Команда не развёртывает сервисы.

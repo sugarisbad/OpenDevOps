@@ -1,5 +1,8 @@
 # OpenDevOps agent delivery plan
 
+**Historical 2.9 engineering record.** Its candidate decisions and outstanding checks describe that cycle only. For 3.1.0 use the [current roadmap](../ROADMAP.md) and [installation evidence](agent-3.md#private-installation-verification-matrix).
+
+
 Baseline [c8d8a2e](https://github.com/sugarisbad/OpenDevOps/commit/c8d8a2e113d6398124009dbbb4b46cf605099c68) · integration branch `develop/agent` · [existing roadmap](../ROADMAP.md)
 
 ## Regional evidence update

@@ -1,5 +1,10 @@
 # OpenDevOps knowledge base · v3.1.0
 
+**Choose your path** · [Offline browser](../web/README.md) · [Native CLI](manual.md) · [Self-hosted setup, API and recovery](operations.md) · [Roadmap](../ROADMAP.md)
+
+[English operations](operations.md) · [Эксплуатация на русском](operations.ru.md)
+
+
 **English** · [Русский](README.ru.md) · [Project home](../README.md) · [Downloads](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0)
 
 [Start by task](#start-by-task) · [Setup](#setup) · [Investigations](#investigations) · [Systems](#systems) · [Changes and CI](#changes-and-ci) · [Reference](#reference) · [Project](#project)
@@ -96,8 +101,8 @@ Diagnosing a problem and approving a write are separate decisions. For Deploymen
 
 [Browser CLI (WebAssembly)](../web/README.md)
 
-[OpenDevOps 3.0 roadmap](agent-3.md)
+[Architecture and private installation evidence](agent-3.md)
 
-[Agent development plan and single release checklist](agent-plan.md)
+[Archived 2.9 engineering checklist](agent-plan.md)
 
 - [Open Loop brand assets](../assets/brand/README.md)

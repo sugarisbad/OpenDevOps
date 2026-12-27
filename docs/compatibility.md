@@ -1,5 +1,8 @@
 # OpenDevOps v2 compatibility contract
 
+**Historical v2 contract.** Current native consumers use github.com/sugarisbad/OpenDevOps/v3. See [migration](migration.md) and [3.1.0 broker operations](operations.md) for the separate preview API.
+
+
 [Knowledge base](README.md) · [Отчёты и коды возврата на русском](manual.ru.md#отчёты-и-коды-возврата)
 
 The public interface is the `opendevops` executable. v2.0.0 preserves v1.9.0 commands, flags, exit codes and JSON report fields. The [upgrade](migration.md) keeps existing preferences, audit logs and session files. Go installs use the new `/v2` module path.

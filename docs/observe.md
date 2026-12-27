@@ -1,5 +1,8 @@
 # Set up monitoring and plan Kubernetes maintenance
 
+**3.1.0 native guide.** Check the [mode matrix](features.md) before using these commands. The [private broker](operations.md) exposes a bounded subset.
+
+
 [Knowledge base](README.md) · [База знаний](README.ru.md) · [По-русски](observe.ru.md) · [Investigate a rollout](observability.md)
 
 `observe` creates a small monitoring stack in an existing, isolated namespace. `ops` reads the Kubernetes version and nodes to help plan maintenance, upgrades and costs. **Neither command contacts the cluster during preview.** You can use `ops` without installing the stack.

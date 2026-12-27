@@ -4,6 +4,8 @@
 
 ## 3.1.0
 
+[Operator guide](docs/operations.md) · [Эксплуатация](docs/operations.ru.md) · [Roadmap](ROADMAP.md)
+
 - Self-hosted preview adds PostgreSQL-backed projects, invitations, email confirmation, role checks, investigation memory and audit history.
 - Operators can review scoped evidence, SRE snapshots, release trace and lab-only changes with independent approval and rollback.
 - Model review is optional. Rules remain the default. The public RU/EN console stays offline WASM.

@@ -1,5 +1,8 @@
 # Evaluating OpenDevOps
 
+Results below belong to their recorded datasets. The 3.1.0 private review keeps deterministic decisions by default. On the sealed 24-case comparison both guarded and rules modes scored 24 correct with eight abstentions. Ten raw model suggestions contradicted the evidence. [Pilot log](https://github.com/sugarisbad/OpenDevOps/actions/runs/52060503384).
+
+
 [Knowledge base](README.md) · [Каталог правил на русском](features.ru.md#каталог-правил-27-id)
 
 ## Cloud projects

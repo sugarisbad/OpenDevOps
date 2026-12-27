@@ -1,5 +1,8 @@
 # Экспорт проекта Kubernetes для AWS, GCP, Azure, Selectel или VK Cloud
 
+**Руководство для нативной версии 3.1.0.** Сверьтесь с [матрицей режимов](features.ru.md). В [частной панели](operations.ru.md) доступна ограниченная часть команд.
+
+
 [База знаний](README.ru.md) · [English](infra.md) · [Параметры проекта](../internal/source/infra.go) · [Создание кластера напрямую в Yandex Cloud](provision.ru.md)
 
 `opendevops infra` локально готовит проект Terraform для одного облака. **Даже с `--run` вы подтверждаете только экспорт в новый локальный каталог.** Применение плана Terraform, настройку K3s и последующее удаление ресурсов вы запускаете отдельно. Для Yandex Cloud используйте `opendevops provision` по инструкции выше.

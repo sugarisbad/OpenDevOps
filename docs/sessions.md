@@ -1,5 +1,8 @@
 # Save and resume an investigation
 
+These are CLI-local records. [PostgreSQL incident history](operations.md) has independent retention and deletion. It does not automatically import terminal chats or grant permission.
+
+
 [Knowledge base](README.md) · [Продолжение расследования на русском](how-to.ru.md#как-продолжить-расследование)
 
 Chat keeps the last 20 completed investigations in memory. Saving is optional. A session is a snapshot of diagnostic results, not a recording of your conversation.

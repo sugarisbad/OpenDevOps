@@ -1,4 +1,6 @@
-# OpenDevOps browser app
+# OpenDevOps 3.1.0 browser app
+
+The public dashboard is offline WASM. It has no account endpoint, direct cloud access or execution runner. The [private preview](../docs/operations.md) is a separate installation. The walkthrough makes synthetic approvals only.
 
 The static application at https://app.opsmith.ru/ uses the Go analysis and project
 rendering packages in a dedicated Web Worker. `/en/` selects English (`#en` is

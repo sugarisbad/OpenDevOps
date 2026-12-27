@@ -1,5 +1,8 @@
 # Connect OpenDevOps to an MCP client
 
+**3.1.0 native guide.** Check the [mode matrix](features.md) before using these commands. The [private broker](operations.md) exposes a bounded subset.
+
+
 [Knowledge base](README.md) · [Русский](mcp.ru.md) · [Specialist teams](team.md) · [CLI reference](manual.md#mcp)
 
 Use your own assistant to check snapshots of a rollout and a Linux host. The example uses **two tools, five permitted checks and a budget of six**. It works with the sample files on Windows, macOS or Linux, without cluster access.

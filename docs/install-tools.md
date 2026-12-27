@@ -1,5 +1,8 @@
 # Install missing CLI tools
 
+**3.1.0 native guide.** Check the [mode matrix](features.md) before using these commands. The [private broker](operations.md) exposes a bounded subset.
+
+
 [Knowledge base](README.md) · [Русский](install-tools.ru.md) · [Discovery and paths](tools.md) · [Next: connections](connections.md)
 
 OpenDevOps 2.3.0 offers optional client installation **after you save tool paths** in the terminal wizard. To repeat just the installation step, run:

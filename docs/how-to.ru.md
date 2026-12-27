@@ -1,5 +1,8 @@
 # OpenDevOps v3.1.0: практическое руководство
 
+**Руководство для нативной версии 3.1.0.** Сверьтесь с [матрицей режимов](features.ru.md). В [частной панели](operations.ru.md) доступна ограниченная часть команд.
+
+
 [English](how-to.md) · **Русский** · [База знаний](README.ru.md) · [Справочник команд](manual.ru.md) · [Возможности](features.ru.md) · [Инструменты](tools.ru.md) · [Сценарии чата](workflows.ru.md)
 
 Начните с разбора неудачной выкатки по сохранённым данным. Для этого не нужны кластер, облачная учётная запись или модель. Затем выберите пример для своей инфраструктуры. Перед подключением замените `lab`, `staging`, `checkout` и другие условные значения на свои.
@@ -252,7 +255,7 @@ opendevops review
 opendevops review --staged
 opendevops review --base origin/main
 git diff HEAD -- deploy/ | opendevops review --file - --json
-opendevops checklist --version v3.1.0 --base v2.8.1 > release.md
+opendevops checklist --version v3.1.0 --base v3.0.0 > release.md
 ```
 
 По умолчанию сравниваются отслеживаемые изменения с `HEAD`; `--staged` проверяет индекс; `--base` проверяет коммиты с общего предка веток. Правила применяются к добавленным строкам в Dockerfile, Containerfile и YAML. Для чек-листа укажите свои теги выпусков. Тесты и публикацию выполняйте отдельно.

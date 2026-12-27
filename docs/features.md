@@ -1,5 +1,20 @@
 # OpenDevOps v3.1.0 capabilities
 
+## 3.1.0 support by execution mode
+
+| Operation | Browser | Native | Private broker |
+|---|---|---|---|
+| File diagnosis, CI, Terraform/OpenTofu and Ansible reports | Offline subset | Local | Selected server files only |
+| Investigation and repeat evidence | Local inputs | Logs and follow-up | Broker-owned snapshots with optional PostgreSQL history |
+| SRE, release chain, approvals | Synthetic walkthrough | CLI reports and clients | Preview with real evidence. Signed provenance and observed state are distinct |
+| Accounts, vault and review | Unavailable | Setup and trusted worker tools | Invitations, RBAC and scoped references. No browser secret retrieval |
+| Kubernetes, Helm, Compose, Terraform/OpenTofu and Ansible corrections | Unavailable | Separate adapter policies | Disposable labs with separate rollback approval. SSH inspection only |
+| Hosted integrations and AI | No remote model | Configured provider or import | Optional model review. Hosted contracts are preview |
+| HA, generic remote shell, unattended production recovery | Unavailable | Outside this workflow | Not implemented |
+
+[Operate a private scope](operations.md). The older domain inventory below describes native commands unless explicitly marked.
+
+
 **English** · [Русский](features.ru.md) · [Knowledge base](README.md) · [Home](../README.md)
 
 | Guide | English | Русский |

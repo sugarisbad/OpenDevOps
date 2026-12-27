@@ -1,5 +1,8 @@
 # Cloud VM inventory
 
+Cloud resources can incur charges. No hosted account was exercised for the 3.1.0 platform. See [regional evidence limits](regional.md#self-hosted-contract-review).
+
+
 [Knowledge base](README.md) · [Облачные ВМ на русском](how-to.ru.md#облачные-вм)
 
 OpenDevOps summarizes VM lifecycle states for one scope per provider. Inventory is **read-only**. A running VM can still have an unhealthy application.

@@ -1,5 +1,8 @@
 # OpenDevOps CLI reference · v3.1.0
 
+For the password broker, start with [schema 5 installation](#private-linux-compose-installation) and [operator API](operations.md). Static tokens and OIDC are alternative configurations.
+
+
 **English** · [Русский](manual.ru.md) · [Knowledge base](README.md) · [Feature inventory](features.md) · [How-to guides](how-to.md) · [Chat walkthroughs](workflows.md) · [External tools](tools.md)
 
 Use a **direct command** for a known input, **`plan`** to preview a set of checks, or **`chat`** to work interactively. **`team`** runs checks in parallel by specialty. **`incident`** compares a Deployment's desired replica count with an operator-supplied target and can open a separate change review.
@@ -883,21 +886,7 @@ Place a sanitized incident sample in `/private/reviews/PROJECT/incident.log` on 
 
 ### Project accounts and PostgreSQL (self-hosted preview)
 
-Use one private PostgreSQL database, one HTTPS origin, a single broker and a separate review root per tenant/project/environment. Stop the broker, back up schema 1, create distinct unprivileged login roles odapp and odkeeper without inherited membership or schema creation rights. Execute the migrations as owner. Migration 2 disables existing memberships and clears links. Reauthorize individually. Issue invitations and membership changes as owner. Run the final UPDATE only to revoke.
-
-```sh
-# Fresh database only
-psql -v tenant=local -v project=demo -v runtime=odapp -f scripts/001_identity.sql
-# Fresh database or upgrade from schema 1
-psql -v environment=test -v runtime=odapp -v custodian=odkeeper -f scripts/002_platform.sql
-```
-
-```sql
-INSERT INTO od.invites VALUES ('person@example.invalid', now()+interval '1 day');
--- After verification, choose one of viewer, operator, approver
-UPDATE od.users SET membership='operator',allowed=true WHERE email='person@example.invalid';
-UPDATE od.users SET allowed=false WHERE email='person@example.invalid';
-```
+New installations use the schema 5 bootstrap below or the Compose guide. Use one database per scope. Do not grant the web role direct write access to membership or secret tables.
 
 Mount private JSON via OPENDEVOPS_IDENTITY_FILE (absolute path, 0600 or restricted Windows ACL). Supply Tenant, Project, Environment, Database (odapp postgres URL, only option sslmode=verify-full), SMTP (host:465, implicit TLS), From, User and Password for SMTP. Registration defaults to false for invite-only enrollment. Even open registration requires an explicit grant. The 15-minute link lets its recipient set a password of 15+ characters. Resend waits 90 seconds. Reset and membership changes invalidate prior sessions. Purge expired invites, links and old rate buckets regularly.
 
@@ -907,14 +896,7 @@ Build with `go build ./cmd/od-vault`. Run `od-vault put local demo test registry
 
 ### Schema 4 and operator boundaries
 
-After migration 2, stop the broker, back up and create a fourth, unprivileged login odworker with no membership in the runtime or custodian roles. Apply each missing migration exactly once in order as database owner.
-
-```sh
-psql -v runtime=odapp -f scripts/003_access.sql
-psql -v worker=odworker -f scripts/004_worker.sql
-```
-
-For initial bootstrap only, invite the intended admin using SQL above. Verify ownership separately, then set membership to admin and allowed to true for that verified account. The admin panel manages 24-hour invitations, viewer/operator/approver access, revocation and pause/resume on the displayed scope. Registration stays invitation-only by default. Keep admin recovery offline. The panel never provisions databases or changes tenant/project/environment IDs. Use one isolated instance per scope, up to 500 members. Pausing invalidates non-admin sessions. Audit access changes in od.access_log. The broker and database owner are trusted. Compare-and-swap fences a competing writer, without HA or replication.
+For an existing development database only, stop all writers and take an encrypted backup. Check od.scope.version. Apply only missing migrations in sequence up to 005, with the parameters shown at the top of each SQL file. Never run init on an existing schema. Use the administrator panel for invitations and role changes.
 
 To import, enable Memory and add Legacy to the protected identity config as an explicit mapping from current operator actor ID to former actor ID. Configure OPENDEVOPS_MEMORY_TENANT, OPENDEVOPS_MEMORY_ENV, OPENDEVOPS_MEMORY_DIR and OPENDEVOPS_MEMORY_KEY on the broker. Keep the old HMAC key outside the database. Preview first. Confirmation rechecks scope, HMAC, source and destination. Changed or conflicting records, missing files and capacity above 32 fail closed. Imported evidence is advisory and stale. The dedupe ledger survives pruning. Remove Legacy and the old key after migration.
 

@@ -1,5 +1,8 @@
 # Create a Kubernetes cluster in Yandex Cloud
 
+**3.1.0 native guide.** Check the [mode matrix](features.md) before using these commands. The [private broker](operations.md) exposes a bounded subset.
+
+
 [Knowledge base](README.md) · [Русский](provision.ru.md) · [Install clients](install-tools.md) · [Connections](connections.md) · [Source: cluster specification](../internal/source/cluster_spec.go)
 
 Start with an empty folder. Choose **`managed`** for Yandex Managed Service for Kubernetes or **`k3s`** to run Kubernetes on VMs you administer. `opendevops provision` previews the stack offline. **`--run` can create billable resources after approval**, even if a later step fails.

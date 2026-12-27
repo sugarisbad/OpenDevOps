@@ -1,5 +1,8 @@
 # Export a Kubernetes project for AWS, GCP, Azure, Selectel or VK Cloud
 
+**3.1.0 native guide.** Check the [mode matrix](features.md) before using these commands. The [private broker](operations.md) exposes a bounded subset.
+
+
 [Knowledge base](README.md) · [Русский](infra.ru.md) · [Project specification](../internal/source/infra.go) · [Direct provisioning in Yandex Cloud](provision.md)
 
 `opendevops infra` previews one Terraform project locally. **Even with `--run`, approval authorizes only an export to a new local directory.** You decide separately whether to apply the Terraform plan, configure K3s and later destroy the resources. For Yandex Cloud, use the separate `opendevops provision` workflow linked above.

@@ -1,5 +1,8 @@
 # Terminal chat and local models
 
+This guide describes terminal conversations. The [private panel](operations.md) uses a narrower evidence review that receives rule IDs. Browser WASM has no remote inference.
+
+
 [Knowledge base](README.md) · [Сценарии чата на русском](workflows.ru.md)
 
 **Guided dialogs in v2.1:** [English examples](workflows.md) · [Примеры на русском](workflows.ru.md). Type `/do` to list dialogs or `/do NAME` to open one directly. For example, `/do scale` requests the target, expected count and new count locally, then offers a live review. The separate exact approval still applies.

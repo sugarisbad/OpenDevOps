@@ -1,5 +1,8 @@
 # Using OpenDevOps in chat · v3.1.0
 
+**3.1.0 native guide.** Check the [mode matrix](features.md) before using these commands. The [private broker](operations.md) exposes a bounded subset.
+
+
 **English** · [Русский](workflows.ru.md) · [Knowledge base](README.md) · [Manual](manual.md) · [Local tools](tools.md) · [Home](../README.md)
 
 ## Install and try it

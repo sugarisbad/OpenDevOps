@@ -1,5 +1,8 @@
 # OpenDevOps v3.1.0: practical guide
 
+**3.1.0 native guide.** Check the [mode matrix](features.md) before using these commands. The [private broker](operations.md) exposes a bounded subset.
+
+
 **English** · [Русский](how-to.ru.md) · [Knowledge base](README.md) · [Command manual](manual.md) · [Features](features.md) · [Tools](tools.md) · [Chat workflows](workflows.md)
 
 Start with a saved deployment failure. You can reproduce the diagnosis without a cluster, cloud account or model. Then use the live example for the system you operate. Replace example targets such as `lab`, `staging` and `checkout` before connecting.
@@ -252,7 +255,7 @@ opendevops review
 opendevops review --staged
 opendevops review --base origin/main
 git diff HEAD -- deploy/ | opendevops review --file - --json
-opendevops checklist --version v3.1.0 --base v2.8.1 > release.md
+opendevops checklist --version v3.1.0 --base v3.0.0 > release.md
 ```
 
 The default checks tracked changes against `HEAD`; `--staged` checks the index; `--base` checks committed changes from the merge base. Review scans added lines in Dockerfiles, Containerfiles and YAML. Supply your actual release tags for the checklist. It creates tasks; you run the tests and publish separately.

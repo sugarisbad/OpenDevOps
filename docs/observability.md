@@ -1,5 +1,8 @@
 # Investigate a rollout with Prometheus, Loki and Grafana
 
+For private panel snapshots, see [the 502 exercise](operations.md#investigate-a-502). A current HTTP 200 can coexist with missing or stale telemetry. Check signal freshness before declaring recovery.
+
+
 [Knowledge base](README.md) · [Телеметрия на русском](how-to.ru.md#prometheus-loki-и-grafana)
 
 Use the same namespace and deployment environment across all sources. The CLI checks Prometheus scrape health, counts matching Loki lines and looks for Grafana annotations. It joins those counts to symptomatic pods locally. It does not retrieve dashboards, run arbitrary queries or change alerting rules.

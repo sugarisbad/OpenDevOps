@@ -1,5 +1,8 @@
 # Connect your infrastructure
 
+**3.1.0 native guide.** Check the [mode matrix](features.md) before using these commands. The [private broker](operations.md) exposes a bounded subset.
+
+
 [Knowledge base](README.md) · [Русский](connections.ru.md) · [Install clients](install-tools.md) · [CLI reference](manual.md#setup)
 
 Use `opendevops setup --connections` in a terminal to change access without repeating discovery. The same menu appears after the optional package installation on first launch. Every integration is optional. For an offline trial, press Enter and [replay the example](../README.md).
