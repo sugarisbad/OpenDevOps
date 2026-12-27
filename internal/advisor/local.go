@@ -13,8 +13,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/config"
 )
 
 // Resolve localhost ourselves so neither DNS nor a hosts file can send a

@@ -1,3 +1,9 @@
+# 3.0.0 candidate migration
+
+The Go module moves to `github.com/sugarisbad/OpenDevOps/v3`. Existing pinned /v2 installs stay on v2. The repository exposes commands and internal packages only. Do not import internal packages. Build from a verified develop/3.0 checkout with Go 1.26+ using `go build -trimpath -o ./opendevops ./cmd/opendevops`. No v3 tag is required. Check `./opendevops version` and use the commit SHA to identify the build.
+
+CLI name and v1 report schema remain stable. Accept additive fields and commands. Update scripts that compare the exact version or module path. Test offline first with a separate home. Stop the broker, drain leases, back up its binary, configuration, journal and audit anchors together with restricted permissions. Keep SSO disabled during the initial upgrade. Validate revocations and a read-only report before enabling [team access](manual.md#team-sso-preview-and-migration-from-290). For rollback stop the new broker, restore the complete previous set, reconcile intervening revocations before reconnecting and keep newer audit records separately. Never reuse pending approvals. No production writes are enabled.
+
 # Upgrade to v2.9.0
 
 [Knowledge base](README.md) · [Установка на русском](how-to.ru.md#установка)

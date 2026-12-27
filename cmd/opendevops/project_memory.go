@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/session"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/session"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 func projectMemory(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {

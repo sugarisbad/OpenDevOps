@@ -329,3 +329,48 @@ jobs:
               grep -E "^(MemTotal|MemAvailable):" /proc/meminfo | /od runtime-check --kind memory
               printf "ImagePullBackOff\n" | /od diagnose --file - --json | grep -F POD002
             '
+
+  candidate-review:
+    if: github.ref == 'refs/heads/develop/3.0' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.26.x'
+          check-latest: true
+          cache: false
+      - name: Build both CLI paths from one consumer
+        run: |
+          set -euo pipefail
+          go mod verify
+          old=$(mktemp -d)
+          git archive 2608f41be03f43e18aa4d723e6b400ff8190d56f | tar -x -C "$old"
+          cd "$(mktemp -d)"
+          go mod init example.org/consumer
+          mod=github.com/sugarisbad/OpenDevOps
+          go mod edit -require="$mod/v2@v2.9.0" -replace="$mod/v2=$old" -require="$mod/v3@v3.0.0" -replace="$mod/v3=$GITHUB_WORKSPACE"
+          for v in 2 3; do
+            go build -mod=mod -o "cli$v" "$mod/v$v/cmd/opendevops"
+          done
+          test "$(./cli2 version)" = 'opendevops 2.9.0'
+          test "$(./cli3 version)" = 'opendevops 3.0.0'
+      - name: CycloneDX module inventory
+        run: |
+          go run github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.12.0 mod -json -output "$RUNNER_TEMP/modules.cdx.json" .
+          jq -e '.components | length >= 6' "$RUNNER_TEMP/modules.cdx.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: candidate-module-sbom
+          path: ${{ runner.temp }}/modules.cdx.json
+          if-no-files-found: error
+      - name: Review added history for secrets
+        if: success() || failure()
+        run: go run github.com/zricethezav/gitleaks/v8@v8.30.1 git --redact --log-opts="faca47d8a224408573d44dae2e477f13937b5971..HEAD" .
+      - name: Check reachable Go vulnerabilities
+        if: success() || failure()
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...

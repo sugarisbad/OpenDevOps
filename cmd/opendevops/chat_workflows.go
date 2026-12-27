@@ -10,10 +10,10 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/change"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/team"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/change"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/team"
 )
 
 func (c *chat) replay() bool {

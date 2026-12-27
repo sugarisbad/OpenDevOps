@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 const opsUsage = `Usage: opendevops ops --kubeconfig ABS --context NAME [--node NAME]

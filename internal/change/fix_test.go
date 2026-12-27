@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 var pinRequest = FixRequest{Repo: ".", Base: "main", File: "Dockerfile", Line: 1, Digest: "sha256:" + strings.Repeat("a", 64), Destination: "example/project"}

@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/change"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/change"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 const infraUsage = `Usage: opendevops infra --cloud aws|gcp|azure|selectel|vk --account ID --region REGION_OR_GCP_ZONE

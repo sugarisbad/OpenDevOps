@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 func deploymentFixture(pin string) string {

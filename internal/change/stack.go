@@ -13,7 +13,7 @@ import (
 	"regexp"
 	"runtime"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 // Only the hash of the explicit inputs, resource identities and recovery

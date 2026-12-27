@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/config"
 )
 
 // Pin the expected tool to a fixture and prevent fallback to installed CLIs.

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/change"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/change"
 )
 
 func TestFixRejectsAmbiguousPublication(t *testing.T) {

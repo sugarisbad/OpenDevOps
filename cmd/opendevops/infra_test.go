@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 const infraManaged = "infra --cloud aws --account 123456789012 --region eu-west-1 --name lab --mode managed --workers 2 --admin-cidr 203.0.113.8/32 --version 1.34 --node-hourly-cents 010 --control-hourly-cents 5"

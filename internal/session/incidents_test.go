@@ -2,7 +2,7 @@ package session
 
 import (
 	"encoding/json"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
 	"os"
 	"path/filepath"
 	"strings"

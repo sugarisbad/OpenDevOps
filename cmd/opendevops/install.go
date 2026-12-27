@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 // For display only. Downloads and any elevation belong to the package manager.

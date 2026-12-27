@@ -10,10 +10,10 @@ import (
 	"io"
 	"strings"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/advisor"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/taskapi"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/advisor"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/taskapi"
 )
 
 const gitVerseWorkflow = `name: OpenDevOps

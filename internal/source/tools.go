@@ -12,7 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/config"
 )
 
 // Only direct subprocesses belong here. File readers do not need the tools

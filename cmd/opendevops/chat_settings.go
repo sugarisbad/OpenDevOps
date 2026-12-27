@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/session"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/session"
 )
 
 const terminalSetup = "For credentials or cloud sign-in, run opendevops setup --connections in a separate terminal. Never enter secrets in chat."

@@ -7,7 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/session"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/session"
 	"io"
 	"net/http"
 	"regexp"
@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
 )
 
 var projectName = regexp.MustCompile("^[a-z][a-z0-9-]{0,31}$")

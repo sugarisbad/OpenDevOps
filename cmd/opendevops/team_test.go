@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/team"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/team"
 )
 
 func TestTeamConflictAndPrivateModelCalls(t *testing.T) {

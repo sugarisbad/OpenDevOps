@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/change"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/change"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 func TestOfflineChangePreview(t *testing.T) {

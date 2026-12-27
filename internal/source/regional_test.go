@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/config"
 )
 
 func regionalServer(t *testing.T, header string, h http.HandlerFunc) regionalClient {

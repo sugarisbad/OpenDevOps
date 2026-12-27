@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/change"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/change"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 const provisionUsage = `Usage: opendevops provision [--run] [--destroy] [--saved] [--json]

@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 var telemetryTerms = map[Kind]*regexp.Regexp{

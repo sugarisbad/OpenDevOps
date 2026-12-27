@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/change"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/change"
 )
 
 func (c *chat) clusterDialog(ctx context.Context, destroy bool) error {

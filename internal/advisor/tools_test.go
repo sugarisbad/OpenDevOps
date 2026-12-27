@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/planner"
 )
 
 func TestInspectArguments(t *testing.T) {

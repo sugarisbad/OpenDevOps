@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 func savedFlag(fs *flag.FlagSet, enabled bool) *bool {

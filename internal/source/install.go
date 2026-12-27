@@ -11,7 +11,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/config"
 )
 
 // Keep in sync with docs/install-tools{,.ru}.md. Empty entries are manual:

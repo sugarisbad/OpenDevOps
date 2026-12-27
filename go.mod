@@ -1,4 +1,4 @@
-module github.com/sugarisbad/OpenDevOps/v2
+module github.com/sugarisbad/OpenDevOps/v3
 
 go 1.26.0
 

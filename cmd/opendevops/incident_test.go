@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 // Use the CLI test binary as a read-only kubectl fixture on all platforms.

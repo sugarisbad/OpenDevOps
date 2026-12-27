@@ -8,7 +8,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/taskapi"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/taskapi"
 )
 
 func runTasks(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {

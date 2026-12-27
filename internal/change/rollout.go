@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 type rolloutDriver interface {

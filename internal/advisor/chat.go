@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/planner"
 )
 
 type Complete func(ctx context.Context, instructions, input string) (*Advice, error)

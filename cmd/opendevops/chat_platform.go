@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/change"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/change"
 )
 
 func (c *chat) platformDialog(ctx context.Context) error {

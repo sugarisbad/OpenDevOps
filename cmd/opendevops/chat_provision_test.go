@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/advisor"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/advisor"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/planner"
 )
 
 func TestChatTerraformDestroyGuidance(t *testing.T) {

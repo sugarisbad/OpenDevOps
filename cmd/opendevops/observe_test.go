@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/change"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/change"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 func TestObserveOffline(t *testing.T) {

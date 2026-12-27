@@ -2,7 +2,7 @@ name: Release binaries
 
 on:
   push:
-    branches: [develop/agent]
+    branches: [develop/agent, develop/3.0]
     tags: ['v*.*.*']
   pull_request:
     paths:
@@ -59,7 +59,7 @@ jobs:
           cd dist
           sha256sum opendevops-* > SHA256SUMS
       - name: Rehearse packaging and ephemeral signing
-        if: github.ref == 'refs/heads/develop/agent'
+        if: startsWith(github.ref, 'refs/heads/develop/')
         run: |
           set -euo pipefail
           version="${{ steps.compile.outputs.version }}"
@@ -116,7 +116,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - name: Test a fresh install and upgrade and rollback to v2.8.1
+      - name: Test a fresh install and upgrade and rollback to v2.9.0
         env:
           VERSION: ${{ needs.build.outputs.version }}
           TARGET: ${{ matrix.target }}

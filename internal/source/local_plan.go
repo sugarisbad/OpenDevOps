@@ -13,7 +13,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
 )
 
 var localPlanError = errors.New("isolated plan failed; verify tool path, trusted SHA-256 and supported CLI version")

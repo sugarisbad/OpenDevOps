@@ -2,7 +2,7 @@ name: Platform integration
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop/3.0]
     paths: &platform-paths
       - .github/workflows/platform-integration.yml
       - scripts/test-platform.py

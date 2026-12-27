@@ -7,8 +7,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/change"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/change"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 const rolloutUsage = `Usage: opendevops rollout --kubeconfig ABS --context NAME --namespace NS --name NAME

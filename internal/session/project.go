@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 const projectLimit = 512 << 10

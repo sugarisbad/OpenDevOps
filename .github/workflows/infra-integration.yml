@@ -2,7 +2,7 @@ name: Cloud project validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop/3.0]
     paths: &infra-paths
       - .github/workflows/infra-integration.yml
       - scripts/test-infra.py

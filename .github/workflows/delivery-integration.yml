@@ -2,7 +2,7 @@ name: Delivery integration
 
 on:
   push:
-    branches: [main, develop/agent]
+    branches: [main, develop/agent, develop/3.0]
     paths: &delivery-paths
       - .github/workflows/delivery-integration.yml
       - scripts/test-delivery.py

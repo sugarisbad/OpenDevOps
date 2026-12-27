@@ -1,5 +1,7 @@
 # OpenDevOps
 
+> **3.0.0 candidate, source only** · [Migration](docs/migration.md) · [Scope](docs/agent-3.md). Build with `go build ./cmd/opendevops`. Hosted services, corporate SSO and model advice are preview. Changes are restricted to disposable labs. Downloads below remain stable 2.9.0.
+
 > **Released v2.9.0.** [Download binaries and SHA-256 checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v2.9.0). No publisher signature is provided.
 
 <picture>

@@ -1,6 +1,6 @@
 package planner
 
-import "github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+import "github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
 
 // Regional checks only expose already collected snapshot states. Keep them out
 // of the live plan catalog and reject mixed batches at the decoder boundary.

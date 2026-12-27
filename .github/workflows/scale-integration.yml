@@ -2,7 +2,7 @@ name: Scale integration
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop/3.0]
     paths: &scale-paths
       - .github/workflows/scale-integration.yml
       - scripts/test-scale.py

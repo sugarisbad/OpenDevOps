@@ -17,9 +17,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/advisor"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/advisor"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/config"
 )
 
 func Serve(ctx context.Context, addr, cert, key string, config io.Reader, out io.Writer) error {

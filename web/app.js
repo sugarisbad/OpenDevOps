@@ -5,7 +5,7 @@ if ((!en && location.hash === '#en') || (en && location.hash === '#ru')) {
   location.replace($('language').href)
 }
 const t = (ru, english) => en ? english : ru
-const docs = page => `https://github.com/sugarisbad/OpenDevOps/blob/v2.9.0/docs/${page}${en ? '' : '.ru'}.md`
+const docs = page => `https://github.com/sugarisbad/OpenDevOps/blob/develop/3.0/docs/${page}${en ? '' : '.ru'}.md`
 const tools = JSON.parse($('pages').textContent)
 const tabs = Array.from($('tools').children)
 const providers = {

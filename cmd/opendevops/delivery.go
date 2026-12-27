@@ -10,8 +10,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/change"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/change"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
 const deliveryUsage = `Usage: opendevops delivery --repo DIR --output ABS --base main --remote https://github.com/org/repo.git

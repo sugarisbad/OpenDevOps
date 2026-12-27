@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/advisor"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/change"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/advisor"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/change"
 )
 
 func TestReportSchema(t *testing.T) {

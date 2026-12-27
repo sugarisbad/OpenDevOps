@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
 )
 
 const browserHelp = `OpenDevOps browser CLI — offline, read-only
@@ -48,7 +48,7 @@ func cli(command string, files map[string]string) (any, error) {
 		case "help", "--help":
 			return map[string]string{"output": browserHelp}, nil
 		case "version", "--version":
-			return map[string]string{"output": "OpenDevOps 2.9.0 · Browser WASM"}, nil
+			return map[string]string{"output": "OpenDevOps 3.0.0 · Browser WASM"}, nil
 		}
 	}
 	if a[0] == "demo" && len(a) <= 2 {

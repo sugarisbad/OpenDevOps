@@ -2,7 +2,7 @@ name: MCP integration
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop/3.0]
     paths: &mcp-paths
       - .github/workflows/mcp-integration.yml
       - scripts/test-mcp.py

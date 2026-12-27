@@ -2,7 +2,7 @@ package change
 
 import (
 	"context"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 	"strings"
 	"testing"
 )

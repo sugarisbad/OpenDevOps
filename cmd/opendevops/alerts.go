@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/taskapi"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/taskapi"
 )
 
 func runAlerts(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {

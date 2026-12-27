@@ -2,9 +2,16 @@
 
 ## Unreleased
 
-## 2.9.0 — candidate
+## 3.0.0 candidate (unpublished)
 
-This branch prepares a single v2 release. The binaries and links for 2.9.0 are staging targets until publication.
+- Go module path changes to /v3. See [migration](docs/migration.md) for source installation and rollback.
+- Scoped investigations, opt-in memory, signed release evidence, local web console and bounded incident checks.
+- Controlled remediation requires independent approval in disposable labs only.
+- Hosted Russian integrations, enterprise OIDC and model advice remain preview. No demonstrated model advantage or production execution support.
+
+## 2.9.0
+
+Published stable baseline for the 3.0 migration.
 
 - Inspect project dependencies and replay scoped diagnostics for Kubernetes, Helm, Compose, Linux, Terraform/OpenTofu and Ansible. Use isolated Git previews and review the exact change before any separate operation.
 - Follow a signed OCI build through a dry-run approval and a read-only rollout report. See [release verification](docs/regional.md) for setup, digest checks, required evidence and unknown results.

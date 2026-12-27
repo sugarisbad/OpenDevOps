@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/planner"
 )
 
 func storeHistory(now time.Time) []Entry {

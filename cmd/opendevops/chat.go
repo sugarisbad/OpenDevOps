@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/advisor"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/planner"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/session"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/advisor"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/planner"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/session"
 )
 
 const chatHelp = `Describe a read-only investigation, e.g. "Review my Git changes" or "Check Docker".

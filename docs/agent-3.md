@@ -1,6 +1,6 @@
 # OpenDevOps 3.0 development plan
 
-Baseline [2.9.0](../CHANGELOG.md), starting at faca47d. Develop only on develop/3.0. Keep the public site, stable CLI, v2 module path, schemas and release tags unchanged during development. No paid accounts or production access. One 3.0.0 after a separate owner decision.
+Baseline [2.9.0](../CHANGELOG.md), starting at faca47d. Develop only on develop/3.0. Keep the public site, stable CLI, published v2 packages, schemas and release tags unchanged during development. No paid accounts or production access. One 3.0.0 after a separate owner decision.
 
 ## Architecture and trust boundaries
 
@@ -157,4 +157,4 @@ Raw model proposals agreed 14 times and contradicted the deterministic compariso
 
 [Team configuration and rollback](manual.md#team-sso-preview-and-migration-from-290). One isolated TLS broker per tenant/project and explicit subject mappings. TestOIDCTeam covers key rotation, forged tokens, replay, role conflicts, scope and revocation before claim. scripts/test_oidc.mjs uses a disposable TLS issuer. scripts/test_task_audit.py exercises the external copy and expiry policy. Restore CI now pins the v2.9.0 commit. External SSO remains preview.
 
-Development milestones 1–8 are represented. No release authorization is implied. Keep the module at /v2 and the existing release version during development. Before 3.0.0 decide and rehearse the Go module path transition with external v2 caller fixtures, compare CLI/JSON schemas, review security and package provenance, and rerun all required platform and migration checks on the release SHA. Hosted tests are deferred. The model pilot does not establish improved diagnosis. Local lab changes do not qualify production writes.
+Development milestones 1–8 are represented. No release authorization is implied. The candidate uses /v3. Before publication verify both module paths from a separate consumer, compare CLI/JSON schemas, review security and package provenance, and rerun all required platform and migration checks on the release SHA. Hosted tests are deferred. The model pilot does not establish improved diagnosis. Local lab changes do not qualify production writes.

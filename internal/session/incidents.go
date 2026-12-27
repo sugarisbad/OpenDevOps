@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
 )
 
 // IncidentMemory is local to one OS trust boundary. Keys never enter the envelope.

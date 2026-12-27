@@ -2,7 +2,7 @@ package source
 
 import (
 	"context"
-	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
 	"io"
 	"net/http"
 	"os"

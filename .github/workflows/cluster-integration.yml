@@ -2,7 +2,7 @@ name: Cluster readiness integration
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop/3.0]
     paths: &cluster-paths
       - .github/workflows/cluster-integration.yml
       - internal/source/cluster*.go

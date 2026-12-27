@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
 )
 
 var craftSlug = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$")
