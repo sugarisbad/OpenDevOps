@@ -81,9 +81,20 @@ func TestIdentityPG(t *testing.T) {
 	s := newBroker(t)
 	delete(s.projects, "second")
 	s.tls = true
+	secret := randomID() + randomID()
+	agent := s.keys[digest(runner)]
+	delete(s.keys, digest(runner))
+	agent.principal = "lab-runner"
+	agent.p.names["runner"] = agent.principal
+	s.keys[digest(secret)] = agent
+	j, err := s.attach(filepath.Join(t.TempDir(), "journal"), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer j.close()
 	path := filepath.Join(t.TempDir(), "config")
 	configure := func(tenant string) error {
-		data, _ := json.Marshal(passwords{Database: db, Environment: "test", Tenant: tenant, Project: "demo", SMTP: l.Addr().String(), User: "test", Password: randomID(), From: "sender@example.invalid", Registration: false})
+		data, _ := json.Marshal(passwords{Database: db, Environment: "test", Tenant: tenant, Project: "demo", SMTP: l.Addr().String(), User: "test", Password: randomID(), From: "sender@example.invalid", Lab: true, Registration: false})
 		if os.WriteFile(path, data, 0600) != nil {
 			t.Fatal("fixture")
 		}
@@ -223,6 +234,7 @@ func TestIdentityPG(t *testing.T) {
 	s.host = ts.Listener.Addr().String()
 	ts.StartTLS()
 	defer ts.Close()
+	lab := disposableRunner(t, s, ts.Certificate(), secret)
 	hash := sha256.Sum256(ts.Certificate().RawSubjectPublicKeyInfo)
 	ctx, stop := context.WithTimeout(t.Context(), 90*time.Second)
 	defer stop()
@@ -247,6 +259,8 @@ func TestIdentityPG(t *testing.T) {
 		case "bootstrap":
 			admin("UPDATE od.users SET membership='admin',allowed=true WHERE email='admin@example.invalid'")
 			fmt.Fprintln(stdin, "ok")
+		case "repair", "rollback", "run":
+			fmt.Fprintln(stdin, lab(reader.Text()))
 		case "pass":
 			passed = true
 		default:
@@ -324,7 +338,7 @@ func TestIdentityPG(t *testing.T) {
 		t.Fatal("actor crossover")
 	}
 	restored := &project{}
-	if !p.load(t.Context(), restored) || len(restored.tasks) != 1 || restored.tasks[0].State != "expired" || len(restored.events) < 3 {
+	if !p.load(t.Context(), restored) || len(restored.tasks) != 3 || restored.tasks[1].State != "verified" || restored.tasks[2].State != "reverted" || restored.tasks[0].State != "expired" || len(restored.events) < 3 {
 		t.Fatal("restore")
 	}
 	if _, e := p.db.Exec("UPDATE od.broker SET revision=revision+1"); e != nil || p.commit(t.Context(), restored, nil) || !p.failed {

@@ -25,12 +25,19 @@ admin psql -p 55432 -v ON_ERROR_STOP=1 <<<"CREATE ROLE odkeeper LOGIN PASSWORD '
 admin psql -p 55432 -d identity -v environment=test -v runtime=odapp -v custodian=odkeeper < scripts/002_platform.sql
 admin psql -p 55432 -d identity -v runtime=odapp < scripts/003_access.sql
 export OD_TEST_DB="postgres://odapp:$pw@localhost:55432/identity?sslmode=verify-full" PGSSLROOTCERT="$d/crt"
-go test -race ./internal/taskapi -count=1 -run '^TestIdentityPG$' -v
 umask 077
 go build -o "$d/vault" ./cmd/od-vault
 openssl rand -hex 32 > "$d/old"
 openssl rand -hex 32 > "$d/new"
 echo "postgres://odkeeper:$keeper@localhost:55432/identity?sslmode=verify-full" > "$d/uri"
+worker=$(openssl rand -hex 24)
+echo "::add-mask::$worker"
+admin psql -p 55432 -v ON_ERROR_STOP=1 <<<"CREATE ROLE odworker LOGIN PASSWORD '$worker';"
+admin psql -p 55432 -d identity -v worker=odworker < scripts/004_worker.sql
+echo "postgres://odworker:$worker@localhost:55432/identity?sslmode=verify-full" > "$d/worker"
+python3 -m venv "$d/env"
+"$d/env/bin/pip" install --disable-pip-version-check 'ansible-core==2.18.12'
+OD_TEST_LAB="$d" go test -race ./internal/taskapi -count=1 -run '^TestIdentityPG$' -v
 vault(){ "$d/vault" "$1" local demo test example "$d/uri" "$d/$2" ; }
 marker=$(openssl rand -hex 28)
 printf %s "$marker" | vault put old
@@ -50,7 +57,7 @@ sudo pg_conftool "$v" odrestore set ssl on
 sudo pg_conftool "$v" odrestore set ssl_cert_file "$dir/od.crt"
 sudo pg_conftool "$v" odrestore set ssl_key_file "$dir/od.key"
 sudo pg_ctlcluster "$v" odrestore start
-admin psql -p 55433 -v ON_ERROR_STOP=1 <<<"CREATE ROLE odapp NOLOGIN; CREATE ROLE odkeeper LOGIN PASSWORD '$keeper'; CREATE DATABASE restored;"
+admin psql -p 55433 -v ON_ERROR_STOP=1 <<<"CREATE ROLE odworker NOLOGIN; CREATE ROLE odapp NOLOGIN; CREATE ROLE odkeeper LOGIN PASSWORD '$keeper'; CREATE DATABASE restored;"
 admin pg_restore -p 55433 -e -d restored < "$d/backup"
 echo "postgres://odkeeper:$keeper@localhost:55433/restored?sslmode=verify-full" > "$d/uri"
 vault check new

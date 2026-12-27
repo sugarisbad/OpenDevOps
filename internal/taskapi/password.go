@@ -82,7 +82,7 @@ func (s *Server) enablePasswords(path string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	var ok bool
-	if p.db.QueryRowContext(ctx, "SELECT version=3 AND environment=$3 AND NOT has_table_privilege('od.secrets','SELECT') AND NOT has_column_privilege('od.users','membership','UPDATE') AND NOT has_column_privilege('od.users','membership','INSERT') AND tenant=$1 AND project=$2 AND NOT has_column_privilege('od.users','allowed','UPDATE') AND NOT has_column_privilege('od.users','allowed','INSERT') FROM od.scope", p.Tenant, p.Project, p.Environment).Scan(&ok) != nil || !ok || !projectName.MatchString(p.Environment) {
+	if p.db.QueryRowContext(ctx, "SELECT version=4 AND environment=$3 AND NOT has_table_privilege('od.secrets','SELECT') AND NOT has_column_privilege('od.users','membership','UPDATE') AND NOT has_column_privilege('od.users','membership','INSERT') AND tenant=$1 AND project=$2 AND NOT has_column_privilege('od.users','allowed','UPDATE') AND NOT has_column_privilege('od.users','allowed','INSERT') FROM od.scope", p.Tenant, p.Project, p.Environment).Scan(&ok) != nil || !ok || !projectName.MatchString(p.Environment) {
 		p.db.Close()
 		return invalid
 	}
@@ -90,7 +90,7 @@ func (s *Server) enablePasswords(path string) error {
 	b := s.projects[p.Project]
 	b.review = true
 	b.names["approver"] = "membership"
-	if p.Lab && (p.Project != "demo" || p.Environment != "test" || p.Tenant != "local" || b.j == nil || b.names["runner"] == "") {
+	if p.Lab && (p.Project != "demo" || p.Environment != "test" || p.Tenant != "local" || b.j == nil || b.names["runner"] != "lab-runner") {
 		p.db.Close()
 		return invalid
 	}

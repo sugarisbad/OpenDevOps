@@ -147,6 +147,8 @@ func (s *Server) lab(a *account, op string, args []string, now time.Time, argsAu
 		t := Task{ID: id, Actor: a.principal, Action: "lab-probe", Lab: v, Input: digest(string(b)), State: "pending", Deadline: now.Add(time.Minute).UTC()}
 		if s.passwords != nil {
 			t.authorizers[0] = argsAuth
+			t.Reference = "lab-runner"
+			t.Input = digest(string(b) + "/local/demo/test/" + t.Reference)
 		}
 		p.tasks = append(p.tasks, t)
 		p.record(now, id, a.role, t.State)
@@ -160,7 +162,7 @@ func (s *Server) lab(a *account, op string, args []string, now time.Time, argsAu
 		return 409, nil
 	}
 	if op == "lab-take" {
-		if !s.authorizeLease(t) || len(args) != 3 || t.State != "queued" || args[1] != t.Input || args[2] != t.Lab.Snapshot || t.Deadline.Sub(now) < 10*time.Second {
+		if !s.authorizeLease(t) || s.passwords != nil && (a.principal != t.Reference || s.now().Add(12*time.Second).After(t.Deadline)) || len(args) != 3 || t.State != "queued" || args[1] != t.Input || args[2] != t.Lab.Snapshot || t.Deadline.Sub(now) < 10*time.Second {
 			return 409, nil
 		}
 		t.State = "leased"

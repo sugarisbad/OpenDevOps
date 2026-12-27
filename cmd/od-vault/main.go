@@ -82,6 +82,9 @@ func run(args []string, in io.Reader) bool {
 		return false
 	}
 	defer db.Close()
+	if op == "lease" {
+		return strings.Join(args[1:5], "/") == "local/demo/test/lab-runner" && worker(db, key, []byte("od-v1/local/demo/test/lab-runner"), in)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	tx, e := db.BeginTx(ctx, nil)
@@ -90,7 +93,7 @@ func run(args []string, in io.Reader) bool {
 	}
 	defer tx.Rollback()
 	var ok bool
-	if tx.QueryRowContext(ctx, "SELECT version=3 AND tenant=$1 AND project=$2 AND environment=$3 AND NOT has_table_privilege('od.users','SELECT') FROM od.scope", scope[0], scope[1], scope[2]).Scan(&ok) != nil || !ok {
+	if tx.QueryRowContext(ctx, "SELECT version=4 AND tenant=$1 AND project=$2 AND environment=$3 AND NOT has_table_privilege('od.users','SELECT') FROM od.scope", scope[0], scope[1], scope[2]).Scan(&ok) != nil || !ok {
 		return false
 	}
 	aad := []byte("od-v1/" + strings.Join(args[1:5], "/"))
@@ -105,7 +108,7 @@ func run(args []string, in io.Reader) bool {
 		if e != nil {
 			return false
 		}
-	case "check", "rotate":
+	case "check", "revoke", "rotate":
 		var blob []byte
 		if tx.QueryRowContext(ctx, "SELECT envelope FROM od.secrets WHERE name=$1 FOR UPDATE", name).Scan(&blob) != nil {
 			return false
@@ -114,6 +117,11 @@ func run(args []string, in io.Reader) bool {
 		defer clear(plain)
 		if e != nil || len(plain) == 0 {
 			return false
+		}
+		if op == "revoke" {
+			if _, e = tx.ExecContext(ctx, "DELETE FROM od.secrets WHERE name=$1", name); e != nil {
+				return false
+			}
 		}
 		if op == "rotate" {
 			next := aead(args[7])
@@ -131,7 +139,7 @@ func run(args []string, in io.Reader) bool {
 }
 func main() {
 	if len(os.Args) < 2 || os.Args[1] == "put" && term.IsTerminal(int(os.Stdin.Fd())) || !run(os.Args[1:], os.Stdin) {
-		os.Stderr.WriteString("Access refused. Usage: od-vault put|check|rotate tenant project environment name absolute-dsn-file absolute-key-file [new-key-file]\n")
+		os.Stderr.WriteString("Access refused. Usage: od-vault put|check|rotate|revoke|lease tenant project environment name absolute-dsn-file absolute-key-file [new-key-file]\n")
 		os.Exit(1)
 	}
 }

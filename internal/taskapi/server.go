@@ -30,6 +30,7 @@ func digest(token string) string { h := sha256.Sum256([]byte(token)); return hex
 func action(s string) bool       { return s == "iac-plan" || s == "iac" || s == "ansible" || s == "triage" }
 
 type Task struct {
+	Reference   string `json:"credential_ref,omitempty"`
 	authorizers [2]string
 	Lab         *LabChange   `json:"lab,omitempty"`
 	LabAfter    string       `json:"lab_after,omitempty"`

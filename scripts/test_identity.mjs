@@ -99,6 +99,25 @@ try{
  await rev.wait("document.querySelector('.approve')?.disabled===false")
  await rev.run("document.querySelector('.approve').click()")
  await rev.wait("document.getElementById('tasks').textContent.includes('queued')")
+ for(const action of ["repair","rollback"]){
+ stage="prepare "+action
+ console.log(action)
+ const payload=(await input.next()).value
+ if(JSON.parse(payload)[0]!==action)throw Error()
+ await op.run(`(()=>{window.confirm=()=>true;const d=new DataTransfer();d.items.add(new File([${JSON.stringify(payload)}],'plan.json'));document.getElementById('labFile').files=d.files})()`)
+ await op.click("propose")
+ stage="propose "+action
+ await op.wait("document.querySelector('#tasks article')?.textContent.includes('pending')&&document.querySelector('.labdiff')?.textContent.includes('lab-runner')")
+ await rev.click("reload")
+ await rev.wait("!!document.querySelector('.labapprove')")
+ stage="approve "+action
+ await rev.run("document.querySelector('.labapprove').click()")
+ await rev.wait("document.querySelector('#tasks article').textContent.includes('queued')")
+ console.log("run")
+ if((await input.next()).value!=="ok")throw Error()
+ await op.click("reload")
+ await op.wait("document.querySelector('#tasks article').textContent.includes('"+(action==="repair"?"verified":"reverted")+"')")
+ }
  await rev.click("disconnect")
  await op.click("disconnect")
  await sleep(500)
