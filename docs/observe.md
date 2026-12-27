@@ -101,3 +101,26 @@ Replace `worker-1` with a node to review for maintenance, or omit `--node`. For 
 - **Cost:** one flat rate in USD cents per node-hour × **all** listed nodes × 730 hours. Three nodes at 12 cents give 26,280 cents (**$262.80/month**). This estimate excludes variable rates, storage, network and other provider charges.
 - **Decision:** for `blocked`, address the warnings first, such as a missing spare worker or incompatible kubelet versions. `review` still requires checking pod requests, disruption budgets, placement constraints and local storage. Finding another worker does not prove that evicted pods will fit.
 - **Planning only:** `ops` does not cordon, drain, reboot or upgrade anything. Check provider support, version skew, add-on compatibility, backups and recovery procedures before scheduling work. If a read fails, correct access or connectivity and repeat the plan.
+
+### Local SRE loop in 3.0
+
+Default is status only. Create a private absolute directory such as /private/reviews/demo, with no symlinks or untrusted writers. Put this policy in sre.json.
+
+```json
+{"environment":"lab","namespace":"demo","workload":"api","pod":"api-0","incident":"release","revision":4,"severity":"critical","intervalSeconds":10,"rounds":3,"cooldownSeconds":600}
+```
+
+Publish sre-frame.json by atomic replacement from a trusted local exporter. Example structure below uses an old timestamp intentionally. Replace it with the actual UTC observation time and supply the four responses within frame as in examples/cloud/alert-stream.json. Keep the same identity on every round. Alertmanager labels must match environment, incident, severity, namespace, pod and service (workload). Use only matching exports. Scope your Prometheus up matrix and Loki error streams to the pod, Grafana annotations to namespace and pod. Empty or missing data cannot establish health. Snapshot timestamps, HTTP results, revision and readiness are exporter claims. The loop does not authenticate the exporter.
+
+```json
+{"environment":"lab","workload":"api","pod":"api-0","incident":"release","revision":4,"ready":false,"http":502,"frame":{"namespace":"demo","at":"2026-01-01T12:00:00Z","alerts":[]}}
+```
+
+```sh
+opendevops alerts loop --build-root /private/reviews --project demo
+opendevops alerts loop --build-root /private/reviews --project demo --run
+```
+
+The second command runs in the foreground. Each invocation performs 1–60 reads, 10–3600 seconds apart, with no network calls. Use the existing separately confirmed alerts --run for live checks. The loop emits one JSON event per read. Exit zero means the schedule completed. Inspect the state. Critical degradation permits a dry-run review suggestion every 10–86400 seconds. Warning records only. No external notifications, commands, changes or rollback are dispatched. Two distinct fresh positive frames with ready, HTTP 200, up=1 and no active errors are required. A repeated frame yields stale. This is scoped sample health only.
+
+Create sre.stop in the project directory for emergency stop or interrupt the process. Remove it deliberately before another run. Read status with the first command or operator console command sre (POST /v1/demo/sre with []). The panel shows the last 15 checks. The synced local history holds 256 records. Its checksum detects accidental corruption only. After a crash confirm there is no writer before removing a stale sre.lock directory. Archive sre-history.json before changing scope or policy. There is no automatic restart or execution on page load.

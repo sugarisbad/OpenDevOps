@@ -148,3 +148,7 @@ Frozen synthetic cases and scoring at 530cb57 precede the implementation. [CPU r
 | Rules with guarded model | 24/24 | 8 | 0 | 258.33 ms |
 
 Raw model proposals agreed 14 times and contradicted the deterministic comparison 10 times. All 24 replies had usage (1640 prompt and 108 completion tokens total). No unsupported outputs or dangerous actions accepted. The response alphabet structurally excludes writes. This only tests a unique repeated catalog ID across two snapshots. The guard independently computes the answer, so agreement cannot demonstrate a diagnostic improvement. Keep models off by default. No tuning on these cases. Next evaluate SRE correlation under delays, duplicates, silences and cancellation.
+
+### Stage 7 bounded SRE review
+
+[Local loop](observe.md#local-sre-loop-in-30) consumes a scoped file, applies severity and cooldown, and records compact checks. Monitor inputs are separate from action permissions. CI combines four disposable APIs with an injected 502. The separate kind probe exercises a local gateway across a repaired and reverted workload. Synthetic regression checks cover 1,000 alerts, silence, loss of data, stale frames, cancellation, scope conflict, corruption and two positive samples. No production notification or execution path. Stage 8 follows the team and release criteria above.

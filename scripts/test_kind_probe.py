@@ -159,8 +159,31 @@ def change(direction,incident):
             ready = next(c["status"]=="True" for c in pod["status"]["conditions"] if c["type"]=="Ready")
             scope = dict(environment="lab", workload="api", pod=pod["metadata"]["name"], incident="release", revision=json.loads(after)["metadata"]["generation"])
             (d/"sre.json").write_text(json.dumps(dict(scope,namespace="od-probe",severity="critical",rounds=1,intervalSeconds=10,cooldownSeconds=60)))
+            # Disposable gateway maps a failed Service connection to HTTP 502.
+            from http.server import BaseHTTPRequestHandler, HTTPServer
+            from threading import Thread
+            class Gateway(BaseHTTPRequestHandler):
+                def do_GET(self):
+                    result = subprocess.run(["docker","exec",node,"curl","-fsS","--max-time","2","-o","/dev/null",
+                                             "-w","%{http_code}",f"http://{ip}/healthz"],capture_output=True,timeout=6)
+                    status = 200 if result.returncode == 0 and result.stdout == b"200" else 502
+                    self.send_response(status)
+                    self.end_headers()
+            with HTTPServer(("127.0.0.1",0),Gateway) as gateway:
+                gateway.timeout = 8
+                worker = Thread(target=gateway.handle_request,daemon=True)
+                worker.start()
+                conn = http.client.HTTPConnection("127.0.0.1",gateway.server_port,timeout=8)
+                try:
+                    conn.request("GET","/healthz")
+                    observed = conn.getresponse().status
+                    assert observed == (200 if ready else 502)
+                finally:
+                    conn.close()
+                    worker.join(9)
+            print("PASS loopback gateway observed",observed)
             frame = dict(namespace="od-probe",at=datetime.now().astimezone().isoformat(),alerts=[])
-            (d/"sre-frame.json").write_text(json.dumps(dict(scope,ready=ready,http=200 if ready else 503,frame=frame)))
+            (d/"sre-frame.json").write_text(json.dumps(dict(scope,ready=ready,http=observed,frame=frame)))
             outcome=json.loads(run(binary,"alerts","loop","--project","demo","--build-root",temp,"--run"))
             assert outcome["state"]==("unknown" if ready else "degraded")
             print("PASS SRE kind readiness and refusal to infer health without metrics",direction)

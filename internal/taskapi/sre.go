@@ -36,9 +36,10 @@ type SREEvent struct {
 	Sources    []string  `json:"sources,omitempty"`
 }
 type SREView struct {
-	Policy  SREPolicy  `json:"policy"`
-	State   string     `json:"state"`
-	History []SREEvent `json:"history"`
+	LastProposal time.Time  `json:"last_proposal"`
+	Policy       SREPolicy  `json:"policy"`
+	State        string     `json:"state"`
+	History      []SREEvent `json:"history"`
 }
 
 var errSRE = errors.New("check SRE scope, policy, stop file, audit integrity or writer lock")
@@ -189,7 +190,7 @@ func SREStatus(root, project string) SREView {
 	dir := filepath.Join(root, project)
 	if sreStopped(dir) {
 		v.State = "stopped"
-	} else if n := len(v.History); n > 0 && time.Since(v.History[n-1].At) > 90*time.Second {
+	} else if n := len(v.History); n > 0 && (time.Since(v.History[n-1].At) > 90*time.Second || v.History[n-1].At.After(time.Now()) || v.State == "healthy" && time.Since(v.History[n-1].Sample) > 90*time.Second) {
 		v.State = "stale"
 	}
 	return v
@@ -225,6 +226,9 @@ func RunSRE(ctx context.Context, root, project string, emit func(SREEvent) error
 				}
 			}
 		}
+		if emit == nil {
+			return errSRE
+		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -235,6 +239,13 @@ func RunSRE(ctx context.Context, root, project string, emit func(SREEvent) error
 		event := v.Policy.evaluate(boundedFile(dir, "sre-frame.json"), time.Now().UTC(), v.History)
 		if ctx.Err() != nil || sreStopped(dir) {
 			return errSRE
+		}
+		if event.Proposal != "" {
+			if event.At.Sub(v.LastProposal) < time.Duration(v.Policy.CooldownSeconds)*time.Second {
+				event.Proposal = ""
+			} else {
+				v.LastProposal = event.At
+			}
 		}
 		v.State = event.State
 		v.History = append(v.History, event)
