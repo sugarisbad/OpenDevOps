@@ -881,10 +881,26 @@ Start the local broker with the named accounts and journal described above. For 
 
 Place a sanitized incident sample in `/private/reviews/PROJECT/incident.log` on the broker. Choose Investigation, add a sanitized `followup.log` beside the sample and recheck. The clock marks the read, not the age of the event. Only structured findings are returned. The browser cannot supply paths. Review SRE status, release trace and reports using existing project exports. Missing inputs do not establish recovery. Check history and pending approvals against the exact task fingerprint. Disconnect before switching projects. The static WASM page runs separately and cannot connect to this broker.
 
-### Verified viewer accounts (self-hosted preview)
+### Project accounts and PostgreSQL (self-hosted preview)
 
-Use one isolated database and one HTTPS broker per tenant/project. Keep static operator and runner credentials separate. OIDC and password login are mutually exclusive. As owner in a fresh private database, create a non-owner runtime login without role membership, schema creation or elevated grants. Run `psql -v tenant=local -v project=demo -v runtime=odapp -f scripts/001_identity.sql`. Use encrypted backups, restore into isolation with the same grants, clear od.links and review memberships before restart.
+Use one private PostgreSQL database, one HTTPS origin, a single broker and a separate review root per tenant/project/environment. Stop the broker, back up schema 1, create distinct unprivileged login roles odapp and odkeeper without inherited membership or schema creation rights. Execute the migrations as owner. Migration 2 disables existing memberships and clears links. Reauthorize individually. Issue invitations and membership changes as owner. Run the final UPDATE only to revoke.
 
-Mount an absolute private JSON file from your secret manager (0600, Windows restricted ACL) and set OPENDEVOPS_IDENTITY_FILE to its path. Keys are Tenant, Project, Database (postgres URL with sslmode=verify-full as the only option), SMTP (host:465, implicit TLS), From, User, Password (SMTP) and Registration (boolean, default false). Start tasks serve with TLS on its exact IP and port. Never place secrets in repository files or flags.
+```sh
+# Fresh database only
+psql -v tenant=local -v project=demo -v runtime=odapp -f scripts/001_identity.sql
+# Fresh database or upgrade from schema 1
+psql -v environment=test -v runtime=odapp -v custodian=odkeeper -f scripts/002_platform.sql
+```
 
-Registration and resend use the same button. The 15-minute link lets its recipient set a password of at least 15 characters. Resend waits 90 seconds. Independently validate the recipient before an owner grants od.users.allowed for that exact address. Revocation must also increment epoch. Password users can only read history. Password reset invalidates existing access. Periodically purge expired links and old rate buckets. Task state still uses the original journal. No public sign-up service or infrastructure credential vault is bundled.
+```sql
+INSERT INTO od.invites VALUES ('person@example.invalid', now()+interval '1 day');
+-- After verification, choose one of viewer, operator, approver
+UPDATE od.users SET membership='operator',allowed=true WHERE email='person@example.invalid';
+UPDATE od.users SET allowed=false WHERE email='person@example.invalid';
+```
+
+Mount private JSON via OPENDEVOPS_IDENTITY_FILE (absolute path, 0600 or restricted Windows ACL). Supply Tenant, Project, Environment, Database (odapp postgres URL, only option sslmode=verify-full), SMTP (host:465, implicit TLS), From, User and Password for SMTP. Registration defaults to false for invite-only enrollment. Even open registration requires an explicit grant. The 15-minute link lets its recipient set a password of 15+ characters. Resend waits 90 seconds. Reset and membership changes invalidate prior sessions. Purge expired invites, links and old rate buckets regularly.
+
+Use tasks serve with --tls-cert and --tls-key and the existing runner account configuration for one project. Password mode replaces static human access and excludes OIDC. With --build-root set, PROJECT/target must match Environment. Set Memory true only to save structured operator observations (32 per actor, 30 days, pruned on access). Task and audit snapshots retain 64 tasks and 256 events. Old external memory stays separate. Active tasks expire at restart. Keep the independent journal for audit and scoped plans. A stale writer requires broker restart.
+
+Build with `go build ./cmd/od-vault`. Run `od-vault put local demo test registry /private/keeper-uri /private/key` with secret bytes piped from a trusted source. Use check instead of put to verify, or rotate with an additional new key path. Use the odkeeper URL and a random 32-byte hex key in separate protected files. No plaintext export, web access or automatic provider injection. Back up keys outside PostgreSQL by generation. Encrypt pg_dump -Fc and journal backups separately. Restore with pg_restore -e on a fresh isolated instance with matching roles. Clear links and invites, disable memberships, verify scope and vault check with the matching key before readmission. Roll back by restoring the pre-migration backup with the previous binary, accounting for writes after backup.

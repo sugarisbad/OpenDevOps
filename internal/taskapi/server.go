@@ -374,7 +374,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if status == 403 || status == 409 {
 		a.p.record(s.now(), "", a.role, "rejected")
 	}
-	if s.passwords != nil && (!s.passwords.commit(r.Context(), a.p, a) || a.p.j != nil && a.p.j.failed) {
+	if s.passwords != nil && (!s.persistOperation(a, parts[3], status) || a.p.j != nil && a.p.j.failed) {
 		s.mu.Unlock()
 		w.WriteHeader(503)
 		return

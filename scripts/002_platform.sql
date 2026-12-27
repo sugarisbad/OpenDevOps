@@ -7,6 +7,8 @@ ALTER TABLE od.scope ADD COLUMN environment text NOT NULL DEFAULT 'unset';
 UPDATE od.scope SET version=2,environment=:'environment';
 ALTER TABLE od.scope ADD CHECK(environment ~ '^[a-z][a-z0-9-]{0,31}$');
 DELETE FROM od.links;
+CREATE TABLE od.invites(email text PRIMARY KEY, expires timestamptz NOT NULL);
+GRANT SELECT,DELETE ON od.invites TO :"runtime";
 UPDATE od.users SET epoch=epoch+1, allowed=false;
 ALTER TABLE od.users ADD COLUMN actor text UNIQUE NOT NULL DEFAULT ('u'||substr(replace(gen_random_uuid()::text,'-',''),1,30)),
  ADD COLUMN membership text NOT NULL DEFAULT 'viewer' CHECK(membership IN ('viewer','operator','approver'));
@@ -21,6 +23,7 @@ CREATE TABLE od.broker(singleton boolean PRIMARY KEY CHECK(singleton), revision 
 INSERT INTO od.broker VALUES(true,0,NULL);
 CREATE TABLE od.memory(actor text PRIMARY KEY REFERENCES od.users(actor), data bytea NOT NULL CHECK(octet_length(data)<=1048576));
 CREATE TABLE od.secrets(name text PRIMARY KEY, envelope bytea NOT NULL CHECK(octet_length(envelope)<=65536));
+REVOKE UPDATE(epoch) ON od.users FROM :"runtime";
 GRANT SELECT,UPDATE(revision,snapshot) ON od.broker TO :"runtime";
 GRANT SELECT,INSERT,UPDATE,DELETE ON od.memory TO :"runtime";
 -- Separate offline provisioning role. No secret access for the web process.

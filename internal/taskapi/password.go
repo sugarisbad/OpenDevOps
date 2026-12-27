@@ -128,6 +128,12 @@ func derive(password string, salt []byte) []byte {
 	return argon2.IDKey([]byte(password), salt, 3, 64*1024, 2, 32)
 }
 func (p *passwords) issue(ctx context.Context, email, op, origin string) {
+	if op == "register" && !p.Registration {
+		var ok bool
+		if p.db.QueryRowContext(ctx, "SELECT expires>now() FROM od.invites WHERE email=$1", email).Scan(&ok) != nil || !ok {
+			return
+		}
+	}
 	raw := make([]byte, 32)
 	rand.Read(raw)
 	token := hex.EncodeToString(raw)
@@ -147,14 +153,24 @@ func (p *passwords) confirm(ctx context.Context, token, password string) bool {
 	}
 	defer tx.Rollback()
 	var email, op string
-	if tx.QueryRowContext(ctx, "DELETE FROM od.links WHERE hash=$1 AND issued>now()-interval '15 minutes' RETURNING email,purpose", digest(token)).Scan(&email, &op) != nil || op == "register" && !p.Registration {
+	if tx.QueryRowContext(ctx, "DELETE FROM od.links WHERE hash=$1 AND issued>now()-interval '15 minutes' RETURNING email,purpose", digest(token)).Scan(&email, &op) != nil {
 		return false
+	}
+	if op == "register" {
+		res, e := tx.ExecContext(ctx, "DELETE FROM od.invites WHERE email=$1 AND expires>now()", email)
+		if e != nil {
+			return false
+		}
+		n, e := res.RowsAffected()
+		if e != nil || n == 0 && !p.Registration {
+			return false
+		}
 	}
 	salt := make([]byte, 16)
 	rand.Read(salt)
 	q := "INSERT INTO od.users(email,salt,verifier) VALUES($1,$2,$3)"
 	if op == "reset" {
-		q = "UPDATE od.users SET salt=$2,verifier=$3,epoch=epoch+1 WHERE email=$1"
+		q = "UPDATE od.users SET salt=$2,verifier=$3 WHERE email=$1"
 	}
 	res, e := tx.ExecContext(ctx, q, email, salt, derive(password, salt))
 	if e != nil {
@@ -224,16 +240,14 @@ func (s *Server) passwordRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	switch v.Action {
 	case "register", "reset":
-		if v.Action == "register" && !p.Registration {
-			w.WriteHeader(403)
-			return
-		}
+
+		origin := "https://" + s.host
 		async = true
 		go func() {
 			defer func() { <-p.slots }()
 			c, stop := context.WithTimeout(context.Background(), 12*time.Second)
 			defer stop()
-			p.issue(c, v.Email, v.Action, "https://"+s.host)
+			p.issue(c, v.Email, v.Action, origin)
 		}()
 		w.WriteHeader(202)
 	case "login":

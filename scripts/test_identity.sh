@@ -19,14 +19,42 @@ pw=$(openssl rand -hex 24)
 echo "::add-mask::$pw"
 admin psql -p 55432 -v ON_ERROR_STOP=1 <<<"CREATE ROLE odapp LOGIN PASSWORD '$pw'; CREATE DATABASE identity;"
 admin psql -p 55432 -d identity -v tenant=local -v project=demo -v runtime=odapp < scripts/001_identity.sql
-admin psql -p 55432 -c "CREATE ROLE odkeeper NOLOGIN"
+keeper=$(openssl rand -hex 24)
+echo "::add-mask::$keeper"
+admin psql -p 55432 -v ON_ERROR_STOP=1 <<<"CREATE ROLE odkeeper LOGIN PASSWORD '$keeper';"
 admin psql -p 55432 -d identity -v environment=test -v runtime=odapp -v custodian=odkeeper < scripts/002_platform.sql
 export OD_TEST_DB="postgres://odapp:$pw@localhost:55432/identity?sslmode=verify-full" PGSSLROOTCERT="$d/crt"
-go test ./internal/taskapi -count=1 -run '^TestIdentityPG$' -v
+go test -race ./internal/taskapi -count=1 -run '^TestIdentityPG$' -v
+umask 077
+go build -o "$d/vault" ./cmd/od-vault
+openssl rand -hex 32 > "$d/old"
+openssl rand -hex 32 > "$d/new"
+echo "postgres://odkeeper:$keeper@localhost:55432/identity?sslmode=verify-full" > "$d/uri"
+vault(){ "$d/vault" "$1" local demo test example "$d/uri" "$d/$2" ; }
+marker=$(openssl rand -hex 28)
+printf %s "$marker" | vault put old
+vault check old
+if vault check new 2>/dev/null; then exit 1; fi
+if "$d/vault" check local demo other example "$d/uri" "$d/old" 2>/dev/null; then exit 1; fi
+"$d/vault" rotate local demo test example "$d/uri" "$d/old" "$d/new"
 admin pg_dump -p 55432 -Fc identity > "$d/backup"
-admin createdb -p 55432 restored
-admin pg_restore -p 55432 -e -d restored < "$d/backup"
-test "$(admin psql -p 55432 -At -d restored -c 'SELECT count(*) FROM od.users WHERE epoch>=4 AND allowed=false AND email='a@example.invalid'')" = 1
-test "$(admin psql -p 55432 -At -d restored -c 'SELECT count(*) FROM od.memory')" = 1
-test "$(admin psql -p 55432 -At -d restored -c 'SELECT count(*) FROM od.broker WHERE snapshot IS NOT NULL')" = 1
-echo "PASS isolated PostgreSQL backup and restore"
+admin pg_dump -p 55432 -t od.secrets identity > "$d/plain"
+if grep -Fq "$marker" "$d/plain" || grep -Fq "$(printf %s "$marker" | od -An -tx1 | tr -d '[:space:]')" "$d/plain"; then exit 1; fi
+sudo pg_createcluster "$v" odrestore -p 55433 --start-conf=manual
+trap 'sudo pg_dropcluster --stop "$v" odrestore; sudo pg_dropcluster --stop "$v" odidentity' EXIT
+dir="/var/lib/postgresql/$v/odrestore"
+sudo install -o postgres -m 600 "$d/key" "$dir/od.key"
+sudo install -o postgres -m 600 "$d/crt" "$dir/od.crt"
+sudo pg_conftool "$v" odrestore set ssl on
+sudo pg_conftool "$v" odrestore set ssl_cert_file "$dir/od.crt"
+sudo pg_conftool "$v" odrestore set ssl_key_file "$dir/od.key"
+sudo pg_ctlcluster "$v" odrestore start
+admin psql -p 55433 -v ON_ERROR_STOP=1 <<<"CREATE ROLE odapp NOLOGIN; CREATE ROLE odkeeper LOGIN PASSWORD '$keeper'; CREATE DATABASE restored;"
+admin pg_restore -p 55433 -e -d restored < "$d/backup"
+echo "postgres://odkeeper:$keeper@localhost:55433/restored?sslmode=verify-full" > "$d/uri"
+vault check new
+if vault check old 2>/dev/null; then exit 1; fi
+test "$(admin psql -p 55433 -At -d restored -c "SELECT count(*) FROM od.users WHERE epoch>=4 AND allowed=false AND email='a@example.invalid'")" = 1
+test "$(admin psql -p 55433 -At -d restored -c 'SELECT count(*) FROM od.memory')" = 1
+test "$(admin psql -p 55433 -At -d restored -c 'SELECT count(*) FROM od.broker WHERE snapshot IS NOT NULL')" = 1
+echo "PASS isolated PostgreSQL backup and restore, key rotation and scope refusal"

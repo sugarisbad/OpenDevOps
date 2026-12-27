@@ -81,7 +81,7 @@ func TestIdentityPG(t *testing.T) {
 	s.tls = true
 	path := filepath.Join(t.TempDir(), "config")
 	configure := func(tenant string) error {
-		data, _ := json.Marshal(passwords{Database: db, Environment: "test", Tenant: tenant, Project: "demo", SMTP: l.Addr().String(), User: "test", Password: randomID(), From: "sender@example.invalid", Registration: true})
+		data, _ := json.Marshal(passwords{Database: db, Environment: "test", Tenant: tenant, Project: "demo", SMTP: l.Addr().String(), User: "test", Password: randomID(), From: "sender@example.invalid", Registration: false})
 		if os.WriteFile(path, data, 0600) != nil {
 			t.Fatal("fixture")
 		}
@@ -133,10 +133,25 @@ func TestIdentityPG(t *testing.T) {
 	pass := randomID() + randomID()
 	send("register", "", "", 418)
 	send("register", "", "", 202)
+	for len(p.slots) > 0 {
+		time.Sleep(time.Millisecond)
+	}
+	if len(links) != 0 {
+		t.Fatal("uninvited mail")
+	}
+	admin("INSERT INTO od.invites SELECT x,now()+interval '1 day' FROM unnest(ARRAY['a@example.invalid','operator@example.invalid','review@example.invalid']) AS x")
+	send("register", "", "", 202)
 	first := token()
 	send("login", pass, "", 403)
 	send("confirm", "short", first, 400)
-	send("confirm", pass, first, 204)
+	results := make(chan bool, 2)
+	for range 2 {
+		go func() { results <- p.confirm(t.Context(), first, pass) }()
+	}
+	if x, y := <-results, <-results; x == y {
+		t.Fatal("expected exactly one confirmation")
+	}
+
 	send("confirm", pass, first, 400)
 	send("login", pass, "", 403)
 	admin("UPDATE od.users SET allowed=true")
@@ -161,6 +176,20 @@ func TestIdentityPG(t *testing.T) {
 	}
 	history("demo", 200)
 	history("other", 403)
+	for _, op := range []string{"submit", "approve", "stream"} {
+		r := httptest.NewRequest("POST", "/v1/demo/"+op, strings.NewReader("[]"))
+		r.TLS = &tls.ConnectionState{}
+		r.Host = s.host
+		r.AddCookie(c)
+		r.Header.Set("Origin", origin)
+		r.Header.Set("X-Request-ID", nonce(s))
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if w.Code != 403 {
+			t.Fatalf("viewer %s status %d", op, w.Code)
+		}
+	}
 	send("reset", "", "", 202)
 	second := token()
 	send("reset", "", "", 202)

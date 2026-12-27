@@ -39,7 +39,7 @@ func (p *passwords) load(ctx context.Context, b *project) bool {
 
 // A stale writer or failed commit fences this broker until restart. Session
 // authorizers and runner leases are unexported and never restored.
-func (p *passwords) commit(ctx context.Context, b *project, a *account) bool {
+func (p *passwords) commit(ctx context.Context, b *project, members ...*account) bool {
 	if p.failed {
 		return false
 	}
@@ -51,7 +51,10 @@ func (p *passwords) commit(ctx context.Context, b *project, a *account) bool {
 		return false
 	}
 	defer tx.Rollback()
-	if a != nil && a.email != "" {
+	for _, a := range members {
+		if a == nil || a.email == "" {
+			continue
+		}
 		var valid bool
 		if tx.QueryRowContext(ctx, "SELECT allowed AND epoch=$2 AND membership=$3 AND actor=$4 FROM od.users WHERE email=$1 FOR SHARE", a.email, a.epoch, a.role, a.principal).Scan(&valid) != nil || !valid {
 			return false
@@ -112,4 +115,26 @@ func (p *passwords) history(ctx context.Context, a *account, v *investigationVie
 		return h, invalid
 	}
 	return h, nil
+}
+
+// The operation and both independent memberships are committed under row
+// locks. A disconnect cannot interrupt a transition after it has started.
+func (s *Server) persistOperation(a *account, op string, status int) bool {
+	b := a.p
+	actors := []*account{a}
+	if status == 200 && (op == "approve" || op == "claim") {
+		if len(b.events) == 0 {
+			s.passwords.failed = true
+			return false
+		}
+		t := b.find(b.events[len(b.events)-1].ID)
+		if t == nil || !s.authorizeLease(t) {
+			s.passwords.failed = true
+			return false
+		}
+		for _, hash := range t.authorizers {
+			actors = append(actors, s.sessions[hash].owner)
+		}
+	}
+	return s.passwords.commit(context.Background(), b, actors...)
 }

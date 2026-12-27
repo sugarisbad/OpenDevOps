@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id)
 let ru=navigator.language.startsWith('ru'),key='',project='',boot='',controller,version=0,records={}
 const t=(en,local)=>ru?local:en
-let federation='',passwordMode=false
+let federation='',passwordMode=false,inviteOnly=true
 let confirmation=/^#confirm=[a-f0-9]{64}$/.test(location.hash)?location.hash.slice(9):''
 if(confirmation)history.replaceState(null,'','/')
 async function account(action){
@@ -23,7 +23,7 @@ $('recover').onclick=()=>account('reset')
 function labels(){
  $('pwlabel').textContent=confirmation?t('New password (15+ characters)','Новый пароль (от 15 символов)'):t('Password','Пароль')
  $('signin').textContent=confirmation?t('Set password','Задать пароль'):t('Sign in','Войти')
- $('register').textContent=t('Register / resend','Регистрация / повторное письмо')
+ $('register').textContent=inviteOnly?t('Accept invitation / resend','Принять приглашение / повторить'):t('Register / resend','Регистрация / повторное письмо')
  $('recover').textContent=t('Reset password','Восстановить пароль')
  $('sso').textContent=t('Sign in with SSO','Войти через SSO')
  $('endAll').textContent=t('End all project sessions','Завершить все сеансы проекта')
@@ -580,7 +580,8 @@ labels()
  if(!mode.project)return
  federation=mode.project
  passwordMode=!!mode.password
- $('register').hidden=!mode.registration||!!confirmation
+ inviteOnly=!mode.registration;labels()
+ $('register').hidden=!!confirmation
  $('recover').hidden=!!confirmation
  $('mail').parentElement.hidden=!!confirmation
  if(confirmation)$('pw').autocomplete='new-password'
