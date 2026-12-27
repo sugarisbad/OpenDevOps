@@ -100,6 +100,35 @@ func testDevice(t *testing.T, s *httptest.Server, a, b, project string, db *sql.
 	if job["State"] != "reported" || job["Result"] == "" {
 		t.Fatal("missing report")
 	}
+	{
+		id := strings.Repeat("3", 64)
+		runner.Targets = []agentwire.Target{{Alias: "demo", ID: id}}
+		calls := 0
+		runner.Probe = func(context.Context, agentwire.Target) string {
+			calls++
+			return "desired=1 updated=1 ready=1 available=1"
+		}
+		if done, e := runner.Once(ctx, false); done || e != nil {
+			t.Fatal("inventory", e)
+		}
+		post(a, "plan", "watch-deployment", "", strings.Repeat("2", 64), 403)
+		post(a, "plan", "watch-deployment", "", id, 200)
+		d := post(b, "inbox", "", "", "", 200)["requests"].([]any)[0].(map[string]any)["job"].(map[string]any)["Digest"].(string)
+		post(a, "approve", "", "", d, 403)
+		post(b, "approve", "", "", d, 200)
+		runner.Targets[0].ID = strings.Repeat("4", 64)
+		if done, e := runner.Once(ctx, false); done || e != nil || calls != 0 {
+			t.Fatal("target substitution", e)
+		}
+		runner.Targets[0].ID = id
+		if done, e := runner.Once(ctx, false); !done || e != nil || calls != 1 {
+			t.Fatal("probe", e)
+		}
+		if done, e := runner.Once(ctx, false); done || e != nil || calls != 1 {
+			t.Fatal("replay", e)
+		}
+		runner.Probe = nil
+	}
 	post(b, "advice", "", "", "", 403)
 	post(b, "forget", "", "", "", 403)
 	post(a, "configure", "https://invalid", "", "", 403)

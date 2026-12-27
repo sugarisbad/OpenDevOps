@@ -59,6 +59,10 @@ jobs:
           kubectl config view --minify --flatten --raw -o json > od-kind.json
           helm create "$RUNNER_TEMP/web"
           helm install web "$RUNNER_TEMP/web" --namespace od-lab --create-namespace --set fullnameOverride=web --wait --timeout 150s
+          kubectl create namespace team-a
+          kubectl -n team-a create deployment storefront --image=nginx:alpine
+          kubectl -n team-a rollout status deployment/storefront --timeout=100s
+          OD_KIND_FILE="$PWD/od-kind.json" go test -v ./cmd/od-runner -run TestScoped
           ./od-runner collect deployment | tee /tmp/k.result
           grep -F 'desired=1 updated=1 ready=1 available=1' /tmp/k.result
           ./od-runner collect helm | tee /tmp/h.result
@@ -92,3 +96,35 @@ jobs:
           export OD_TEMP_TEST="host=127.0.0.1 port=56481 dbname=postgres sslmode=disable user=labowner"
           for f in cmd/od-public/00*.sql; do psql "$OD_TEMP_TEST" -v ON_ERROR_STOP=1 -f "$f"; done
           go test -count=1 -v ./cmd/od-public
+
+  downloads:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: |
+          set -eu
+          mkdir bundles
+          for os in windows linux darwin; do
+            suffix=''
+            if [ "$os" = windows ]; then suffix=.exe; fi
+            for arch in amd64 arm64; do
+              CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -mod=readonly -trimpath -buildvcs=false -ldflags '-s -w' -o "bundles/od-runner-$os-$arch$suffix" ./cmd/od-runner
+            done
+          done
+          cd bundles
+          sha256sum od-runner-* | tee SHA256SUMS
+          printf '%s\n' "$GITHUB_SHA" > SOURCE
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: od-runner-${{ github.sha }}
+          path: bundles/
+          retention-days: 30
+          if-no-files-found: error

@@ -20,6 +20,9 @@ import (
 var ErrRefused = errors.New("runner request refused or expired")
 
 type Client struct {
+	Targets         []Target
+	Probe           func(context.Context, Target) string
+	used            map[string]bool
 	Input           *Snapshot
 	HTTP            *http.Client
 	Origin, Project string
@@ -68,7 +71,15 @@ func (c *Client) Enroll(ctx context.Context, code string) error {
 	return nil
 }
 func (c *Client) Once(ctx context.Context, memory bool) (bool, error) {
-	r, e := c.request(ctx, Packet{Op: "poll"}, "")
+	var inventory string
+	if c.Probe != nil {
+		b, _ := json.Marshal(c.Targets)
+		inventory = string(b)
+		if _, ok := Inventory(inventory); !ok || inventory == "" {
+			return false, ErrRefused
+		}
+	}
+	r, e := c.request(ctx, Packet{Op: "poll", Result: inventory}, "")
 	if e != nil || r.Job == nil {
 		return false, e
 	}
@@ -77,6 +88,23 @@ func (c *Client) Once(ctx context.Context, memory bool) (bool, error) {
 	now := time.Now().Unix()
 	if p.Project != c.Project || p.Device != c.Device() || p.Owner == "" || p.Reviewer == "" || p.Owner == p.Reviewer || p.Digest() != j.Digest || j.State != "running" || j.Deadline <= now || j.Deadline > p.Until || p.Until > now+360 {
 		return false, ErrRefused
+	}
+	if c.Probe != nil {
+		if p.Kind != "watch-deployment" || p.Alias == "" || p.Alias != Lookup(c.Targets, p.Input) || c.used[j.Digest] || len(c.used) >= 512 {
+			return false, ErrRefused
+		}
+		if c.used == nil {
+			c.used = map[string]bool{}
+		}
+		c.used[j.Digest] = true
+		ctx, stop := context.WithDeadline(ctx, time.Unix(j.Deadline, 0))
+		defer stop()
+		result := c.Probe(ctx, Target{Alias: p.Alias, ID: p.Input})
+		if !WatchResult(result) {
+			return false, ErrRefused
+		}
+		_, e = c.request(ctx, Packet{Op: "complete", Digest: j.Digest, Result: result}, "")
+		return e == nil, e
 	}
 	if c.Input != nil {
 		if c.Input.kind != p.Kind || c.Input.hash != p.Input {

@@ -44,6 +44,9 @@ func event(ctx context.Context, tx *sql.Tx, l link, actor, op string) bool {
 	_, e := tx.ExecContext(ctx, "INSERT INTO od_link_events(owner_id,project,actor,event,manifest) VALUES($1,$2,$3,$4,$5)", l.owner, l.project, actor, op, l.job.Digest)
 	return e == nil
 }
+func matches(j agentwire.Job) bool {
+	return j.Plan.Alias != "" && j.Plan.Alias == agentwire.Lookup(j.Targets, j.Plan.Input)
+}
 func storeJob(ctx context.Context, tx *sql.Tx, l link) bool {
 	b, _ := json.Marshal(l.job)
 	r, e := tx.ExecContext(ctx, "UPDATE od_links SET job=$1 WHERE project=$2", string(b), l.project)
@@ -135,8 +138,12 @@ func team(ctx context.Context, w http.ResponseWriter, tx *sql.Tx, actor, op, pro
 		}
 		_, e = tx.ExecContext(ctx, "UPDATE od_links SET reviewer=$1,reviewer_epoch=(SELECT credential_epoch FROM members WHERE id=$1),job='{}' WHERE project=$2", reviewer, project)
 	case "plan":
+		alias := ""
+		if kind == "watch-deployment" && now-l.job.Advertised < 60 {
+			alias = agentwire.Lookup(l.job.Targets, digest)
+		}
 		ids, aiOK := modelPlan(ctx, tx, actor, project, kind, digest)
-		if !l.valid || l.key == "" || l.expires < now+300 || l.reviewer == "" || !((kind == "platform" || kind == "memory") && digest == "" || aiOK || agentwire.LabKind(kind) && tokenRE.MatchString(digest) || agentwire.ValidInput(kind, digest)) || l.job.State == "running" || l.job.State == "approved" || l.job.State == "planned" {
+		if !l.valid || l.key == "" || l.expires < now+300 || l.reviewer == "" || !((kind == "platform" || kind == "memory") && digest == "" || alias != "" || aiOK || agentwire.LabKind(kind) && tokenRE.MatchString(digest) || agentwire.ValidInput(kind, digest)) || l.job.State == "running" || l.job.State == "approved" || l.job.State == "planned" {
 			bad(w)
 			return
 		}
@@ -145,8 +152,8 @@ func team(ctx context.Context, w http.ResponseWriter, tx *sql.Tx, actor, op, pro
 			bad(w)
 			return
 		}
-		p := agentwire.Plan{ID: hex.EncodeToString(random(16)), Project: project, Owner: actor, Reviewer: l.reviewer, Device: l.key, Kind: kind, Rules: ids, Input: digest, Until: now + 300}
-		l.job = agentwire.Job{Plan: p, Digest: p.Digest(), State: "planned", Deadline: p.Until}
+		p := agentwire.Plan{Alias: alias, ID: hex.EncodeToString(random(16)), Project: project, Owner: actor, Reviewer: l.reviewer, Device: l.key, Kind: kind, Rules: ids, Input: digest, Until: now + 300}
+		l.job = agentwire.Job{Targets: l.job.Targets, Advertised: l.job.Advertised, Plan: p, Digest: p.Digest(), State: "planned", Deadline: p.Until}
 		if !storeJob(ctx, tx, l) {
 			bad(w)
 			return
@@ -157,7 +164,7 @@ func team(ctx context.Context, w http.ResponseWriter, tx *sql.Tx, actor, op, pro
 			return
 		}
 		if op == "approve" {
-			if actor != l.reviewer || actor == l.owner || l.job.State != "planned" || !l.valid || l.key != l.job.Plan.Device || actor != l.job.Plan.Reviewer {
+			if l.job.Plan.Kind == "watch-deployment" && (now-l.job.Advertised >= 60 || !matches(l.job)) || actor != l.reviewer || actor == l.owner || l.job.State != "planned" || !l.valid || l.key != l.job.Plan.Device || actor != l.job.Plan.Reviewer {
 				bad(w)
 				return
 			}
@@ -242,7 +249,20 @@ func machine(ctx context.Context, w http.ResponseWriter, tx *sql.Tx, q agentwire
 	}
 	switch q.Op {
 	case "poll":
-		if l.job.State != "approved" {
+		targets, ok := agentwire.Inventory(q.Result)
+		if !ok {
+			bad(w)
+			return
+		}
+		if len(targets) > 0 || len(l.job.Targets) > 0 {
+			l.job.Targets = targets
+			l.job.Advertised = now.Unix()
+			if !storeJob(ctx, tx, l) {
+				bad(w)
+				return
+			}
+		}
+		if l.job.State != "approved" || (p.Kind == "watch-deployment") != (len(targets) > 0) || p.Kind == "watch-deployment" && !matches(l.job) {
 			reply(w, tx, res)
 			return
 		}
@@ -250,7 +270,7 @@ func machine(ctx context.Context, w http.ResponseWriter, tx *sql.Tx, q agentwire
 		l.job.Deadline = min(p.Until, time.Now().Unix()+45)
 		res.Job = &l.job
 	case "complete":
-		if l.job.State != "running" || q.Digest != l.job.Digest || !(agentwire.AIReceipt(p, q.Result) || agentwire.LabReceipt(p.Kind, q.Result) || agentwire.ValidInput(p.Kind, p.Input) && agentwire.ValidSummary(p.Kind, q.Result) || p.Kind == "platform" && platformResult.MatchString(q.Result) || p.Kind == "memory" && memoryResult.MatchString(q.Result)) {
+		if l.job.State != "running" || q.Digest != l.job.Digest || !(p.Kind == "watch-deployment" && matches(l.job) && agentwire.WatchResult(q.Result) || agentwire.AIReceipt(p, q.Result) || agentwire.LabReceipt(p.Kind, q.Result) || agentwire.ValidInput(p.Kind, p.Input) && agentwire.ValidSummary(p.Kind, q.Result) || p.Kind == "platform" && platformResult.MatchString(q.Result) || p.Kind == "memory" && memoryResult.MatchString(q.Result)) {
 			bad(w)
 			return
 		}

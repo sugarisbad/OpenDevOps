@@ -8,6 +8,7 @@ import (
 )
 
 type Plan struct {
+	Alias                                      string   `json:",omitempty"`
 	Rules                                      []string `json:",omitempty"`
 	Input                                      string   `json:",omitempty"`
 	ID, Project, Owner, Reviewer, Device, Kind string
@@ -21,6 +22,8 @@ func (p Plan) Digest() string {
 }
 
 type Job struct {
+	Targets               []Target `json:",omitempty"`
+	Advertised            int64    `json:",omitempty"`
 	Plan                  Plan
 	Digest, State, Result string
 	Deadline              int64

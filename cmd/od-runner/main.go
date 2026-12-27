@@ -30,8 +30,9 @@ func main() {
 		return
 	}
 	isRank := (len(os.Args) == 4 || len(os.Args) == 5 && os.Args[4] == "--share-ids") && os.Args[1] == "rank"
-	if !isRank && (len(os.Args) < 2 || len(os.Args) > 3 || len(os.Args) == 3 && (os.Args[1] != "run" || (os.Args[2] != "--memory" && !strings.HasPrefix(os.Args[2], "--stdin=") && !strings.HasPrefix(os.Args[2], "--collect=")))) {
-		stop("od-runner enroll | collect KIND | run [--memory | --stdin=KIND | --collect=KIND] | rank PROVIDER SHA256 [--share-ids] | bridge | forget")
+	isWatch := len(os.Args) >= 5 && len(os.Args) <= 12 && os.Args[1] == "watch"
+	if !isWatch && !isRank && (len(os.Args) < 2 || len(os.Args) > 3 || len(os.Args) == 3 && (os.Args[1] != "run" || (os.Args[2] != "--memory" && !strings.HasPrefix(os.Args[2], "--stdin=") && !strings.HasPrefix(os.Args[2], "--collect=")))) {
+		stop("od-runner enroll | watch CONTEXT HTTPS_IP ALIAS=NAMESPACE/DEPLOYMENT ... | collect KIND | run [--memory | --stdin=KIND | --collect=KIND] | rank PROVIDER SHA256 [--share-ids] | bridge | forget")
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
@@ -64,7 +65,7 @@ func main() {
 			stop("Cannot remove local credential")
 		}
 		fmt.Println("Local key removed. Revoke the device in the console too.")
-	case "run", "bridge", "rank":
+	case "watch", "run", "bridge", "rank":
 		raw, e := keyring.Get(service, item)
 		project, key, found := strings.Cut(raw, ":")
 		seed, err := hex.DecodeString(key)
@@ -73,6 +74,14 @@ func main() {
 		}
 		c.Project = project
 		c.Key = ed25519.NewKeyFromSeed(seed)
+		if isWatch {
+			if setupWatch(ctx, &c, os.Args[2:], os.Stdin) != nil {
+				stop("Check current context, HTTPS IP, inline mTLS, names, access and observed generation")
+			}
+			for _, target := range c.Targets {
+				fmt.Println(target.Alias, target.ID)
+			}
+		}
 		if isRank {
 			if c.Rank(ctx, "ai-"+os.Args[2], os.Args[3], len(os.Args) == 5) != nil {
 				stop("Model request refused: check project, consent, approved digest and expiry")
