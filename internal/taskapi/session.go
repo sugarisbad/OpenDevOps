@@ -68,7 +68,7 @@ func (s *Server) panelAuth(a *account, op, hash string, args []string, nonce str
 
 func (s *Server) panelReply(w http.ResponseWriter, a *account, hash string, data any) {
 	s.mu.Lock()
-	ok := (s.keys[hash] == a || s.activeSession(hash, a)) && !a.p.revoked
+	ok := (s.keys[hash] == a || s.activeSession(hash, a)) && !a.p.revoked && s.validMember(hash, a)
 	s.mu.Unlock()
 	if !ok {
 		w.WriteHeader(403)

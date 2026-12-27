@@ -65,6 +65,10 @@ jobs:
           py=python3
           if test -f ./opendevops.exe; then py=python; fi
           "$py" scripts/test_task_audit.py "$binary"
+      - name: Disposable TLS OIDC and mobile panel
+        if: runner.os == 'Linux' && github.ref == 'refs/heads/develop/3.0' && github.event_name == 'push' && github.event.repository.private == false
+        timeout-minutes: 2
+        run: node scripts/test_oidc.mjs
       - name: Fuzz bounded alert replay
         if: runner.os == 'Linux'
         run: go test ./internal/analysis -run '^$' -fuzz '^FuzzAlertReplay$' -fuzztime=10s -parallel=2

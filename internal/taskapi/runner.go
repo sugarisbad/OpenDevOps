@@ -52,6 +52,11 @@ func ServeJournal(ctx context.Context, addr, cert, key string, config io.Reader,
 			p.buildRoot = roots[0]
 		}
 	}
+	if len(roots) > 1 && roots[1] != "" {
+		if err := s.enableSSO(roots[1]); err != nil {
+			return err
+		}
+	}
 	var pair tls.Certificate
 	if cert != "" {
 		pair, err = tls.LoadX509KeyPair(cert, key)

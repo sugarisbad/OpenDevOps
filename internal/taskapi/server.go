@@ -29,12 +29,13 @@ func digest(token string) string { h := sha256.Sum256([]byte(token)); return hex
 func action(s string) bool       { return s == "iac-plan" || s == "iac" || s == "ansible" || s == "triage" }
 
 type Task struct {
-	Lab      *LabChange   `json:"lab,omitempty"`
-	LabAfter string       `json:"lab_after,omitempty"`
-	Proof    *BuildReview `json:"proof,omitempty"`
-	Refusal  string       `json:"refusal,omitempty"`
-	Input    string       `json:"input,omitempty"`
-	Actor    string       `json:"actor,omitempty"`
+	authorizers [2]string
+	Lab         *LabChange   `json:"lab,omitempty"`
+	LabAfter    string       `json:"lab_after,omitempty"`
+	Proof       *BuildReview `json:"proof,omitempty"`
+	Refusal     string       `json:"refusal,omitempty"`
+	Input       string       `json:"input,omitempty"`
+	Actor       string       `json:"actor,omitempty"`
 
 	ID       string    `json:"id"`
 	Action   string    `json:"action"`
@@ -76,6 +77,7 @@ type account struct {
 	streams   int
 }
 type Server struct {
+	sso      *federation
 	sessions map[string]panelSession
 	mu       sync.Mutex
 	host     string
@@ -96,7 +98,7 @@ func New(host string, tls bool, config io.Reader) (*Server, error) {
 	roles := map[string]bool{}
 	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
 		f := strings.Fields(line)
-		if (len(f) != 3 && len(f) != 4) || !projectName.MatchString(f[0]) || (f[1] != "operator" && f[1] != "viewer" && f[1] != "runner" && f[1] != "advisor" && f[1] != "automation-iac" && f[1] != "approver") || !tokenPattern.MatchString(f[2]) || s.keys[f[2]] != nil || roles[f[0]+"/"+f[1]] {
+		if (len(f) != 3 && len(f) != 4) || !projectName.MatchString(f[0]) || (f[1] != "operator" && f[1] != "viewer" && f[1] != "runner" && f[1] != "advisor" && f[1] != "automation-iac" && f[1] != "approver" && f[1] != "admin") || !tokenPattern.MatchString(f[2]) || s.keys[f[2]] != nil || roles[f[0]+"/"+f[1]] {
 			return nil, invalid
 		}
 		roles[f[0]+"/"+f[1]] = true
@@ -172,6 +174,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	if strings.HasPrefix(r.URL.Path, "/oidc/") {
+		s.oidc(w, r)
+		return
+	}
 	scheme := "http"
 	if s.tls {
 		scheme = "https"
@@ -198,6 +204,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case "/panel.css":
 			w.Header().Set("Content-Type", "text/css")
 			io.WriteString(w, style)
+		case "/access-mode":
+			w.Header().Set("Content-Type", "application/json")
+			if s.sso != nil {
+				json.NewEncoder(w).Encode(map[string]string{"project": s.sso.Project})
+			} else {
+				io.WriteString(w, "{}")
+			}
 		case "/epoch":
 			w.Header().Set("Content-Type", "text/plain")
 			io.WriteString(w, s.boot)
@@ -212,7 +225,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok || !tokenPattern.MatchString(token) || len(r.Header.Values("Authorization")) != 1 {
+	cookie := false
+	if s.sso != nil && len(r.Header.Values("Authorization")) == 0 && r.Header.Get("Origin") == scheme+"://"+s.host {
+		if c, e := r.Cookie("__Host-od-session"); e == nil {
+			token = c.Value
+			ok = true
+			cookie = true
+		}
+	}
+	if !ok || !tokenPattern.MatchString(token) || !cookie && len(r.Header.Values("Authorization")) != 1 {
 		w.WriteHeader(401)
 		return
 	}
@@ -227,7 +248,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	now := s.now()
-	if a == nil || a.p != s.projects[parts[2]] || a.role == "runner" && a.p.revoked {
+	if a == nil || s.sso == nil && a.role == "admin" || s.sso != nil && (cookie != browser || !browser && a.role != "runner" || parts[3] == "stream") || a.p != s.projects[parts[2]] || a.role == "runner" && a.p.revoked {
 		s.mu.Unlock()
 		w.WriteHeader(403)
 		return
@@ -267,7 +288,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(403)
 			return
 		}
+		if s.sso != nil && parts[3] != "logout" {
+			s.mu.Unlock()
+			w.WriteHeader(403)
+			return
+		}
 		status, data := s.panelAuth(a, parts[3], hash, args, r.Header.Get("X-Request-ID"))
+		if s.sso != nil && status == 200 {
+			delete(s.sso.grants, hash)
+			http.SetCookie(w, &http.Cookie{Name: "__Host-od-session", Secure: true, HttpOnly: true, Path: "/", MaxAge: -1})
+		}
 		s.mu.Unlock()
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(status)
@@ -278,7 +308,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if browser {
 		switch parts[3] {
-		case "history", "stream", "sre", "investigate", "trace", "incidents", "report", "submit", "cancel", "approve":
+		case "end-all", "history", "stream", "sre", "investigate", "trace", "incidents", "report", "submit", "cancel", "approve":
 		default:
 			w.WriteHeader(403)
 			return
@@ -308,7 +338,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(403)
 		return
 	}
-	status, reply := s.route(a, parts[3], args, r.Header.Get("X-Request-ID"))
+	if !s.validMember(hash, a) {
+		s.mu.Unlock()
+		w.WriteHeader(403)
+		return
+	}
+	status, reply := s.route(a, parts[3], args, r.Header.Get("X-Request-ID"), hash)
 	if parts[3] == "incidents" && status == 202 {
 		s.mu.Unlock()
 		w.Header().Set("Cache-Control", "no-store")
@@ -365,11 +400,28 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) route(a *account, op string, args []string, nonce string) (int, []byte) {
+func (s *Server) route(a *account, op string, args []string, nonce string, session ...string) (int, []byte) {
 	now := s.now()
 	p := a.p
 	p.expire(now)
 	encode := func(v any) (int, []byte) { b, _ := json.Marshal(v); return 200, b }
+	var auth string
+	if len(session) == 1 {
+		auth = session[0]
+	}
+	if a.role == "admin" && s.sso != nil {
+		if op == "history" && len(args) == 0 {
+			return encode(map[string]any{"role": "admin", "audit": p.events})
+		}
+		if op != "end-all" || len(args) != 0 || s.acceptNonce(a, nonce, now) != 0 {
+			return 403, nil
+		}
+		clear(s.sso.grants)
+		clear(s.sessions)
+		clear(s.sso.flows)
+		p.record(now, "", a.role, "sessions_revoked")
+		return encode(true)
+	}
 	if op == "history" && a.role != "runner" && len(args) == 0 {
 		return encode(map[string]any{"tasks": p.tasks, "audit": p.events, "review": p.review, "role": a.role})
 	}
@@ -386,6 +438,9 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 	}
 	switch op {
 	case "lab-propose", "lab-take", "lab-finish":
+		if s.sso != nil {
+			return 403, nil
+		}
 		return s.lab(a, op, args, now)
 	case "incidents":
 		if a.role != "operator" || p.revoked || a.principal == "" || len(args) != 0 {
@@ -412,6 +467,12 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 		if args[2] != expected || !p.revalidate(t, now, false) {
 			return 409, nil
 		}
+		if s.sso != nil {
+			if !s.validMember(t.authorizers[0], s.sessions[t.authorizers[0]].owner) {
+				return 403, nil
+			}
+			t.authorizers[1] = auth
+		}
 		t.State = "queued"
 		t.Deadline = now.Add(time.Minute).UTC()
 		p.record(now, t.ID, a.role, "approved")
@@ -435,6 +496,7 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 		t := Task{ID: randomID(), Action: args[0], State: "queued", Deadline: now.Add(2 * time.Minute).UTC()}
 		if p.review {
 			t.Input = args[1]
+			t.authorizers[0] = auth
 			t.Actor = a.role
 			if a.principal != "" {
 				t.Actor = a.principal
@@ -459,7 +521,10 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 			if t.State != "queued" || t.Action != args[0] || p.review && t.Input != args[1] {
 				continue
 			}
-			if !p.revalidate(t, now, true) {
+			if !s.authorizeLease(t) || !p.revalidate(t, s.now(), true) {
+				return 409, nil
+			}
+			if s.sso != nil && (!s.authorizeLease(t) || !s.now().Before(t.Deadline)) {
 				return 409, nil
 			}
 			t.State = "leased"

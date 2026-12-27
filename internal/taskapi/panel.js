@@ -3,7 +3,10 @@
 const $=id=>document.getElementById(id)
 let ru=navigator.language.startsWith('ru'),key='',project='',boot='',controller,version=0,records={}
 const t=(en,local)=>ru?local:en
+let federation=''
 function labels(){
+ $('sso').textContent=t('Sign in with SSO','Войти через SSO')
+ $('endAll').textContent=t('End all project sessions','Завершить все сеансы проекта')
  document.documentElement.lang=ru?'ru':'en'
  for(const [id,en,local] of [
  ['ai','Local AI · priority','Локальный ИИ · приоритет'],['lang','RU','EN'],['title','Connected checks','Подключённые проверки'],['hint','Same-origin task API. Only counts or one rule ID leave the runner. Never enter cloud credentials.','API на этом сервере. Исполнитель отправляет только счётчики или код правила. Не вводите облачные ключи.'],
@@ -263,6 +266,7 @@ $('report').onclick=()=>perform(async()=>{
  finally{$('report').disabled=false}
 })
 function render(){
+ $('endAll').hidden=!(federation&&records.role==='admin')
  drawReport()
  const canSubmit=['operator','advisor','automation-iac'].includes(records.role)
  $('submit').hidden=$('action').hidden=!canSubmit
@@ -345,7 +349,7 @@ async function post(op,args,signal){
  const v=version
  const nonce=boot+'.'+Math.floor(Date.now()/1000)+'.'+crypto.randomUUID().replaceAll('-','')
  let res
- try{res=await fetch('/v1/'+project+'/'+op,{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','X-Request-ID':nonce},body:JSON.stringify(args),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(25000)]):AbortSignal.timeout(25000),redirect:'error',credentials:'omit',cache:'no-store',keepalive:op==='logout'})
+ try{res=await fetch('/v1/'+project+'/'+op,{method:'POST',headers:{...(federation?{}:{Authorization:'Bearer '+key}),'Content-Type':'application/json','X-Request-ID':nonce},body:JSON.stringify(args),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(25000)]):AbortSignal.timeout(25000),redirect:'error',credentials:federation?'same-origin':'omit',cache:'no-store',keepalive:op==='logout'})
  }catch(e){if(v===version&&!signal?.aborted&&op!=='logout')expire();throw e}
  if(v===version&&(res.status===401||res.status===403)&&op!=='logout')expire()
  if(v!==version||!res.ok)throw Error()
@@ -357,7 +361,7 @@ async function post(op,args,signal){
 async function refresh(){
  records=await post('history',[])
  $('scope').textContent=project+' / '+records.role
- $('login').hidden=true
+ $('sso').hidden=true;$('login').hidden=true
  $('session').hidden=false
  render()
 }
@@ -370,7 +374,7 @@ function reset(){
  $('past').hidden=true
  $('past').textContent=''
  observation=null
- $('sha').value='';version++;controller?.abort();key='';project='';records={};$('token').value='';$('scope').textContent='';$('status').textContent='';$('login').hidden=false;$('session').hidden=true;render()
+ $('sha').value='';version++;controller?.abort();key='';project='';records={};$('token').value='';$('scope').textContent='';$('status').textContent='';$('sso').hidden=!federation;$('login').hidden=!!federation;$('session').hidden=true;render()
 }
 async function perform(fn){
  const v=version
@@ -382,6 +386,12 @@ async function watch(id){
  controller?.abort()
  const ctrl=controller=new AbortController()
  while(v===version&&!ctrl.signal.aborted){
+ if(federation){
+ await refresh()
+ if(!records.tasks?.some(t=>t.id===id&&['pending','queued','leased'].includes(t.state)))return
+ await new Promise(resolve=>setTimeout(resolve,3000))
+ continue
+ }
  const r=await post('stream',[id],ctrl.signal)
  const reader=r.body.pipeThrough(new TextDecoderStream()).getReader()
  let text=''
@@ -424,13 +434,32 @@ $('submit').onclick=()=>perform(async()=>{
  try{const task=await post('submit',records.review?[$('action').value,$('sha').value.trim().toLowerCase()]:[$('action').value]);await refresh();perform(()=>watch(task.id))}finally{$('submit').disabled=false}
 })
 function disconnect(){
- if(key&&deadline)post('logout',[]).catch(()=>{})
+ if((key||federation)&&deadline)post('logout',[]).catch(()=>{})
  reset()
 }
+$('sso').onclick=()=>location.assign('/oidc/start')
+$('endAll').onclick=()=>perform(async()=>{
+ if(confirm(t('Revoke all web sessions including yours?','Отозвать все веб-сеансы, включая ваш?'))){await post('end-all',[]);reset()}
+})
 $('disconnect').onclick=disconnect
 $('reload').onclick=()=>perform(refresh)
 $('lang').onclick=()=>{ru=!ru;labels()}
 addEventListener('pagehide',disconnect)
 addEventListener('pageshow',()=>{if(deadline&&Date.now()>=deadline)expire()})
 labels()
+;(async()=>{
+ const mode=await (await fetch('/access-mode',{credentials:'omit',redirect:'error'})).json()
+ if(!mode.project)return
+ federation=mode.project
+ reset()
+ project=federation
+ const v=version
+ boot=await (await fetch('/epoch',{credentials:'omit',redirect:'error'})).text()
+ if(v!==version)return
+ await refresh()
+ if(v!==version)return
+ deadline=Date.now()+900000
+ expiry=setTimeout(expire,900000)
+ heartbeat=setInterval(()=>{if(v===version)post('history',[]).catch(()=>{if(v===version)expire()})},60000)
+})().catch(()=>{if(federation)reset()})
 })()
