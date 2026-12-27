@@ -112,6 +112,7 @@ func testDevice(t *testing.T, s *httptest.Server, a, b, project string, db *sql.
 			t.Fatal("inventory", e)
 		}
 		post(a, "plan", "watch-deployment", "", strings.Repeat("2", 64), 403)
+		post(a, "plan", "watch-helm", "", id, 403)
 		post(a, "plan", "watch-deployment", "", id, 200)
 		d := post(b, "inbox", "", "", "", 200)["requests"].([]any)[0].(map[string]any)["job"].(map[string]any)["Digest"].(string)
 		post(a, "approve", "", "", d, 403)

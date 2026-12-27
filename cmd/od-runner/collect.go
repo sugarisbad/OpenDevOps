@@ -27,7 +27,13 @@ func (w *limited) Write(b []byte) (int, error) {
 
 // A fresh cwd and an explicit environment avoid user plug-ins, proxy settings and discovered configs.
 func collect(ctx context.Context, k string) (*agentwire.Snapshot, error) {
+	return collectScoped(ctx, k, "")
+}
+func collectScoped(ctx context.Context, k, target string) (*agentwire.Snapshot, error) {
 	deny := agentwire.ErrRefused
+	if target != "" && !(k == "compose" && localName.MatchString(target) || k == "systemd" && regexp.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,80}[.]service$").MatchString(target)) {
+		return nil, deny
+	}
 	if runtime.GOOS != "linux" || os.Geteuid() == 0 {
 		return nil, deny
 	}
@@ -71,9 +77,16 @@ func collect(ctx context.Context, k string) (*agentwire.Snapshot, error) {
 	case "compose":
 		name = "docker"
 		args = strings.Fields("compose -p odlab ps --all --format json")
+		if target != "" {
+			args[2] = target
+			env = append(env, "DOCKER_HOST=unix:///var/run/docker.sock")
+		}
 	case "systemd":
 		name = "systemctl"
 		args = strings.Fields("list-units --type=service --all --output=json --no-pager")
+		if target != "" {
+			args = append(args, "--", target)
+		}
 	case "ansible":
 		name = "ansible-playbook"
 		args = []string{"--check", "-i", "localhost,", "probe.yml"}
@@ -136,6 +149,17 @@ func collect(ctx context.Context, k string) (*agentwire.Snapshot, error) {
 	b := bytes.TrimSpace(out.buf.Bytes())
 	if k == "compose" && len(b) > 0 && b[0] == '{' {
 		b = append(append([]byte("["), bytes.ReplaceAll(b, []byte("\n"), []byte(","))...), ']')
+	}
+	if target != "" {
+		var rows []struct{ Project, Unit string }
+		if json.Unmarshal(b, &rows) != nil || len(rows) == 0 {
+			return nil, deny
+		}
+		for _, r := range rows {
+			if k == "systemd" && r.Unit != target || k == "compose" && r.Project != target {
+				return nil, deny
+			}
+		}
 	}
 	return agentwire.ParseSnapshot(k, b)
 }

@@ -38,6 +38,15 @@ func TestScoped(t *testing.T) {
 	} else {
 		t.Log(v)
 	}
+	helm := new(agentwire.Client)
+	if setupWatch(ctx, helm, []string{"kind-odlab", cfg.Clusters[0].Cluster.Server, "release=od-lab/web@1"}, strings.NewReader(string(b))) != nil {
+		t.Fatal("helm metadata")
+	}
+	if status := helm.Probe(ctx, helm.Targets[0]); !strings.Contains(status, "deployed=1") {
+		t.Fatal(status)
+	} else {
+		t.Log(status)
+	}
 	x.Alias = "foreign"
 	if c.Probe(ctx, x) != "unavailable" {
 		t.Fatal("substitution")

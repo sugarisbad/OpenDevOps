@@ -90,7 +90,7 @@ func (c *Client) Once(ctx context.Context, memory bool) (bool, error) {
 		return false, ErrRefused
 	}
 	if c.Probe != nil {
-		if p.Kind != "watch-deployment" || p.Alias == "" || p.Alias != Lookup(c.Targets, p.Input) || c.used[j.Digest] || len(c.used) >= 512 {
+		if !IsWatch(p.Kind) || p.Alias == "" || p.Alias != Allowed(c.Targets, p.Input, p.Kind) || c.used[j.Digest] || len(c.used) >= 512 {
 			return false, ErrRefused
 		}
 		if c.used == nil {
@@ -100,7 +100,7 @@ func (c *Client) Once(ctx context.Context, memory bool) (bool, error) {
 		ctx, stop := context.WithDeadline(ctx, time.Unix(j.Deadline, 0))
 		defer stop()
 		result := c.Probe(ctx, Target{Alias: p.Alias, ID: p.Input})
-		if !WatchResult(result) {
+		if !WatchResult(p.Kind, result) {
 			return false, ErrRefused
 		}
 		_, e = c.request(ctx, Packet{Op: "complete", Digest: j.Digest, Result: result}, "")
