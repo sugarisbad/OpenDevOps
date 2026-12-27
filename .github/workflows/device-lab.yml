@@ -2,7 +2,7 @@ name: Outbound device labs
 on:
   push:
     branches: [develop/console-workspace]
-    paths: ['cmd/od-runner/**','internal/agentwire/**','scripts/test_local_iac.py','scripts/test_locked_plan.py','.github/workflows/device-lab.yml']
+    paths: ['cmd/od-public/**','cmd/od-runner/**','internal/agentwire/**','scripts/test_local_iac.py','scripts/test_locked_plan.py','.github/workflows/device-lab.yml']
 permissions:
   contents: read
 jobs:
@@ -79,7 +79,14 @@ jobs:
           fetch https://github.com/opentofu/terraform-provider-random/releases/download/v3.7.2/terraform-provider-random_3.7.2_linux_amd64.zip tofu-provider.zip
           chmod 644 ./*.zip ./*.py
           cp "$GITHUB_WORKSPACE/od-runner" "$lab/"
-          OD_LOCAL_LAB=disposable-only
-          docker run --rm --network none --read-only --user 65532:65532 --security-opt no-new-privileges \
-            --cap-drop ALL --pids-limit 128 --memory 2g --tmpfs /tmp:rw,exec,nosuid,nodev,size=900m \
-            --env OD_LOCAL_LAB="$OD_LOCAL_LAB" -v "$lab:/lab:ro" python:3.13-slim-trixie python -B /lab/check.py
+          export OD_IAC_DIR="$lab" OD_DEVICE_CI=isolated
+          cd "$GITHUB_WORKSPACE"
+          export PATH="$(pg_config --bindir):$PATH"
+          db=$(mktemp -d)
+          export PGPASSWORD="$(openssl rand -hex 32)"
+          initdb -U labowner --auth-local=trust --auth-host=scram-sha-256 --pwfile=<(printf '%s\n' "$PGPASSWORD") "$db"
+          pg_ctl -D "$db" -o "-h 127.0.0.1 -k $db -p 56481" -l "$db/server.log" start
+          trap 'pg_ctl -D "$db" stop' EXIT
+          export OD_TEMP_TEST="host=127.0.0.1 port=56481 dbname=postgres sslmode=disable user=labowner"
+          for f in cmd/od-public/00*.sql; do psql "$OD_TEMP_TEST" -v ON_ERROR_STOP=1 -f "$f"; done
+          go test -count=1 -v ./cmd/od-public

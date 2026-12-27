@@ -89,6 +89,7 @@ func testDevice(t *testing.T, s *httptest.Server, a, b, project string, db *sql.
 	if job["State"] != "reported" || job["Result"] == "" {
 		t.Fatal("missing report")
 	}
+	handoffLab(t, db, &runner, a, b, reviewer, post)
 	ans, err := os.ReadFile("../../examples/ansible/failed.json")
 	if err != nil {
 		t.Fatal(err)

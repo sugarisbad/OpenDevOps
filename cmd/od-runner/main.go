@@ -30,7 +30,7 @@ func main() {
 		return
 	}
 	if len(os.Args) < 2 || len(os.Args) > 3 || len(os.Args) == 3 && (os.Args[1] != "run" || (os.Args[2] != "--memory" && !strings.HasPrefix(os.Args[2], "--stdin=") && !strings.HasPrefix(os.Args[2], "--collect="))) {
-		stop("od-runner enroll | collect KIND | run [--memory | --stdin=KIND | --collect=KIND] | forget")
+		stop("od-runner enroll | collect KIND | run [--memory | --stdin=KIND | --collect=KIND] | bridge | forget")
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
@@ -63,7 +63,7 @@ func main() {
 			stop("Cannot remove local credential")
 		}
 		fmt.Println("Local key removed. Revoke the device in the console too.")
-	case "run":
+	case "run", "bridge":
 		raw, e := keyring.Get(service, item)
 		project, key, found := strings.Cut(raw, ":")
 		seed, err := hex.DecodeString(key)
@@ -72,6 +72,12 @@ func main() {
 		}
 		c.Project = project
 		c.Key = ed25519.NewKeyFromSeed(seed)
+		if os.Args[1] == "bridge" {
+			if bridge(ctx, &c) != nil {
+				stop("Handoff refused or result uncertain. Inspect local broker before retry.")
+			}
+			return
+		}
 		memory := len(os.Args) == 3 && os.Args[2] == "--memory"
 		fmt.Println("Project", project, "public key", c.Device(), "memory permission", memory)
 		if len(os.Args) == 3 && !memory {
@@ -110,6 +116,6 @@ func main() {
 			}
 		}
 	default:
-		stop("od-runner enroll | collect KIND | run [--memory | --stdin=KIND | --collect=KIND] | forget")
+		stop("od-runner enroll | collect KIND | run [--memory | --stdin=KIND | --collect=KIND] | bridge | forget")
 	}
 }

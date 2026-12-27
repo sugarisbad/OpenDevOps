@@ -240,14 +240,18 @@ function runner(){
 }
 
 function devices(){
+ const lab=k=>/^(terraform|tofu)-(repair|rollback)$/.test(k)
+ const target='LAB · terraform_data.probe /input '
+
  const control=node(main,'article'),inbox=node(main,'article')
  const status=node(main,'section')
- const title={platform:t('ОС и архитектура','OS and architecture'),memory:t('Доступная память Linux, %','Linux available memory, %'),deployment:'Kubernetes Deployment',helm:'Helm',compose:'Docker Compose',terraform:'Terraform',opentofu:'OpenTofu',ansible:'Ansible',ci:'GitHub Actions',systemd:'Linux systemd'}
+ const title={platform:t('ОС и архитектура','OS and architecture'),memory:t('Доступная память Linux, %','Linux available memory, %'),deployment:'Kubernetes Deployment',helm:'Helm',compose:'Docker Compose',terraform:'Terraform',opentofu:'OpenTofu',ansible:'Ansible',ci:'GitHub Actions',systemd:'Linux systemd','terraform-repair':'Terraform · '+target+'8081 → 8080','terraform-rollback':'Terraform · '+target+'8080 → 8081','tofu-repair':'OpenTofu · '+target+'8081 → 8080','tofu-rollback':'OpenTofu · '+target+'8080 → 8081'}
  function preview(box,j){
   node(box,'h3',title[j.Plan.Kind])
   node(box,'p',j.State+' · '+t('до ','until ')+new Date(j.Deadline*1000).toLocaleString())
   const p=j.Plan
-  if(p.Input){node(box,'small',t('SHA-256 локальной выгрузки · актуальность не подтверждена','Export SHA-256 · freshness unverified'));node(box,'pre',p.Input)}
+  if(lab(p.Kind)){node(box,'p',t('Проверьте хеш манифеста на локальном брокере. Отдельное разрешение требуется для отката. Результат сообщает устройство.','Match the manifest on the local broker. Rollback needs separate approval. Read-back is device reported.'));node(box,'pre',p.Input)}
+  else if(p.Input){node(box,'small',t('SHA-256 локальной выгрузки · актуальность не подтверждена','Export SHA-256 · freshness unverified'));node(box,'pre',p.Input)}
   for(const [key,value] of [[t('Проект','Project'),p.Project],[t('Инициатор','Requester'),p.Owner],[t('Согласующий','Approver'),p.Reviewer],[t('Устройство','Device'),p.Device],['SHA‑256',j.Digest]]){
     node(box,'small',key);node(box,'pre',value)
   }
@@ -278,7 +282,7 @@ function devices(){
  }
  node(control,'pre','go build ./cmd/od-runner\n./od-runner enroll\n./od-runner run')
  node(control,'p',t('Для проверки памяти в Linux укажите run --memory. Сверьте ID проекта и открытый ключ из терминала перед согласованием.','For memory checks on Linux use run --memory. Verify the project ID and public key from the terminal before approving.'))
- node(control,'pre',project)
+ node(control,'pre','Linux · ./od-runner run --collect=deployment');node(control,'pre',project)
  const row=node(control,'div','','row')
  action(row,t('Код подключения','Pair device'),async()=>{
   if(!confirm(t('Новый код отключит предыдущее устройство и отменит активный план. Продолжить?','A new code revokes the existing device and cancels any current plan. Continue?')))return
@@ -311,10 +315,10 @@ function devices(){
     const k=field(b,t('Новая проверка','New check'),'select','device-kind')
     for(const key in title)k.add(new Option(title[key],key))
     const panel=node(b,'div')
-    node(panel,'p',t('Локальный экспорт JSON до 1 МиБ. В терминале передайте данные через stdin. На сервер попадут только хеш и счётчики.','Local JSON export up to 1 MiB. Pipe into stdin. Only the hash and counters leave your machine.'))
-    const cmd=node(panel,'pre')
+    const hint=node(panel,'p',t('Локальный экспорт JSON до 1 МиБ. В терминале передайте данные через stdin. На сервер попадут только хеш и счётчики.','Local JSON export up to 1 MiB. Pipe into stdin. Only the hash and counters leave your machine.'))
+    const standard=hint.textContent;const cmd=node(panel,'pre')
     const hash=field(panel,'SHA-256','text','input-hash')
-    k.onchange=()=>{panel.hidden=['platform','memory'].includes(k.value);hash.value='';cmd.textContent='./od-runner run --stdin='+k.value}
+    k.onchange=()=>{panel.hidden=['platform','memory'].includes(k.value);hash.value='';hint.textContent=lab(k.value)?t('Только одноразовый стенд. Сверьте хеш из локального брокера и независимо согласуйте. После выдачи задания отмена не прерывает локальную операцию.','Disposable lab only. Verify the local broker hash and approve independently. Cancellation cannot stop work after dispatch.'):standard;cmd.textContent=lab(k.value)?'./od-runner bridge':'./od-runner run --stdin='+k.value}
     k.onchange()
     action(b,t('Подготовить план','Prepare plan'),async()=>{const digest=hash.value.trim();if(!panel.hidden&&!/^[a-f0-9]{64}$/.test(digest))throw Error(t('Проверьте SHA-256','Check SHA-256'));await api('plan',{project,kind:k.value,digest});await refresh()},'primary','plan')
    }
