@@ -200,6 +200,7 @@ function drawCard(){
    add('p',t('No readable incident.log in this project. Check the source before retrying.','В проекте нет доступного incident.log. Проверьте источник.'))
    return
   }
+  if(r.review?.model)add('p',[t('Advisory only','Только рекомендация'),r.review.model.provider||t('Rules','Правила'),r.review.model.state,r.review.rule||'—'].join(' · '))
   showInvestigation(box,r,(local,en)=>t(en,local),true)
   const again=document.createElement('button')
   again.id='recheck'
@@ -209,6 +210,7 @@ function drawCard(){
  }else{
   add('small',t('SRE · recorded checks','SRE · сохранённые проверки'))
   add('h3',r.state)
+  if(r.current)add('p',[t('Current snapshot · read only','Текущий снимок · только чтение'),r.current.at,r.current.state,(r.current.sources||[]).join(', '),t('Correlated','Связано')+' '+r.current.correlated,r.current.proposal].filter(Boolean).join(' · '))
   const p=r.policy
   if(p)add('p',[p.Environment,p.Namespace,p.Workload,p.Incident,p.Severity].filter(Boolean).join(' / '))
   if(!r.history?.length)add('p',t('No samples. Health unknown.','Нет наблюдений. Состояние неизвестно.'))
@@ -306,6 +308,24 @@ function workspace(){
  const scope=records.workspace
  const operator=records.role==='operator'
  const sources=operator&&scope?.sources===true
+ $('assist').hidden=!(sources&&scope.models)
+ $('modeTitle').textContent=t('Advisory review · next run only','Проверка гипотезы · на один запуск')
+ $('shareText').textContent=t('Send rule IDs to this hosted provider once (preview, charges possible)','Однократно передать коды правил провайдеру (предварительная версия, возможна оплата)')
+ $('saveText').textContent=t('Keep evidence in my history (32 entries, 30 days, pruned on access)','Сохранить доказательства в моей истории (32 записи, 30 дней, очистка при обращении)')
+ $('saveBox').hidden=!scope?.memory
+ const mode=$('mode'), selected=mode.value
+ mode.replaceChildren(new Option(t('Rules','Правила'),'rules'))
+ for(const [id,name] of Object.entries(scope?.models||{})){
+ const hosted=['gigachat','yandexgpt'].includes(name)
+ const opt=new Option((hosted?'Hosted · preview':t('Local','Локально'))+' / '+id+' / '+name,id)
+ opt.dataset.hosted=String(hosted)
+ mode.add(opt)
+ }
+ mode.value=Object.hasOwn(scope?.models||{},selected)?selected:'rules'
+ mode.onchange=()=>{$('share').checked=false;$('shareBox').hidden=mode.selectedOptions[0]?.dataset.hosted!=='true'}
+ $('shareBox').hidden=mode.selectedOptions[0]?.dataset.hosted!=='true'
+ $('exportMemory').textContent=t('Export my history','Экспорт моей истории')
+ $('eraseMemory').textContent=t('Clear my history','Очистить мою историю')
  $('inspect').textContent=t('Investigation','Расследование')
  $('sre').textContent=t('SRE status','Состояние SRE')
  $('inspect').hidden=$('sre').hidden=$('trace').hidden=$('report').hidden=!sources
@@ -369,7 +389,15 @@ $('runRead').onclick=()=>perform(async()=>{
  reading=ctrl;consoleLabels()
  dst.textContent=t('Reading project evidence…','Проверка данных проекта…')
  try{
- const result=await post(op,[],ctrl.signal)
+ let args=[]
+ if(op==='investigate'&&!$('assist').hidden){
+ const hosted=!$('shareBox').hidden
+ if(hosted&&!$('share').checked){dst.textContent=t('Confirm sharing rule IDs first.','Подтвердите передачу кодов правил.');$('share').focus();return}
+ const id=$('mode').value
+ args=[id,id==='rules'?'rules':hosted?'share-ids':'local',$('remember').checked?'remember':'discard']
+ $('remember').checked=false;$('mode').selectedIndex=0;$('mode').onchange()
+ }
+ const result=await post(op,args,ctrl.signal)
  if(v!==version||reading!==ctrl)return
  if(op==='investigate'||op==='sre'){
    card={op,data:result}
@@ -420,6 +448,19 @@ $('incidents').onclick=()=>perform(async()=>{
  if(v!==version||h.advisory_only!==true)return
  $('past').textContent=t('History only. No approval or current evidence.','Только история. Не даёт разрешений и не подтверждает текущее состояние.')+'\n'+JSON.stringify(h.records,null,2)
  $('past').hidden=false;$('past').focus()
+ $('memoryActions').hidden=!records.workspace?.models||!h.records?.length
+ $('exportMemory').onclick=()=>{
+ if(v!==version)return
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(h)],{type:'application/json'}))
+ link.download='advisory-history.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+ }
+ $('eraseMemory').onclick=()=>perform(async()=>{
+ if(v!==version||!confirm(t('Delete your history in this project?','Удалить вашу историю в этом проекте?')))return
+ await post('incidents',['delete',h.records.at(-1).id])
+ if(v!==version)return
+ $('past').textContent=t('History cleared','История очищена');clearOptions();workspace()
+ })
 })
 for(const id of ['trace','report','incidents'])$(id).addEventListener('click',()=>navigate(id))
 function drawReport(){
@@ -428,6 +469,8 @@ function drawReport(){
  $('trace').textContent=traceRequest?t('Cancel trace','Отменить проверку'):t('Trace release','Проверить цепочку релиза')
  $('chain').hidden=!trace
  $('chain').textContent=trace?[t('Preview · offline export','Предпросмотр · локальная выгрузка'),trace.at,
+ [trace.ci||'?', 'OCI',trace.cloud||'?', 'Deployment'].join(' → '),
+ t('GitFlic / GitVerse require commit evidence. SourceCraft SHA unverified. YC / Selectel support cluster checks. VK Cloud / Cloud.ru / MWS / Timeweb inventory alone cannot prove deployment.','GitFlic / GitVerse требуют подтверждения коммита. SHA SourceCraft не подтверждён. YC / Selectel поддерживают проверку кластера. Инвентарь VK Cloud / Cloud.ru / MWS / Timeweb сам по себе не подтверждает развёртывание.'),
  trace.state==='consistent'?t('Evidence agrees','Данные согласуются'):trace.state==='conflict'?t('Conflicting evidence','Противоречие в данных'):t('Incomplete evidence','Недостаточно данных'),
  ...trace.checks.map(c=>c.source+' · '+c.state)].join('\n'):''
  $('incidents').textContent=t('Investigation history','История расследований')
@@ -579,7 +622,15 @@ async function refresh(){
  $('session').hidden=false
  render()
 }
+function clearOptions(){
+ $('memoryActions').hidden=true
+ $('exportMemory').onclick=$('eraseMemory').onclick=null
+ $('mode').replaceChildren()
+ $('share').checked=$('remember').checked=false
+ $('assist').hidden=true
+}
 function reset(){
+ clearOptions()
  roster=null;$('inviteMail').value='';$('ack').textContent='';$('boundary').textContent='';$('labFile').value=''
  card=null;pendingOnly=false;navigate('')
  $('action').selectedIndex=0

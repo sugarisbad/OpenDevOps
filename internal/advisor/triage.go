@@ -114,6 +114,9 @@ func rankPrompt(ctx context.Context, provider, folder, local, model string, ids 
 		}
 	} else {
 		token := os.Getenv(key)
+		if t, ok := tr.(*scopedTransport); ok {
+			token = t.token
+		}
 		if token == "" || strings.ContainsAny(token, " \t\r\n") {
 			r.State = "credential_missing"
 			return r, nil

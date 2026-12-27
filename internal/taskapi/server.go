@@ -388,6 +388,22 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	var choice reviewOption
+	var erase []string
+	if parts[3] == "investigate" && len(args) > 0 {
+		var ok bool
+		choice, ok = s.option(a, args)
+		if !ok {
+			s.mu.Unlock()
+			w.WriteHeader(403)
+			return
+		}
+		args = nil
+	}
+	if parts[3] == "incidents" && len(args) == 2 && args[0] == "delete" && args[1] != "" && s.choices(a) != nil {
+		erase = args[1:]
+		args = nil
+	}
 	status, reply := s.route(a, parts[3], args, r.Header.Get("X-Request-ID"), hash)
 	if status == 403 || status == 409 {
 		a.p.record(s.now(), "", a.role, "rejected")
@@ -404,7 +420,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(403)
 				return
 			}
-			h, e := s.passwords.history(r.Context(), a, nil)
+			h, e := s.passwords.history(r.Context(), a, nil, erase...)
 			if e != nil {
 				w.WriteHeader(503)
 				return
@@ -430,19 +446,32 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if parts[3] == "sre" && status == 202 {
 		root, name := a.p.buildRoot, a.p.name
 		s.mu.Unlock()
-		s.panelReply(w, a, hash, SREStatus(root, name))
+		v := SREStatus(root, name)
+		if s.passwords != nil {
+			if v.Policy.Environment != s.passwords.Environment {
+				v = SREView{State: "unavailable"}
+			} else if v.State != "stopped" {
+				e := v.Policy.evaluate(boundedFile(filepath.Join(root, name), "sre-frame.json"), s.now(), v.History)
+				s.panelReply(w, a, hash, struct {
+					SREView
+					Current SREEvent `json:"current"`
+				}{v, e})
+				return
+			}
+		}
+		s.panelReply(w, a, hash, v)
 		return
 	}
 	if parts[3] == "investigate" && status == 202 {
 		root, name := a.p.buildRoot, a.p.name
 		s.mu.Unlock()
-		v := panelInvestigation(r.Context(), root, name)
+		v := panelInvestigation(r.Context(), root, name, choice)
 		if s.passwords != nil {
 			if v.Environment != s.passwords.Environment {
 				w.WriteHeader(403)
 				return
 			}
-			if s.passwords.Memory {
+			if choice.remember {
 				if _, e := s.passwords.history(r.Context(), a, &v); e != nil {
 					w.WriteHeader(503)
 					return
@@ -509,6 +538,7 @@ func (s *Server) route(a *account, op string, args []string, nonce string, sessi
 	if op == "history" && a.role != "runner" && len(args) == 0 {
 		return encode(map[string]any{"tasks": p.tasks, "audit": p.events, "review": p.review, "role": a.role,
 			"workspace": map[string]any{
+				"models":  s.choices(a),
 				"project": p.name,
 				"import":  s.passwords != nil && s.passwords.Memory && s.passwords.Legacy[a.principal] != "" && a.role == "operator",
 				"lab":     s.passwords != nil && s.passwords.Lab && a.role == "operator",

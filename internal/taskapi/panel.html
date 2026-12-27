@@ -31,6 +31,13 @@
 </nav>
 <div class="workspace">
 <p id="sourceHint"></p>
+<fieldset id="assist" hidden>
+<legend id="modeTitle"></legend>
+<select id="mode" aria-labelledby="modeTitle" style="max-width:100%"></select>
+<label id="shareBox" hidden><input type="checkbox" id="share"><span id="shareText"></span></label>
+<label id="saveBox"><input type="checkbox" id="remember"><span id="saveText"></span></label>
+</fieldset>
+<div id="memoryActions" hidden><button type="button" id="exportMemory"></button><button type="button" id="eraseMemory"></button></div>
 <section id="terminal" hidden>
 <div id="visual" hidden tabindex="-1" aria-live="polite"></div>
 <pre hidden id="chain" tabindex="-1" aria-live="polite"></pre>

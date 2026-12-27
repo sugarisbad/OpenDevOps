@@ -2,13 +2,14 @@ name: Synthetic priority pilot
 
 on:
   push:
-    branches: [develop/agent, develop/3.0]
+    branches: [develop/agent, develop/3.0, develop/platform]
     paths:
       - go.mod
       - go.sum
       - .github/workflows/priority-pilot.yml
       - evaluations/score_priority.py
       - evaluations/score_review.py
+      - internal/taskapi/assist*.go
       - evaluations/review_*.json
       - evaluations/priority_*.jsonl
 
@@ -65,7 +66,8 @@ jobs:
             sleep 1
           done
           curl --noproxy '*' -fs http://127.0.0.1:18089/health >/dev/null
-          if [[ "$GITHUB_REF" == refs/heads/develop/3.0 ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/develop/3.0 || "$GITHUB_REF" == refs/heads/develop/platform ]]; then
+            OD_PILOT=yes go test ./internal/taskapi -run ^TestPanelPilot$ -v -count=1
             timeout 300 python3 evaluations/score_review.py ./opendevops --pilot
           else
             timeout 300 python3 evaluations/score_priority.py ./opendevops --local-pilot

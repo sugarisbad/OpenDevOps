@@ -73,7 +73,7 @@ func (p *passwords) commit(ctx context.Context, b *project, members ...*account)
 	return true
 }
 
-func (p *passwords) history(ctx context.Context, a *account, v *investigationView) (session.IncidentHistory, error) {
+func (p *passwords) history(ctx context.Context, a *account, v *investigationView, erase ...string) (session.IncidentHistory, error) {
 	h := session.IncidentHistory{Version: 1, Advisory: true}
 	ctx, stop := context.WithTimeout(ctx, 2*time.Second)
 	defer stop()
@@ -93,13 +93,25 @@ func (p *passwords) history(ctx context.Context, a *account, v *investigationVie
 	}
 	now := time.Now().Unix()
 	kept := h.Records[:0]
+	if len(h.Records) > 32 {
+		return h, invalid
+	}
 	for _, r := range h.Records {
+		if r.At > now || !session.ValidIncident(r) {
+			return h, invalid
+		}
 		if r.At > now-30*86400 {
 			r.Stale = true
 			kept = append(kept, r)
 		}
 	}
 	h.Records = kept
+	if len(erase) > 0 {
+		if len(erase) != 1 || v != nil || len(kept) == 0 || kept[len(kept)-1].ID != erase[0] {
+			return h, invalid
+		}
+		h.Records = nil
+	}
 	if v != nil && (v.State == "persistent" || v.State == "clarify") {
 		h.Records = append(h.Records, session.IncidentRecord{ID: randomID(), At: now, Observation: v.State, Recommendation: v.Priority, Evidence: v.Evidence, Actions: v.Journal})
 		if len(h.Records) > 32 {

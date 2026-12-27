@@ -89,7 +89,7 @@ type investigationView struct {
 	Target      string         `json:"target,omitempty"`
 }
 
-func panelInvestigation(ctx context.Context, root, name string) investigationView {
+func panelInvestigation(ctx context.Context, root, name string, options ...reviewOption) investigationView {
 	dir := filepath.Join(root, name)
 	v := investigationView{SnapshotAt: time.Now().UTC()}
 	info, err := os.Lstat(dir)
@@ -107,7 +107,11 @@ func panelInvestigation(ctx context.Context, root, name string) investigationVie
 	first, follow := boundedFile(dir, "incident.log"), boundedFile(dir, "followup.log")
 	v.Input = len(first) > 0
 	v.Follow = len(follow) > 0
-	v.Review = advisor.ReviewSignals(ctx, string(first), string(follow), "", "", "", 0)
+	var o reviewOption
+	if len(options) == 1 {
+		o = options[0]
+	}
+	v.Review = o.run(ctx, v.Environment, string(first), string(follow))
 	v.Investigation = analysis.Investigate(ctx, string(first), string(follow), analysis.IncidentPolicy{Budget: 3}, nil)
 	return v
 }

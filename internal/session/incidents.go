@@ -218,6 +218,9 @@ func (m IncidentMemory) transact(change func(*IncidentHistory, int64) error, pre
 	}
 	return h, nil
 }
+
+// ValidIncident checks the bounded catalog schema for database imports.
+func ValidIncident(r IncidentRecord) bool { return validRecord(r) }
 func validRecord(r IncidentRecord) bool {
 	id, e := hex.DecodeString(r.ID)
 	if e != nil || len(id) != 16 || r.Observation != "clarify" && r.Observation != "persistent" || len(r.Actions) > 5 || len(r.Evidence) > 64 {

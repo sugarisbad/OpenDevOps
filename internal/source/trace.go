@@ -12,6 +12,8 @@ import (
 
 // Trace is an offline comparison. No field is copied from opaque cloud payloads.
 type Trace struct {
+	Cloud   string                   `json:"cloud,omitempty"`
+	CI      string                   `json:"ci,omitempty"`
 	State   string                   `json:"state"`
 	At      time.Time                `json:"at"`
 	Preview bool                     `json:"preview"`
@@ -41,6 +43,10 @@ func TraceRelease(dir string, policy, export, inventory []byte) Trace {
 		r.add("target", "invalid_policy")
 		return r
 	}
+	switch p.Provider {
+	case "yandex", "selectel", "cloudru", "vk", "timeweb", "mws":
+		r.Cloud = p.Provider
+	}
 	var x releaseExport
 	if !analysis.UniqueJSON(export) || json.Unmarshal(export, &x) != nil {
 		r.add("export", "invalid_response")
@@ -56,6 +62,10 @@ func TraceRelease(dir string, policy, export, inventory []byte) Trace {
 	}
 	r.add(proof.Source, proof.State)
 	state, _ := x.runState()
+	switch x.CI.Provider {
+	case "gitflic", "gitverse", "sourcecraft":
+		r.CI = x.CI.Provider
+	}
 	if x.CI.Provider == "sourcecraft" {
 		state = "unknown"
 	}

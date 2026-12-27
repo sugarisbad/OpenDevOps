@@ -2,6 +2,7 @@ package advisor
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"net/http"
 	"slices"
@@ -29,6 +30,20 @@ type Review struct {
 // separately with a synthetic transport and never selected on failure.
 func ReviewSignals(ctx context.Context, first, follow, provider, endpoint, model string, budget int) Review {
 	return reviewSignals(ctx, first, follow, provider, endpoint, model, budget, "", nil)
+}
+
+type scopedTransport struct {
+	http.RoundTripper
+	token string
+}
+
+// ReviewHosted uses only the fixed provider routes and a dedicated inference credential.
+func ReviewHosted(ctx context.Context, first, follow, provider, folder, token string) Review {
+	if provider != "gigachat" && provider != "yandexgpt" {
+		return ReviewSignals(ctx, first, follow, "", "", "", 0)
+	}
+	tr := &scopedTransport{&http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}, DisableKeepAlives: true, MaxResponseHeaderBytes: 16384}, token}
+	return reviewSignals(ctx, first, follow, provider, "", "", 1, folder, tr)
 }
 func reviewSignals(ctx context.Context, first, follow, provider, endpoint, model string, budget int, folder string, tr http.RoundTripper) Review {
 	r := Review{Tool: "abstain", Model: ReviewModel{State: "disabled"}}

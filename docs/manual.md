@@ -943,3 +943,15 @@ Select the adapter and upload a single evidence JSON array (up to 1024 bytes). K
 Run `od-vault dispatch local demo test lab-runner /private/worker-uri /private/key` from the trusted runner under the same pin and lab opt-in as above. Submit the locally revalidated array as one compact stdin line. Exactly one approved plan must match. Only after authorized, recheck drift and start the fixed action immediately. Return a lowercase SHA-256 line for the observed result within 48 seconds or four seconds before expiry, whichever is earlier. Close input on uncertainty. The runner must bound execution independently. The panel reports the read-back digest supplied by the runner. It does not independently contact a target. See scripts/platform_pipe.py and internal/taskapi/platform_adapters_test.go for the CI contract. No generic command runner is installed.
 
 Lab scope remains local/demo/test. The CI SSH target is a temporary loopback daemon with a fresh test identity, pinned known host and three fixed read-only checks. Infrastructure test credentials stay in their disposable harnesses. The vault protects the broker credential. SSH inspection has no rollback.
+
+## Self-hosted evidence review
+
+Set only allowed Models in the private OPENDEVOPS_IDENTITY_FILE JSON and restart the single project broker. An empty map disables inference. Operators select a profile for one investigation. Rules are the default.
+
+Requests bounds attempts per profile per database over ten minutes (1–60, failures included). One generation, 32 output tokens maximum, six seconds overall. Set monetary limits separately at the provider. Local and ollama use loopback OpenAI-compatible /v1 with /models discovery. For preview gigachat (GigaChat-2) or yandexgpt (latest, requires Folder), replace Endpoint and Model with an absolute TokenFile pointing to a dedicated mode 0600 inference token. Only fixed HTTPS provider URLs, no redirects. Hosted use requires one-time consent. Only rule IDs from incident.log and followup.log and a fixed instruction enter the prompt. History and file contents stay local. Only the unique shared code can be accepted. Rules remain available on refusal. Models cannot execute actions.
+
+Memory enables per-run opt-in. Export or clear your own advisory history in this environment from Investigation history. Backups and original files have separate lifecycles. SRE evaluates sre-frame.json separately from saved events. Supply Alertmanager, Prometheus, Loki and Grafana snapshots through a trusted collector. Release trace compares signed builds with imported snapshots. Inventory and plans cannot prove container execution. Hosted services remain preview.
+
+```json
+{"Models":{"pilot":{"Provider":"local","Endpoint":"http://127.0.0.1:8080/v1","Model":"od-pilot","Requests":5}}}
+```

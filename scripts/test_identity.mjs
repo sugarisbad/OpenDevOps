@@ -86,6 +86,23 @@ try{
  manager=await browser("en","admin@example.invalid")
  await manager.wait("!document.getElementById('access').hidden")
  const op=await browser("en","operator@example.invalid")
+ stage="model and scoped memory"
+ await op.wait("!!document.querySelector('#mode option[value=pilot]')")
+ await op.run("document.getElementById('mode').value='pilot';document.getElementById('remember').checked=true")
+ await op.click("inspect")
+ await op.wait("document.querySelector('#visual').textContent.includes('accepted')&&!document.body.textContent.includes('CANARY')")
+ await op.click("incidents")
+ await op.wait("!document.querySelector('#memoryActions').hidden&&document.querySelector('#past').textContent.includes('POD002')")
+ await op.run("window.confirm=()=>true")
+ await op.click("eraseMemory")
+ await op.wait("document.querySelector('#memoryActions').hidden")
+ stage="budget"
+ await op.run("document.getElementById('mode').value='pilot'")
+ await op.click("inspect")
+ await op.wait("document.querySelector('#visual').textContent.includes('budget_exhausted')")
+ stage="SRE snapshot"
+ await op.click("sre")
+ await op.wait("document.querySelector('#visual').textContent.includes('Current snapshot')")
  stage="submit"
  const body='["DEV001","DEV002"]'
  const hash=createHash("sha256").update(body).digest("hex")

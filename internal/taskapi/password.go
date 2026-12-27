@@ -31,6 +31,7 @@ type passwords struct {
 	roots                                                 *x509.CertPool
 	Environment                                           string
 	Memory                                                bool
+	Models                                                map[string]modelProfile
 	Legacy                                                map[string]string
 	Peers                                                 map[string]string
 	Lab                                                   bool
@@ -96,6 +97,10 @@ func (s *Server) enablePasswords(path string) error {
 		return invalid
 	}
 	seen := map[string]bool{}
+	if !p.validModels() {
+		p.db.Close()
+		return invalid
+	}
 	for actor, source := range p.Legacy {
 		if !projectName.MatchString(actor) || !projectName.MatchString(source) || seen[source] {
 			p.db.Close()
