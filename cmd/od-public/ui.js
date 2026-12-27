@@ -250,7 +250,11 @@ function devices(){
   node(box,'h3',title[j.Plan.Kind]||j.Plan.Kind)
   node(box,'p',j.State+' · '+t('до ','until ')+new Date(j.Deadline*1000).toLocaleString())
   const p=j.Plan
-  if(p.Rules){node(box,'p',t('Совет по приоритету, не разрешение на действие. Сверьте ID и хеш.','Priority advice only. Verify rule IDs and digest. No action authorization.'));node(box,'pre',p.Rules.join(' · ')+' · '+p.Input)}
+  if(p.Kind==='watch-deployment'){
+ node(box,'p','Kubernetes · GET Deployment · '+p.Alias)
+ node(box,'small',t('Сверьте отпечаток цели в терминале владельца','Match this target fingerprint in the owner’s terminal'))
+ node(box,'pre',p.Input)
+ }else if(p.Rules){node(box,'p',t('Совет по приоритету, не разрешение на действие. Сверьте ID и хеш.','Priority advice only. Verify rule IDs and digest. No action authorization.'));node(box,'pre',p.Rules.join(' · ')+' · '+p.Input)}
   else if(lab(p.Kind)){node(box,'p',t('Проверьте хеш манифеста на локальном брокере. Отдельное разрешение требуется для отката. Результат сообщает устройство.','Match the manifest on the local broker. Rollback needs separate approval. Read-back is device reported.'));node(box,'pre',p.Input)}
   else if(p.Input){node(box,'small',t('SHA-256 локальной выгрузки · актуальность не подтверждена','Export SHA-256 · freshness unverified'));node(box,'pre',p.Input)}
   for(const [key,value] of [[t('Проект','Project'),p.Project],[t('Инициатор','Requester'),p.Owner],[t('Согласующий','Approver'),p.Reviewer],[t('Устройство','Device'),p.Device],['SHA‑256',j.Digest]]){
@@ -285,7 +289,29 @@ function devices(){
   action(control,t('Создать или выбрать проект','Create or select a project'),()=>go('projects'))
   return
  }
- node(control,'pre','go build ./cmd/od-runner\n./od-runner enroll\n./od-runner run')
+ const setup=node(control,'details')
+ node(setup,'summary',t('1. Скачать и проверить runner','1. Download and verify runner'))
+ node(setup,'p',t('Сборка ветки без подписи издателя. Войдите в GitHub, скачайте архив из Artifacts, распакуйте и сверьте SHA-256 с журналом downloads до запуска. Срок хранения 30 дней.','Unsigned branch build. Sign in to GitHub, download from Artifacts, extract and match SHA-256 against the downloads log before running. Available for 30 days.'))
+ const download=node(setup,'a','Windows / Linux / macOS · AMD64 + ARM64 ↗')
+ download.href='https://github.com/sugarisbad/OpenDevOps/actions/runs/52111429124'
+ download.id='runner-download'
+ download.href+='/artifacts/17977031494'
+ node(setup,'a',t('Журнал сборки ↗','Build log ↗')).href='https://github.com/sugarisbad/OpenDevOps/actions/runs/52111429124/job/161135116459'
+ node(setup,'pre',`ZIP SHA-256 · 52efec3f933e8febc4fe4d1a860213a76e1ccce2a51f5e00d13ebc3bac6267c6
+299c1c5c8c5cfdb0d45d21cc1a451104b4adf240fa3b249fd77d14be3f05d02c  od-runner-darwin-amd64
+3eb54398071e4872214cb8a18a246afba4698c518c01758926f28015e8b3a229  od-runner-darwin-arm64
+de792ffd7bd642094b6fea89e6d1bddc2030439d21fc26dac16c4a52797ca6b7  od-runner-linux-amd64
+f8eb9c2ecc6097c0ca67fa837c74c3c08df7ab3e50e9dab3c539fa19da5b8b46  od-runner-linux-arm64
+6a7c01e870beca324b589c36f7b99e2ba1b4f6cdc6e5eb6f0446d2fea9589277  od-runner-windows-amd64.exe
+fd12bd2cb4d66085be081de8d3611f7fe12515c49b808ef07d5dd6139f5d4cb8  od-runner-windows-arm64.exe`)
+ node(setup,'pre','SOURCE · e0e4ea30b76d27fe4ab2b4dcfeca0728fadfda9f\nWindows · Get-FileHash .\\od-runner-windows-amd64.exe -Algorithm SHA256\nLinux · sha256sum -c SHA256SUMS\nmacOS · shasum -a 256 -c SHA256SUMS')
+ node(setup,'p',t('Выберите файл своей архитектуры, переименуйте в od-runner (.exe для Windows). В Linux/macOS выполните chmod +x ./od-runner. Используйте системное хранилище ключей.','Select your architecture, rename to od-runner (.exe on Windows). On Linux/macOS run chmod +x ./od-runner. Use your OS keyring.'))
+ node(control,'pre','./od-runner enroll\n./od-runner run')
+ const watch=node(control,'details')
+ node(watch,'summary',t('2. Свои цели Kubernetes · только чтение','2. Your Kubernetes targets · read only'))
+ node(watch,'p',t('Остановите run. Укажите текущий контекст, точный HTTPS IPv4 и до восьми целей. Пример для локального стенда. Используйте доверенный kubeconfig с отдельным сертификатом и правом get на эти Deployment. Не сохраняйте и не отправляйте вывод kubectl.','Stop run. Set the current context, exact HTTPS IPv4 and up to eight targets. Local lab example. Use a trusted kubeconfig with a dedicated certificate and get on these Deployments. Never store or share kubectl output.'))
+ node(watch,'pre','kubectl config view --minify --flatten --raw -o json | ./od-runner watch kind-odlab https://127.0.0.1:6443 shop=team-a/storefront')
+ node(watch,'p',t('Локально проверяется UID. На сервер уходят псевдоним и временный отпечаток, после согласования — только счётчики или статус отказа. Назначьте проверяющего, обновите через 20 секунд. После перезапуска нужен новый план.','UID stays local. Only alias and temporary fingerprint are advertised. Approved checks return counts or failure status. Assign an approver and refresh after 20 seconds. Restart requires a new plan.'))
  node(control,'p',t('Для проверки памяти в Linux укажите run --memory. Сверьте ID проекта и открытый ключ из терминала перед согласованием.','For memory checks on Linux use run --memory. Verify the project ID and public key from the terminal before approving.'))
  node(control,'pre',project)
  const guide=node(control,'details')
@@ -323,7 +349,17 @@ function devices(){
     if(r.reviewer&&!confirm(t('Сбросить текущий план?','Reset current plan?')))return
     await api('assign',{project,reviewer:actor.value.trim()});await refresh()
    },'','assign')
-   if(r.reviewer&&!['approved','planned','running'].includes(r.job.State)){
+   if(r.job.Targets?.length){
+    const fresh=Date.now()/1000-r.job.Advertised<60
+    node(b,'h2',fresh?t('Цели на устройстве','Device targets'):t('Нет свежей связи','Contact stale'))
+    for(const x of r.job.Targets){
+     node(b,'p','Deployment · '+x.Alias)
+     node(b,'pre',x.ID)
+     if(fresh&&r.reviewer&&!['approved','planned','running'].includes(r.job.State))
+      action(b,t('Запросить проверку ','Request check ')+x.Alias,async()=>{await api('plan',{project,kind:'watch-deployment',digest:x.ID});await refresh()},'primary','watch-'+x.Alias)
+    }
+   }
+   if((!r.job.Targets?.length||Date.now()/1000-r.job.Advertised>=60)&&r.reviewer&&!['approved','planned','running'].includes(r.job.State)){
     const k=field(b,t('Новая проверка','New check'),'select','device-kind')
     for(const key in title)k.add(new Option(title[key],key))
     const panel=node(b,'div')

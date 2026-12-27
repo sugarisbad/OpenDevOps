@@ -296,6 +296,10 @@ func fixtureCollector(s *httptest.Server, mail string, stop chan struct{}) {
 				os.WriteFile(mail+".joined", nil, 0600)
 				continue
 			}
+			if _, err := os.Stat(mail + ".watch"); err == nil {
+				runner.Targets = []agentwire.Target{{Alias: "shop", ID: strings.Repeat("3", 64)}}
+				runner.Probe = func(context.Context, agentwire.Target) string { return "desired=1 updated=1 ready=1 available=1" }
+			}
 			done, e := runner.Once(context.Background(), false)
 			if e != nil {
 				return

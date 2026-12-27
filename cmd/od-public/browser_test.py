@@ -123,7 +123,13 @@ with sync_playwright() as pw:
             assert page.locator('#input-hash').is_visible()
             page.select_option('#device-kind','platform')
             assert not page.locator('#input-hash').is_visible()
-            click('plan')
+            assert page.locator('#runner-download').count()==1
+            Path(mail+'.watch').touch()
+            for _ in range(10):
+                page.wait_for_timeout(600)
+                click('device')
+                if page.locator('#watch-shop').count():break
+            click('watch-shop')
             page.locator('article h3').wait_for()
             reviewer.on('dialog',lambda dialog:dialog.accept())
             reviewer.click('#history')
@@ -137,6 +143,7 @@ with sync_playwright() as pw:
                 page.wait_for_timeout(100)
             click('device')
             page.get_by_text('reported',exact=False).first.wait_for()
+            page.get_by_text('desired=1 updated=1 ready=1 available=1',exact=False).first.wait_for()
             screen('device')
             click('disconnect')
             page.get_by_text('No active credential').first.wait_for()

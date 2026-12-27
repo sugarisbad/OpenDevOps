@@ -252,3 +252,36 @@ A missing receipt is not a successful rollback.
 Terraform работает со встроенным ресурсом, без загрузки провайдеров,
 с отключённым checkpoint. Сетевая изоляция Windows на уровне ОС не
 гарантируется. Для изоляции на уровне ОС используйте Linux-стенд выше.
+
+## Runner • подключение своих целей / connecting your targets
+
+[ZIP via GitHub sign-in](https://github.com/sugarisbad/OpenDevOps/actions/runs/52111429124/artifacts/17977031494) · [build log](https://github.com/sugarisbad/OpenDevOps/actions/runs/52111429124/job/161135116459). 30 days / 30 дней. Unsigned preview / без подписи издателя. ZIP SHA-256 `52efec3f933e8febc4fe4d1a860213a76e1ccce2a51f5e00d13ebc3bac6267c6`.
+
+```text
+299c1c5c8c5cfdb0d45d21cc1a451104b4adf240fa3b249fd77d14be3f05d02c  od-runner-darwin-amd64
+3eb54398071e4872214cb8a18a246afba4698c518c01758926f28015e8b3a229  od-runner-darwin-arm64
+de792ffd7bd642094b6fea89e6d1bddc2030439d21fc26dac16c4a52797ca6b7  od-runner-linux-amd64
+f8eb9c2ecc6097c0ca67fa837c74c3c08df7ab3e50e9dab3c539fa19da5b8b46  od-runner-linux-arm64
+6a7c01e870beca324b589c36f7b99e2ba1b4f6cdc6e5eb6f0446d2fea9589277  od-runner-windows-amd64.exe
+fd12bd2cb4d66085be081de8d3611f7fe12515c49b808ef07d5dd6139f5d4cb8  od-runner-windows-arm64.exe
+```
+
+Сверьте ZIP и нужный файл до запуска. Verify both before running. Windows PowerShell: `Get-FileHash .\od-runner-windows-amd64.exe -Algorithm SHA256`. Linux: `sha256sum -c SHA256SUMS`. macOS: `shasum -a 256 -c SHA256SUMS`. Rename the matching binary to od-runner (.exe on Windows), chmod +x on Unix. Не отключайте Gatekeeper или SmartScreen. If blocked or expired, build locally with the Go toolchain from go.mod in a fresh directory:
+
+```sh
+git clone https://github.com/sugarisbad/OpenDevOps.git od-runner-src
+cd od-runner-src
+git checkout --detach e0e4ea30b76d27fe4ab2b4dcfeca0728fadfda9f
+go build -mod=readonly -trimpath -buildvcs=false -ldflags "-s -w" ./cmd/od-runner
+```
+
+Выберите проект → исполнители → получите код привязки → введите его в терминале после enroll. Нужен системный keyring, в Linux сессия Secret Service. Назначьте второго пользователя по ID. Проверяйте ключ и отпечаток с владельцем по отдельному каналу. Используйте один процесс на привязку. Choose a project, pair with the code via enroll using the OS keyring, assign another account as reviewer. Verify key and target fingerprint independently. Stop other polling before watch.
+
+```sh
+./od-runner enroll
+kubectl config view --minify --flatten --raw -o json | ./od-runner watch kind-odlab https://127.0.0.1:6443 shop=team-a/storefront api=team-b/orders
+```
+
+Замените контекст, адрес и цели на свои. Только доверенный локальный kubeconfig с CA и клиентским сертификатом, отдельный RBAC get по resourceNames на конкретные Deployment. Вывод kubectl содержит ключ, направляйте только прямо в runner. Не используйте tee, журналы или общий терминал. Восемь целей максимум. Обновите статус через 20 секунд, запросите проверку, согласуйте со второй учётной записи, обновите результат. Для отзыва отключите устройство и выполните `./od-runner forget`.
+
+Replace all values locally. One current context, exact HTTPS IPv4, inline mTLS only. Never log the pipe. Use a dedicated read-only identity restricted by namespace and resourceNames. The initial local GET pins each UID. No dynamic auth plugins, redirects, proxy or remote arguments. Only aliases and session fingerprints are advertised. Refresh after 20s, request the named check, approve independently and refresh. Each approved GET reports only four replica counts, unavailable or identity-changed. Re-plan after restart or stale inventory (60s). Revoke in the console before forget. Hardware and cluster identity remain operator assertions. No Helm access via watch, no production mutations. Existing LAB handoffs remain separate. Russian hosted adapters remain contract previews.
