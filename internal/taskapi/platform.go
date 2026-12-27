@@ -122,7 +122,7 @@ func (p *passwords) history(ctx context.Context, a *account, v *investigationVie
 func (s *Server) persistOperation(a *account, op string, status int) bool {
 	b := a.p
 	actors := []*account{a}
-	if status == 200 && (op == "approve" || op == "claim") {
+	if status == 200 && (op == "approve" || op == "claim" || op == "lab-take") {
 		if len(b.events) == 0 {
 			s.passwords.failed = true
 			return false

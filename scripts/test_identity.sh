@@ -23,6 +23,7 @@ keeper=$(openssl rand -hex 24)
 echo "::add-mask::$keeper"
 admin psql -p 55432 -v ON_ERROR_STOP=1 <<<"CREATE ROLE odkeeper LOGIN PASSWORD '$keeper';"
 admin psql -p 55432 -d identity -v environment=test -v runtime=odapp -v custodian=odkeeper < scripts/002_platform.sql
+admin psql -p 55432 -d identity -v runtime=odapp < scripts/003_access.sql
 export OD_TEST_DB="postgres://odapp:$pw@localhost:55432/identity?sslmode=verify-full" PGSSLROOTCERT="$d/crt"
 go test -race ./internal/taskapi -count=1 -run '^TestIdentityPG$' -v
 umask 077

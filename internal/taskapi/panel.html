@@ -18,6 +18,11 @@
 <p role="status" id="status"></p>
 <section hidden id="session">
 <div class="rail"><h2 id="scope"></h2><span id="lifetime"></span><button hidden id="endAll"></button><button id="reload"></button><button id="disconnect"></button></div>
+<section id="access" hidden><h2 id="boundary"></h2><button id="suspend"></button>
+<label>Email<input id="inviteMail" type="email" autocomplete="off"></label>
+<button id="invite"></button><p id="ack" role="status"></p><div id="roster"></div></section>
+<button id="migrate" hidden></button>
+<section id="laboratory" hidden><label><span id="labTitle"></span><input id="labFile" type="file" accept=".json"></label><button id="propose"></button></section>
 <div class="desk">
 <nav id="sections">
 <button id="inspect" hidden></button><button id="sre" hidden></button>

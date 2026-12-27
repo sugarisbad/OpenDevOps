@@ -9,6 +9,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/session"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -139,7 +141,7 @@ func TestIdentityPG(t *testing.T) {
 	if len(links) != 0 {
 		t.Fatal("uninvited mail")
 	}
-	admin("INSERT INTO od.invites SELECT x,now()+interval '1 day' FROM unnest(ARRAY['a@example.invalid','operator@example.invalid','review@example.invalid']) AS x")
+	admin("INSERT INTO od.invites SELECT x,now()+interval '1 day' FROM unnest(ARRAY['a@example.invalid','admin@example.invalid']) AS x")
 	send("register", "", "", 202)
 	first := token()
 	send("login", pass, "", 403)
@@ -242,11 +244,8 @@ func TestIdentityPG(t *testing.T) {
 			case <-time.After(12 * time.Second):
 				t.Fatal("missing local email")
 			}
-		case "en":
-			admin("UPDATE od.users SET membership='operator',allowed=true WHERE email='operator@example.invalid'")
-			fmt.Fprintln(stdin, "ok")
-		case "ru":
-			admin("UPDATE od.users SET membership='approver',allowed=true WHERE email='review@example.invalid'")
+		case "bootstrap":
+			admin("UPDATE od.users SET membership='admin',allowed=true WHERE email='admin@example.invalid'")
 			fmt.Fprintln(stdin, "ok")
 		case "pass":
 			passed = true
@@ -281,6 +280,45 @@ func TestIdentityPG(t *testing.T) {
 	if e != nil || len(h.Records) != 4 || !h.Records[0].Stale {
 		t.Fatal("memory")
 	}
+	a.role = "operator"
+	p.Memory = true
+	p.Legacy = map[string]string{a.principal: "former"}
+	dir := t.TempDir()
+	t.Setenv("OPENDEVOPS_MEMORY_DIR", dir)
+	t.Setenv("OPENDEVOPS_MEMORY_TENANT", "local")
+	t.Setenv("OPENDEVOPS_MEMORY_ENV", "test")
+	t.Setenv("OPENDEVOPS_MEMORY_KEY", randomID()+randomID())
+	legacy, err := session.OpenIncidents("demo", "former")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = legacy.SaveIncident(analysis.Investigation{State: "clarify"}); err != nil {
+		t.Fatal(err)
+	}
+	preview, ok := p.importRecords(t.Context(), &a, nil)
+	if !ok || preview.(map[string]any)["count"] != 1 {
+		t.Fatal("preview")
+	}
+	if _, ok = p.importRecords(t.Context(), &a, []string{"stale"}); ok {
+		t.Fatal("stale")
+	}
+	if _, ok = p.importRecords(t.Context(), &a, []string{preview.(map[string]any)["binding"].(string)}); !ok {
+		t.Fatal("import")
+	}
+	preview, ok = p.importRecords(t.Context(), &a, nil)
+	if !ok || preview.(map[string]any)["count"] != 0 {
+		t.Fatal("duplicate")
+	}
+	t.Setenv("OPENDEVOPS_MEMORY_ENV", "wrong")
+	if _, ok = p.importRecords(t.Context(), &a, nil); ok {
+		t.Fatal("scope")
+	}
+	t.Setenv("OPENDEVOPS_MEMORY_ENV", "test")
+	t.Setenv("OPENDEVOPS_MEMORY_KEY", randomID()+randomID())
+	if _, ok = p.importRecords(t.Context(), &a, nil); ok {
+		t.Fatal("bad HMAC")
+	}
+	t.Log("PASS import preview, stale, idempotency, scope and HMAC")
 	a.principal = "wrong"
 	if _, e = p.history(t.Context(), &a, nil); e == nil {
 		t.Fatal("actor crossover")

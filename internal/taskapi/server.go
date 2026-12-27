@@ -258,7 +258,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	now := s.now()
-	if a == nil || (cookie && a.email == "" && s.passwords != nil) || (s.passwords != nil && !cookie && a.role != "runner") || (a.email != "" && (!cookie || parts[3] == "stream")) || s.sso == nil && a.role == "admin" || s.sso != nil && (cookie != browser || !browser && a.role != "runner" || parts[3] == "stream") || a.p != s.projects[parts[2]] || a.role == "runner" && a.p.revoked {
+	if a == nil || (cookie && a.email == "" && s.passwords != nil) || (s.passwords != nil && !cookie && a.role != "runner") || (a.email != "" && (!cookie || parts[3] == "stream")) || s.sso == nil && a.email == "" && a.role == "admin" || s.sso != nil && (cookie != browser || !browser && a.role != "runner" || parts[3] == "stream") || a.p != s.projects[parts[2]] || a.role == "runner" && a.p.revoked {
 		s.mu.Unlock()
 		w.WriteHeader(403)
 		return
@@ -320,7 +320,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if browser {
 		switch parts[3] {
-		case "end-all", "history", "stream", "sre", "investigate", "trace", "incidents", "report", "submit", "cancel", "approve":
+		case "manage", "import", "lab-propose", "end-all", "history", "stream", "sre", "investigate", "trace", "incidents", "report", "submit", "cancel", "approve":
 		default:
 			w.WriteHeader(403)
 			return
@@ -355,7 +355,24 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(403)
 		return
 	}
+	if parts[3] == "manage" || parts[3] == "import" {
+		s.platformOp(w, r, a, parts[3], hash, args)
+		return
+	}
+	if parts[3] == "lab-propose" && browser && (s.passwords == nil || !s.passwords.Lab) {
+		s.mu.Unlock()
+		w.WriteHeader(403)
+		return
+	}
 	if s.passwords != nil {
+		if a.role == "runner" {
+			var active bool
+			if s.passwords.db.QueryRowContext(r.Context(), "SELECT NOT paused FROM od.scope").Scan(&active) != nil || !active {
+				s.mu.Unlock()
+				w.WriteHeader(403)
+				return
+			}
+		}
 		if s.passwords.failed {
 			s.mu.Unlock()
 			w.WriteHeader(503)
@@ -364,7 +381,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if a.email != "" {
 			a.p.names[a.role] = a.principal
 		}
-		if a.p.buildRoot != "" && strings.TrimSpace(string(boundedFile(filepath.Join(a.p.buildRoot, a.p.name), "target"))) != s.passwords.Environment {
+		if a.role != "admin" && a.p.buildRoot != "" && strings.TrimSpace(string(boundedFile(filepath.Join(a.p.buildRoot, a.p.name), "target"))) != s.passwords.Environment {
 			s.mu.Unlock()
 			w.WriteHeader(403)
 			return
@@ -469,6 +486,12 @@ func (s *Server) route(a *account, op string, args []string, nonce string, sessi
 	if len(session) == 1 {
 		auth = session[0]
 	}
+	if a.role == "admin" && s.passwords != nil {
+		if op == "history" && len(args) == 0 {
+			return encode(map[string]any{"role": "admin", "audit": p.events})
+		}
+		return 403, nil
+	}
 	if a.role == "admin" && s.sso != nil {
 		if op == "history" && len(args) == 0 {
 			return encode(map[string]any{"role": "admin", "audit": p.events})
@@ -486,6 +509,8 @@ func (s *Server) route(a *account, op string, args []string, nonce string, sessi
 		return encode(map[string]any{"tasks": p.tasks, "audit": p.events, "review": p.review, "role": a.role,
 			"workspace": map[string]any{
 				"project": p.name,
+				"import":  s.passwords != nil && s.passwords.Memory && s.passwords.Legacy[a.principal] != "" && a.role == "operator",
+				"lab":     s.passwords != nil && s.passwords.Lab && a.role == "operator",
 				"sources": a.role == "operator" && p.buildRoot != "" && !p.revoked,
 				"memory":  a.role == "operator" && a.principal != "" && !p.revoked && (s.passwords == nil || s.passwords.Memory),
 			}})
@@ -506,7 +531,7 @@ func (s *Server) route(a *account, op string, args []string, nonce string, sessi
 		if s.sso != nil {
 			return 403, nil
 		}
-		return s.lab(a, op, args, now)
+		return s.lab(a, op, args, now, auth)
 	case "incidents":
 		if a.role != "operator" || p.revoked || a.principal == "" || len(args) != 0 {
 			return 403, nil

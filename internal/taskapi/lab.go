@@ -110,8 +110,11 @@ func LabPlan(raw []byte, operation, incident string) *LabChange {
 	return v
 }
 
-func (s *Server) lab(a *account, op string, args []string, now time.Time) (int, []byte) {
+func (s *Server) lab(a *account, op string, args []string, now time.Time, argsAuth string) (int, []byte) {
 	p := a.p
+	if s.passwords != nil && !s.passwords.Lab {
+		return 403, nil
+	}
 	if p.revoked || !p.review || p.j == nil || p.name != "demo" || p.names["operator"] == "" || p.names["approver"] == "" || p.names["runner"] == "" {
 		return 403, nil
 	}
@@ -142,6 +145,9 @@ func (s *Server) lab(a *account, op string, args []string, now time.Time) (int, 
 		id := randomID()
 		b, _ := json.Marshal([]any{p.name, id, a.principal, v})
 		t := Task{ID: id, Actor: a.principal, Action: "lab-probe", Lab: v, Input: digest(string(b)), State: "pending", Deadline: now.Add(time.Minute).UTC()}
+		if s.passwords != nil {
+			t.authorizers[0] = argsAuth
+		}
 		p.tasks = append(p.tasks, t)
 		p.record(now, id, a.role, t.State)
 		return encode(t)
@@ -154,7 +160,7 @@ func (s *Server) lab(a *account, op string, args []string, now time.Time) (int, 
 		return 409, nil
 	}
 	if op == "lab-take" {
-		if len(args) != 3 || t.State != "queued" || args[1] != t.Input || args[2] != t.Lab.Snapshot || t.Deadline.Sub(now) < 10*time.Second {
+		if !s.authorizeLease(t) || len(args) != 3 || t.State != "queued" || args[1] != t.Input || args[2] != t.Lab.Snapshot || t.Deadline.Sub(now) < 10*time.Second {
 			return 409, nil
 		}
 		t.State = "leased"

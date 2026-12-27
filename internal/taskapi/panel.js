@@ -217,7 +217,69 @@ function drawCard(){
   }
  }
 }
+let roster
+async function manage(args){
+ const v=version
+ if(args)await post('manage',args)
+ const next=await post('manage',[])
+ if(v!==version)return
+ roster=next
+ drawMembers()
+ $('ack').textContent=args?t('Saved','Сохранено'):''
+}
+function drawMembers(){
+ $('access').hidden=!(passwordMode&&records.role==='admin'&&roster)
+ $('roster').replaceChildren()
+ if($('access').hidden)return
+ $('boundary').textContent=roster.scope
+ $('suspend').textContent=roster.paused?t('Resume access','Возобновить доступ'):t('Pause access','Приостановить доступ')
+ $('invite').textContent=t('Allow registration for 24 hours','Разрешить регистрацию на сутки')
+ for(const m of roster.members){
+ const row=document.createElement('article')
+ row.textContent=m.Email+' · '+m.Actor+' · '+(m.Allowed?m.Role:t('disabled','отключён'))
+ if(m.Role!=='admin'){
+ const roles=document.createElement('select')
+ roles.setAttribute('aria-label',m.Email)
+ for(const [role,label] of [['deny','Отключить'],['viewer','Наблюдатель'],['operator','Оператор'],['approver','Согласующий']])roles.add(new Option(t(role,label),role))
+ roles.value=m.Allowed?m.Role:'deny'
+ const save=document.createElement('button')
+ save.textContent=t('Apply','Применить')
+ save.onclick=()=>{if(confirm(m.Email+' → '+roles.value))perform(()=>manage(['member',m.Actor,roles.value,String(m.Epoch)]))}
+ row.append(roles,save)
+ }
+ $('roster').append(row)
+ }
+}
+$('invite').onclick=()=>perform(async()=>{
+ await manage(['invite',$('inviteMail').value.trim().toLowerCase(),'','0'])
+ $('inviteMail').value=''
+})
+$('suspend').onclick=()=>{if(confirm($('suspend').textContent+' · '+roster.scope+'?'))perform(()=>manage(['scope',roster.scope,roster.paused?'resume':'pause',String(roster.generation)]))}
+$('migrate').onclick=()=>perform(async()=>{
+ const preview=await post('import',[])
+ if(!preview.count){$('status').textContent=t('Nothing to import','Нет новых записей');return}
+ if(confirm(t('Import advisory records','Импортировать архивные записи')+' · '+preview.count+' · '+preview.binding)){
+ const result=await post('import',[preview.binding])
+ $('status').textContent=t('Imported','Импортировано')+' · '+result.count
+ }
+})
+$('propose').onclick=()=>perform(async()=>{
+ const v=version,file=$('labFile').files[0]
+ if(!file||file.size>1024)throw Error()
+ const args=JSON.parse(await file.text())
+ if(v!==version||!Array.isArray(args)||![6,10].includes(args.length)||!args.every(x=>typeof x==='string'))throw Error()
+ if(!confirm(t('Request independent lab review','Запросить независимое согласование на стенде')+' · '+args.join(' / ')))return
+ await post('lab-propose',args)
+ $('labFile').value=''
+ await refresh()
+})
 function workspace(){
+ drawMembers()
+ $('migrate').hidden=!records.workspace?.import
+ $('migrate').textContent=t('Preview memory import','Предпросмотр импорта памяти')
+ $('laboratory').hidden=!records.workspace?.lab
+ $('labTitle').textContent=t('Disposable lab · evidence JSON','Одноразовый стенд · JSON доказательств')
+ $('propose').textContent=t('Request review','На согласование')
  const scope=records.workspace
  const operator=records.role==='operator'
  const sources=operator&&scope?.sources===true
@@ -378,7 +440,7 @@ $('report').onclick=()=>perform(async()=>{
  finally{$('report').disabled=false}
 })
 function render(){
- $('endAll').hidden=!(federation&&records.role==='admin')
+ $('endAll').hidden=!(federation&&!passwordMode&&records.role==='admin')
  drawReport()
  const canSubmit=['operator','advisor','automation-iac'].includes(records.role)
  $('submit').hidden=$('action').hidden=!canSubmit
@@ -482,12 +544,15 @@ async function refresh(){
  if(v!==version)return
  if(next.workspace?.project!==project&&next.role!=='admin'){expire();throw Error()}
  records=next
+ if(passwordMode&&records.role==='admin')await manage()
+ if(v!==version)return
  $('scope').textContent=project+' / '+records.role
  $('identity').hidden=true;$('sso').hidden=true;$('login').hidden=true
  $('session').hidden=false
  render()
 }
 function reset(){
+ roster=null;$('inviteMail').value='';$('ack').textContent='';$('boundary').textContent='';$('labFile').value=''
  card=null;pendingOnly=false;navigate('')
  $('action').selectedIndex=0
  clearInterval(heartbeat);clearTimeout(expiry);deadline=null

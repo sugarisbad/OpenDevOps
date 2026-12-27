@@ -11,7 +11,14 @@ const input=createInterface({input:process.stdin})[Symbol.asyncIterator]()
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 const profiles=[]
 let stage="start"
+let manager
 async function browser(lang,email){
+ if(manager){
+ stage="invite"
+ await manager.run("document.getElementById('ack').textContent='';document.getElementById('inviteMail').value='"+email+"'")
+ await manager.click("invite")
+ await manager.wait("document.getElementById('ack').textContent.length>0")
+ }
  const profile=await mkdtemp(join(tmpdir(),"od-identity-"))
  const proc=spawn("google-chrome",["--headless=new","--disable-background-networking","--no-first-run","--user-data-dir="+profile,"--ignore-certificate-errors-spki-list="+spki,"--remote-debugging-port=0","about:blank"],{stdio:"ignore"})
  profiles.push({proc,profile})
@@ -53,8 +60,18 @@ async function browser(lang,email){
  await wait("document.getElementById('pw')?.autocomplete==='current-password'&&!document.getElementById('identity').hidden")
  await ready()
  if(action==="register"){
- console.log(lang)
+ if(!manager){
+ console.log("bootstrap")
  if((await input.next()).value!=="ok")throw Error()
+ }else{
+ stage="membership"
+ await manager.click("reload")
+ const find="[...document.querySelectorAll('#roster article')].find(x=>x.textContent.includes('"+email+"'))"
+ await manager.wait("!!"+find)
+ const role=lang==="en"?"operator":"approver"
+ await manager.run("window.confirm=()=>true;document.getElementById('ack').textContent='';var row="+find+";row.querySelector('select').value='"+role+"';row.querySelector('button').click()")
+ await manager.wait("document.getElementById('ack').textContent.length>0")
+ }
  }
  stage=lang+" login"
  await run("document.getElementById('pw').value='"+pw+"'")
@@ -66,6 +83,8 @@ async function browser(lang,email){
  return {wait,run,click,enroll}
 }
 try{
+ manager=await browser("en","admin@example.invalid")
+ await manager.wait("!document.getElementById('access').hidden")
  const op=await browser("en","operator@example.invalid")
  stage="submit"
  const body='["DEV001","DEV002"]'

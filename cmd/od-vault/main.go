@@ -90,7 +90,7 @@ func run(args []string, in io.Reader) bool {
 	}
 	defer tx.Rollback()
 	var ok bool
-	if tx.QueryRowContext(ctx, "SELECT version=2 AND tenant=$1 AND project=$2 AND environment=$3 AND NOT has_table_privilege('od.users','SELECT') FROM od.scope", scope[0], scope[1], scope[2]).Scan(&ok) != nil || !ok {
+	if tx.QueryRowContext(ctx, "SELECT version=3 AND tenant=$1 AND project=$2 AND environment=$3 AND NOT has_table_privilege('od.users','SELECT') FROM od.scope", scope[0], scope[1], scope[2]).Scan(&ok) != nil || !ok {
 		return false
 	}
 	aad := []byte("od-v1/" + strings.Join(args[1:5], "/"))

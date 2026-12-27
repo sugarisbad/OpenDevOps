@@ -31,6 +31,8 @@ type passwords struct {
 	roots                                                 *x509.CertPool
 	Environment                                           string
 	Memory                                                bool
+	Legacy                                                map[string]string
+	Lab                                                   bool
 	rev                                                   int64
 	failed                                                bool
 	Tenant, Project, Database, SMTP, From, User, Password string
@@ -80,7 +82,7 @@ func (s *Server) enablePasswords(path string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	var ok bool
-	if p.db.QueryRowContext(ctx, "SELECT version=2 AND environment=$3 AND NOT has_table_privilege('od.secrets','SELECT') AND NOT has_column_privilege('od.users','membership','UPDATE') AND NOT has_column_privilege('od.users','membership','INSERT') AND tenant=$1 AND project=$2 AND NOT has_column_privilege('od.users','allowed','UPDATE') AND NOT has_column_privilege('od.users','allowed','INSERT') FROM od.scope", p.Tenant, p.Project, p.Environment).Scan(&ok) != nil || !ok || !projectName.MatchString(p.Environment) {
+	if p.db.QueryRowContext(ctx, "SELECT version=3 AND environment=$3 AND NOT has_table_privilege('od.secrets','SELECT') AND NOT has_column_privilege('od.users','membership','UPDATE') AND NOT has_column_privilege('od.users','membership','INSERT') AND tenant=$1 AND project=$2 AND NOT has_column_privilege('od.users','allowed','UPDATE') AND NOT has_column_privilege('od.users','allowed','INSERT') FROM od.scope", p.Tenant, p.Project, p.Environment).Scan(&ok) != nil || !ok || !projectName.MatchString(p.Environment) {
 		p.db.Close()
 		return invalid
 	}
@@ -88,6 +90,18 @@ func (s *Server) enablePasswords(path string) error {
 	b := s.projects[p.Project]
 	b.review = true
 	b.names["approver"] = "membership"
+	if p.Lab && (p.Project != "demo" || p.Environment != "test" || p.Tenant != "local" || b.j == nil || b.names["runner"] == "") {
+		p.db.Close()
+		return invalid
+	}
+	seen := map[string]bool{}
+	for actor, source := range p.Legacy {
+		if !projectName.MatchString(actor) || !projectName.MatchString(source) || seen[source] {
+			p.db.Close()
+			return invalid
+		}
+		seen[source] = true
+	}
 	if !p.load(ctx, b) {
 		p.db.Close()
 		return invalid
@@ -183,7 +197,7 @@ func (p *passwords) valid(a *account) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	var ok bool
-	return p.db.QueryRowContext(ctx, "SELECT allowed AND epoch=$2 AND actor=$3 AND membership=$4 FROM od.users WHERE email=$1", a.email, a.epoch, a.principal, a.role).Scan(&ok) == nil && ok
+	return p.db.QueryRowContext(ctx, "SELECT allowed AND epoch=$2 AND actor=$3 AND membership=$4 AND (membership='admin' OR NOT (SELECT paused FROM od.scope)) FROM od.users WHERE email=$1", a.email, a.epoch, a.principal, a.role).Scan(&ok) == nil && ok
 }
 func (s *Server) passwordRequest(w http.ResponseWriter, r *http.Request) {
 	p := s.passwords
@@ -256,7 +270,7 @@ func (s *Server) passwordRequest(w http.ResponseWriter, r *http.Request) {
 		var role, actor string
 		var allowed bool
 		e := p.db.QueryRowContext(ctx, "SELECT salt,verifier,epoch,allowed,membership,actor FROM od.users WHERE email=$1", v.Email).Scan(&salt, &check, &epoch, &allowed, &role, &actor)
-		if subtle.ConstantTimeCompare(derive(v.Password, salt), check) != 1 || e != nil || !allowed || !projectName.MatchString(actor) || (role != "viewer" && role != "operator" && role != "approver") {
+		if subtle.ConstantTimeCompare(derive(v.Password, salt), check) != 1 || e != nil || !allowed || !projectName.MatchString(actor) || (role != "viewer" && role != "operator" && role != "approver" && role != "admin") {
 			w.WriteHeader(403)
 			return
 		}

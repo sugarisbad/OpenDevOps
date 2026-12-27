@@ -67,7 +67,8 @@ func (m IncidentMemory) mac(data []byte) []byte {
 	h.Write(data)
 	return h.Sum(nil)
 }
-func (m IncidentMemory) History() (IncidentHistory, error) { return m.transact(nil) }
+func (m IncidentMemory) ReadForImport() (IncidentHistory, error) { return m.transact(nil, true) }
+func (m IncidentMemory) History() (IncidentHistory, error)       { return m.transact(nil) }
 func (m IncidentMemory) SaveIncident(r analysis.Investigation) (IncidentHistory, error) {
 	if r.State != "persistent" && r.State != "clarify" {
 		return IncidentHistory{}, errMemory
@@ -110,7 +111,7 @@ func (m IncidentMemory) Update(id, outcome string) (IncidentHistory, error) {
 // must not make every goroutine race to create the same directory.
 var incidentStripes [256]sync.Mutex
 
-func (m IncidentMemory) transact(change func(*IncidentHistory, int64) error) (IncidentHistory, error) {
+func (m IncidentMemory) transact(change func(*IncidentHistory, int64) error, preview ...bool) (IncidentHistory, error) {
 	var bad IncidentHistory
 	if len(m.key) != 32 {
 		return bad, errMemory
@@ -181,7 +182,7 @@ func (m IncidentMemory) transact(change func(*IncidentHistory, int64) error) (In
 			r.Stale = now-r.At >= 86400
 			h.Records = append(h.Records, r)
 		}
-	} else if !os.IsNotExist(err) {
+	} else if len(preview) > 0 || !os.IsNotExist(err) {
 		return bad, errMemory
 	}
 	if change != nil && change(&h, now) != nil {
@@ -192,7 +193,7 @@ func (m IncidentMemory) transact(change func(*IncidentHistory, int64) error) (In
 			return bad, errMemory
 		}
 	}
-	if dirty {
+	if dirty && len(preview) == 0 {
 		data, e := json.Marshal(h)
 		if e != nil {
 			return bad, errMemory
