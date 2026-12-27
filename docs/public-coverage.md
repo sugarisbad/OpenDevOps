@@ -124,3 +124,43 @@ The IaC approval and rollback test uses the separate 3.1 broker with simulated
 operator and approver accounts, a real saved plan and local state. It does
 not constitute human consent or prove public write access. Never expose the
 test broker. Public devices remain read-only.
+
+## Disposable broker handoff / Передача лабораторного плана
+
+Only the local Terraform and OpenTofu 3.1 fixture is supported. It changes
+the input of terraform_data.probe from 8081 to 8080, then back on a new
+plan. These are stored numbers, not a network service. The public API
+never receives a broker URL, arguments, state, executable or credentials.
+It records the action, SHA-256 of the normalized LabChange, project,
+actor IDs, device, deadlines, and a device-reported state fingerprint.
+The digest binds adapter, operation, scope, resource ID, serial, before
+state, incident, source and saved plan. A receipt is not independent
+attestation. Test accounts in CI simulate the local roles.
+
+1. In a trusted Linux checkout build `go build -o od-runner ./cmd/od-runner`.
+   Pair that device, assign a separate verified approver and stop polling.
+2. Keep the 3.1 broker inside the isolated disposable lab. Use the
+   device-lab workflow's locked tools directory, networkless container
+   and OD_PANEL_REQUIRED=1. The host relay is `python3 scripts/device_bridge.py`.
+   Connect the lab stdout to relay stdin and relay stdout to lab stdin
+   through private pipes. No TTY on the container. Run the relay from a
+   terminal with the keyring available. Never mount the keyring in the lab.
+3. For each OD_REQUEST the host prints a digest on /dev/tty. Check the
+   operation, target, device and project. In Devices select the exact
+   LAB operation and copy that digest. The second account verifies the
+   same digest independently before approval. Then enter the digest and
+   the trusted reviewer's account ID at the local prompt. Local broker
+   checks and a one-use lease are still required. Respond before the
+   local one-minute deadline. Repeat independently for rollback.
+4. If cancelled after dispatch or disconnected, inspect the broker and
+   state before retrying. No automatic retry or rollback. The UI can only
+   show the last signed report and audit metadata.
+
+В режиме LAB кабинет передаёт допуск к одному конкретному локальному
+плану. Для каждой операции требуется отдельный план и согласование.
+Сверьте хеш, проект и устройство локально. После согласования в кабинете
+введите полный хеш и ID согласующего в терминале узла. Локальный брокер
+повторно проверяет состояние и одноразовый допуск. Если ответ потерян,
+проверьте журнал и состояние на узле. Отмена после выдачи допуска не
+останавливает локальное выполнение. Удалённое управление production
+отсутствует. Изменяется только число в изолированном тестовом состоянии.

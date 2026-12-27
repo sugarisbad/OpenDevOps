@@ -355,6 +355,7 @@ func main() {
 		log.Fatal("database unavailable")
 	}
 	db.SetMaxOpenConns(10)
+	db.SetMaxIdleConns(10)
 	var safe bool
 	if db.QueryRow("SELECT NOT rolsuper AND NOT rolbypassrls AND pg_has_role(current_user,'od_web','usage') AND row_security_active('reports') FROM pg_roles WHERE rolname=current_user").Scan(&safe) != nil || !safe {
 		log.Fatal("unsafe database role")

@@ -29,7 +29,8 @@ func TestWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	db.SetMaxOpenConns(10) // Match the deployed connection pool.
+	db.SetMaxOpenConns(10)
+	db.SetMaxIdleConns(10) // Match the deployed connection pool.
 	links := make(chan string, 5)
 	s := &service{db, "", func(_, l string) { links <- strings.Split(l, "#")[1] }, make(chan struct{}, 2)}
 	server := httptest.NewTLSServer(s)
