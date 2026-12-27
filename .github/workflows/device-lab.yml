@@ -39,14 +39,10 @@ jobs:
           sudo python3 -m venv /opt/od-tools
           sudo /opt/od-tools/bin/pip install -q ansible==11.6.0
           sudo install -D -m 755 "$(command -v helm)" /opt/od-tools/bin/helm
+          sudo chmod -R go-w /opt/od-tools
           /opt/od-tools/bin/ansible-playbook --version
           stat -c '%a %n' /opt/od-tools/bin/ansible-playbook
-          if ! ./od-runner collect ansible > /tmp/a.result; then
-            cd "$(mktemp -d)"
-            printf '%s\n' '- hosts: localhost' '  connection: local' '  gather_facts: false' '  tasks:' '    - name: local probe' '      ansible.builtin.ping: {}' > probe.yml
-            env -i HOME="$PWD" LANG=C.UTF-8 LC_ALL=C.UTF-8 PATH=/usr/local/bin:/usr/bin:/bin ANSIBLE_STDOUT_CALLBACK=ansible.posix.json /opt/od-tools/bin/ansible-playbook --check -i localhost, probe.yml >/dev/null
-            exit 1
-          fi
+          ./od-runner collect ansible | tee /tmp/a.result
           grep -F 'tasks=1 failed=0 unreachable=0' /tmp/a.result
       - name: Disposable kind and Helm
         if: always()
