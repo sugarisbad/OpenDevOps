@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 3.1.0
+
+- Self-hosted preview adds PostgreSQL-backed projects, invitations, email confirmation, role checks, investigation memory and audit history.
+- Operators can review scoped evidence, SRE snapshots, release trace and lab-only changes with independent approval and rollback.
+- Model review is optional. Rules remain the default. The public RU/EN console stays offline WASM.
+- Single active broker. External SMTP, corporate SSO and hosted clouds require independent qualification. No production execution or automatic database downgrade.
+- The Go module remains /v3. Keep a separate verified backup before enabling the new platform.
+
 ## 3.0.0
 
 - Go module path changes to /v3. See [migration](docs/migration.md) for source installation and rollback.

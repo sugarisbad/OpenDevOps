@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory() as work:
     shutil.unpack_archive(root/"old.zip",source)
     for folder in (source,Path.cwd()):
         subprocess.run(["go","build","-mod=readonly","-trimpath","-o",str(cli), "./cmd/opendevops"],cwd=folder,check=True)
-        assert subprocess.check_output([cli,"version"],cwd=root).strip()==b"opendevops 3.0.0"
+        assert subprocess.check_output([cli,"version"],cwd=root).strip()==(b"opendevops 3.0.0" if folder==source else b"opendevops 3.1.0")
         if folder==source:
             shutil.copy2(cli,root/"previous")
         else:

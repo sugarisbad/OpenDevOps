@@ -31,7 +31,7 @@ root.innerHTML = `<nav aria-label="${l('Консоль','Console')}">
   <div class="group">${l('Инструменты','Tools')}</div>
   ${paths.map((path,i)=>'<a href="'+base+path+'">'+labels[i]+' ↗</a>').join('')}
 </nav><div class="desk">
-  <div class="rail"><span>OpenDevOps / v3.0.0</span><span id="signal" role="status"></span></div>
+  <div class="rail"><span>OpenDevOps / v3.1.0</span><span id="signal" role="status"></span></div>
   <div class="modes"><a href="#investigate">${l('Браузер','Browser')}</a> / <a href="#setup">Native CLI · Self-hosted ↗</a></div>
   <div id="view"></div></div>`
 const view = by('view')
@@ -221,7 +221,7 @@ function directory(){
 function setup(){
   view.innerHTML+=`<section><h3>Offline · WASM</h3><p>${l('После загрузки движка отключите сеть и анализируйте очищенные снимки. Нет shell, SSH или подключения к API.','Once the engine loads, disconnect and analyze sanitized snapshots. No shell, SSH or API connections.')}</p><a href="${base}cli/">CLI · WASM →</a></section>
   <section><h3>Native CLI</h3><p>${l('Скачайте бинарник для своей ОС, проверьте SHA256SUMS и запустите локально.','Download the binary for your OS, verify SHA256SUMS and run locally.')}</p><pre>opendevops version
-opendevops agent investigate &lt; incident.log</pre><a href="https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.0.0">GitHub Releases ↗</a></section>
+opendevops agent investigate &lt; incident.log</pre><a href="https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0">GitHub Releases ↗</a></section>
   <section><h3>Self-hosted</h3><p>${l('Создайте закрытый access.txt с проектом, ролями и хешами отдельных токенов по инструкции. Запустите в POSIX-оболочке. Откройте локальный адрес и войдите как оператор. Не вводите ключи на этом сайте.','Create a private access.txt with project, roles and separate token hashes per the guide. Run in a POSIX shell. Open the local URL and sign in as operator. Never enter credentials here.')}</p><pre>opendevops tasks serve &lt; access.txt</pre><a href="${manual}">${l('Инструкция по настройке','Configuration guide')} ↗</a></section>`
 }
 let current=''

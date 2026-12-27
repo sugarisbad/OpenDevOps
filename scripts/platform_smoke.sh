@@ -21,6 +21,26 @@ probe(){
 }
 probe healthz
 probe readyz
+mkdir -m 700 "$OD_HOME/proxy"
+cat > "$OD_HOME/proxy/nginx.conf" <<'NGINX'
+load_module /usr/lib/nginx/modules/ngx_stream_module.so;
+pid /tmp/nginx.pid;
+error_log stderr;
+events {}
+stream {
+  server {
+    listen unix:/private/tls.sock;
+    proxy_connect_timeout 3s;
+    proxy_timeout 30s;
+    proxy_pass 127.0.0.1:8787;
+  }
+}
+NGINX
+proxy=$(docker run -d --rm --network host --user "$OD_UID:$OD_GID" --cap-drop ALL --read-only --security-opt no-new-privileges --tmpfs /tmp -v "$OD_HOME/proxy:/private" --entrypoint nginx nginx:stable-bookworm -c /private/nginx.conf -g 'daemon off;')
+trap 'docker stop "$proxy" >/dev/null || true; stack --profile dev down' EXIT
+for i in {1..20}; do test -S "$OD_HOME/proxy/tls.sock" && break; sleep .5; done
+test "$(curl -sS --unix-socket "$OD_HOME/proxy/tls.sock" --cacert "$OD_HOME/config/crt" -o /dev/null -w '%{http_code}' https://127.0.0.1:8787/readyz)" = 204
+echo "PASS nginx private stream TLS passthrough"
 python3 - <<'PY'
 import os,json,ssl,http.client,time,secrets,re
 ctx=ssl.create_default_context(cafile=os.environ["OD_HOME"]+"/config/crt")

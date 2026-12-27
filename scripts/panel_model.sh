@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sourced only inside the isolated identity CI job, immediately before Chrome.
-[[ "$RUNNER_ENVIRONMENT" == github-hosted && "$GITHUB_REF" == refs/heads/develop/platform ]]
+[[ "$RUNNER_ENVIRONMENT" == github-hosted && ( "$GITHUB_REF" == refs/heads/develop/platform || "$GITHUB_REF" == refs/heads/main ) ]]
 (
 mkdir "$RUNNER_TEMP/pilot"
 cd "$RUNNER_TEMP/pilot"

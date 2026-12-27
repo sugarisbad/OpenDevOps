@@ -1,4 +1,4 @@
-# OpenDevOps CLI reference · v3.0.0
+# OpenDevOps CLI reference · v3.1.0
 
 **English** · [Русский](manual.ru.md) · [Knowledge base](README.md) · [Feature inventory](features.md) · [How-to guides](how-to.md) · [Chat walkthroughs](workflows.md) · [External tools](tools.md)
 
@@ -29,7 +29,7 @@ In syntax blocks, `UPPERCASE` denotes a value to replace, `[ ]` optional input, 
 
 With no arguments and all three streams connected to a terminal, OpenDevOps starts chat after any first-run setup. With redirection or nonempty `CI`, it prints help instead. The shortcut takes one multiword argument that does not start with `-`. Use `chat "REQUEST"` for a single word, flags or an explicit chat invocation.
 
-See [installation and checksums](how-to.md#install). For Go 1.26+, install with `go install github.com/sugarisbad/OpenDevOps/v3/cmd/opendevops@v3.0.0`. Run commands using `examples/` from the [v3.0.0 checkout](how-to.md#get-the-examples). Use the installed executable for exit codes. The minimal Docker image supports file/stdin analysis; external CLIs are separate installations.
+See [installation and checksums](how-to.md#install). For Go 1.26+, install with `go install github.com/sugarisbad/OpenDevOps/v3/cmd/opendevops@v3.1.0`. Run commands using `examples/` from the [v3.1.0 checkout](how-to.md#get-the-examples). Use the installed executable for exit codes. The minimal Docker image supports file/stdin analysis; external CLIs are separate installations.
 
 ## Confirmation and access
 
@@ -959,6 +959,8 @@ Memory enables per-run opt-in. Export or clear your own advisory history in this
 ## Private Linux Compose installation
 
 Use one dedicated trusted Linux host with Docker Compose v2, Go, Python 3 and OpenSSL. Run from the checkout as a dedicated non-root user. Docker access is privileged. The broker uses host networking, binds 127.0.0.1:8787 and checks the exact Host and Origin. PostgreSQL is published on 127.0.0.1:55436. This local development example uses test mail.
+
+For the release bundle verify SHA256SUMS for both the self-hosted archive and your Linux executable. Extract the archive, copy the executable to its root as opendevops, and skip the go build line.
 
 ```bash
 export OD_HOME="$HOME/.od-private" OD_UID="$(id -u)" OD_GID="$(id -g)"

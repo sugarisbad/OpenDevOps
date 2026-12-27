@@ -18,7 +18,7 @@ import (
 	"github.com/sugarisbad/OpenDevOps/v3/internal/source"
 )
 
-const version = "3.0.0"
+const version = "3.1.0"
 
 const usage = `OpenDevOps — review changes and diagnose deployment failures
 

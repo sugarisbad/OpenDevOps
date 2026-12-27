@@ -70,7 +70,7 @@ def launch(home, first_run):
                     tty.write(PROMPTS[step][1])
                     step += 1
 
-            expected = (b"Describe a read-only investigation", b"Local dialogs:", b"opendevops 3.0.0",
+            expected = (b"Describe a read-only investigation", b"Local dialogs:", b"opendevops 3.1.0",
                         b"https://grafana.example (namespace: default", b"Type yes")
             if proc.wait(timeout=2) != 0 or not entered_chat or not all(text in output for text in expected):
                 raise AssertionError(f"Unexpected CLI output (exit {proc.returncode}): {output!r}")

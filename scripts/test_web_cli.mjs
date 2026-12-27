@@ -39,7 +39,7 @@ try{
  assert.equal(await evaluate("document.documentElement.lang"),"ru")
  async function run(cmd,needle){const baseline=await evaluate("document.querySelectorAll('#transcript pre').length");await evaluate("document.querySelector('#command').value="+JSON.stringify(cmd)+";document.querySelector('#commandForm').requestSubmit();true");await until("document.querySelectorAll('#transcript pre').length>"+(baseline+1)+" && !document.querySelector('#command').disabled");const result=await evaluate("document.querySelector('#transcript pre:last-child').textContent");assert(result.includes(needle),cmd+": "+result)}
  await run("help","OpenDevOps browser CLI");
- await run("version","3.0.0");
+ await run("version","3.1.0");
  await run("demo ci","failed");
  await run("demo terraform","replace");
  await run("demo ansible","failed");

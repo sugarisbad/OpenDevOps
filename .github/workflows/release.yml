@@ -2,7 +2,7 @@ name: Release binaries
 
 on:
   push:
-    branches: [develop/agent, develop/3.0]
+    branches: [main, develop/agent, develop/3.0, develop/platform]
     tags: ['v*.*.*']
   pull_request:
     paths:
@@ -59,7 +59,6 @@ jobs:
           cd dist
           sha256sum opendevops-* > SHA256SUMS
       - name: Rehearse packaging and ephemeral signing
-        if: startsWith(github.ref, 'refs/heads/develop/')
         run: |
           set -euo pipefail
           version="${{ steps.compile.outputs.version }}"
@@ -81,7 +80,17 @@ jobs:
           openssl pkeyutl -sign -rawin -inkey "$lab/test.key" -in "$lab/manifest" -out "$lab/test.sig"
           openssl pkeyutl -verify -rawin -pubin -inkey "$lab/pub" -in "$lab/manifest" -sigfile "$lab/test.sig"
           sha256sum -c "$lab/manifest"
-          mv -- *.deb "$lab/"
+          sha256sum *.deb > SHA256SUMS-deb
+          for bin in opendevops-linux-* opendevops-darwin-*; do
+            tar -czf "$bin.tar.gz" "$bin"
+          done
+          zip -q opendevops-windows-amd64.zip opendevops-windows-amd64.exe
+          cd ..
+          git archive --format=tar.gz --prefix="opendevops-$version/" -o "dist/opendevops-self-hosted-$version.tar.gz" HEAD -- scripts/platform.compose.yml scripts/platform_setup.py scripts/bootstrap_platform.py scripts/00*.sql docs/manual.md docs/manual.ru.md docs/agent-3.md LICENSE
+          go run github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.12.0 mod -json -output dist/modules.cdx.json .
+          cd dist
+          sha256sum opendevops* modules.cdx.json SHA256SUMS-deb > SHA256SUMS
+          sha256sum -c SHA256SUMS
       - name: Validate release reports against the v1 JSON Schema
         run: |
           python3 -m venv "$RUNNER_TEMP/schema"
@@ -116,7 +125,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - name: Test a fresh install and upgrade and rollback to v2.9.0
+      - name: Test a fresh install and upgrade and rollback to v3.0.0
         env:
           VERSION: ${{ needs.build.outputs.version }}
           TARGET: ${{ matrix.target }}

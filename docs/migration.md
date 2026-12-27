@@ -1,4 +1,8 @@
-# 3.0.0 migration
+# 3.1.0 self-hosted preview
+
+Keep v3.0.0 binaries and original state offline. Stop writers and back up the audit journal, memory, configuration and encryption keys separately. Use a new dedicated database for migrations 001–005. The 3.0.0 CLI did not have this platform database. Verify a clean restore before enabling logins. Legacy memory requires a scoped authenticated import. Roll back by stopping 3.1.0 and restoring matching binaries and pre-upgrade files. No automatic database downgrade is provided.
+
+## 3.0.0 migration
 
 The Go module moves to `github.com/sugarisbad/OpenDevOps/v3`. Existing pinned /v2 installs stay on v2. The repository exposes commands and internal packages only. Do not import internal packages. Build from a verified v3.0.0 checkout with Go 1.26+ using `go build -trimpath -o ./opendevops ./cmd/opendevops`. Alternatively run `go install github.com/sugarisbad/OpenDevOps/v3/cmd/opendevops@v3.0.0`. Check `./opendevops version` and use the commit SHA to identify the build.
 

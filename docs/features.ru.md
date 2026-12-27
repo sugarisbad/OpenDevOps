@@ -1,4 +1,4 @@
-# Возможности OpenDevOps v3.0.0
+# Возможности OpenDevOps v3.1.0
 
 [English](features.md) · **Русский** · [База знаний](README.ru.md) · [На главную](../README.ru.md)
 

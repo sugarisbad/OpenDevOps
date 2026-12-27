@@ -2,8 +2,9 @@
 
 > [Переход на 3.0](docs/migration.md) · [Возможности](docs/agent-3.md). Облачные интеграции, корпоративный SSO и рекомендации моделей экспериментальны. Изменения доступны только в одноразовой лаборатории.
 
-> **Выпущена версия v3.0.0.** [Скачать программы и контрольные суммы SHA-256](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.0.0). Подпись издателя отсутствует.
+> **Выпущена версия v3.1.0.** [Скачать программы и контрольные суммы SHA-256](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0). Подпись издателя отсутствует.
 
+> Предварительная версия self-hosted. [Установка Linux Compose](docs/manual.ru.md#закрытая-установка-linux-compose). Один брокер на окружение. Изменения в production отключены.
 <picture>
   <img src="assets/brand/github/readme-banner.png" alt="OpenDevOps. Plan. Diagnose. Verify." width="100%">
 </picture>
@@ -12,7 +13,7 @@
 
 [CLI в браузере](https://app.opsmith.ru/cli/) · [Конструктор проекта](https://app.opsmith.ru/) · [План разработки](docs/agent-plan.md) · [Фирменный стиль](assets/brand/README.md)
 
-[English](README.md) · **Русский** · [База знаний](docs/README.ru.md) · [Справочник CLI](docs/manual.ru.md) · [Скачать v3.0.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.0.0)
+[English](README.md) · **Русский** · [База знаний](docs/README.ru.md) · [Справочник CLI](docs/manual.ru.md) · [Скачать v3.1.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0)
 
 [![CI](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml/badge.svg)](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml)
 [![Лицензия: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
@@ -23,19 +24,19 @@
 
 ## Установка
 
-Скачайте [файл для своей системы и контрольные суммы v3.0.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.0.0). В [инструкции по установке](docs/how-to.ru.md#установка) есть команды для проверки SHA-256. Для готовых программ Go не нужен.
+Скачайте [файл для своей системы и контрольные суммы v3.1.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0). В [инструкции по установке](docs/how-to.ru.md#установка) есть команды для проверки SHA-256. Для готовых программ Go не нужен.
 
 | Платформа | Скачать |
 |---|---|
-| Windows | [x64](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.0.0/opendevops-windows-amd64.exe) |
-| macOS | [Apple silicon](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.0.0/opendevops-darwin-arm64) · [Intel](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.0.0/opendevops-darwin-amd64) |
-| Debian / Ubuntu | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.0.0/opendevops_3.0.0_amd64.deb) · [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.0.0/opendevops_3.0.0_arm64.deb) |
-| Linux без установки пакета | [x86-64](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.0.0/opendevops-linux-amd64) · [ARM64](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.0.0/opendevops-linux-arm64) |
+| Windows | [x64](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.1.0/opendevops-windows-amd64.exe) |
+| macOS | [Apple silicon](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.1.0/opendevops-darwin-arm64) · [Intel](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.1.0/opendevops-darwin-amd64) |
+| Debian / Ubuntu | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.1.0/opendevops_3.1.0_amd64.deb) · [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.1.0/opendevops_3.1.0_arm64.deb) |
+| Linux без установки пакета | [x86-64](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.1.0/opendevops-linux-amd64) · [ARM64](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.1.0/opendevops-linux-arm64) |
 
 Если у вас есть **Go 1.26 или новее** и каталог исполняемых файлов Go добавлен в `PATH`, вместо скачивания выполните:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v3/cmd/opendevops@v3.0.0
+go install github.com/sugarisbad/OpenDevOps/v3/cmd/opendevops@v3.1.0
 ```
 
 Проверьте версию командой `opendevops version`. См. также: [сборка из исходников и запуск в Docker](docs/how-to.ru.md#как-получить-примеры) · [обновление и откат (EN)](docs/migration.md).
@@ -65,7 +66,7 @@ opendevops provision --mode managed --profile lab --folder b1g0123456789abcdef0 
 
 ## Попробовать без подключения к кластеру
 
-Распакуйте [архив с исходниками v3.0.0](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v3.0.0.zip) или откройте свою копию репозитория. В каталоге, где лежит папка [examples/](examples/), выполните:
+Распакуйте [архив с исходниками v3.1.0](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v3.1.0.zip) или откройте свою копию репозитория. В каталоге, где лежит папка [examples/](examples/), выполните:
 
 ```sh
 opendevops plan --snapshots examples/rollout --namespace staging --run "Почему упал деплой?"

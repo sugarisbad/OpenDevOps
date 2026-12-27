@@ -1,6 +1,6 @@
-# OpenDevOps knowledge base · v3.0.0
+# OpenDevOps knowledge base · v3.1.0
 
-**English** · [Русский](README.ru.md) · [Project home](../README.md) · [Downloads](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.0.0)
+**English** · [Русский](README.ru.md) · [Project home](../README.md) · [Downloads](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0)
 
 [Start by task](#start-by-task) · [Setup](#setup) · [Investigations](#investigations) · [Systems](#systems) · [Changes and CI](#changes-and-ci) · [Reference](#reference) · [Project](#project)
 

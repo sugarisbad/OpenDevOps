@@ -2,8 +2,9 @@
 
 > [Migration](docs/migration.md) · [Scope](docs/agent-3.md). Hosted services, corporate SSO and model advice remain preview. Changes are restricted to disposable labs.
 
-> **Released v3.0.0.** [Download binaries and SHA-256 checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.0.0). No publisher signature is provided.
+> **Released v3.1.0.** [Download binaries and SHA-256 checksums](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0). No publisher signature is provided.
 
+> Self-hosted preview. [Private Linux Compose setup](docs/manual.md#private-linux-compose-installation). One broker per scope. Production execution disabled.
 <picture>
   <img src="assets/brand/github/readme-banner.png" alt="OpenDevOps. Plan. Diagnose. Verify." width="100%">
 </picture>
@@ -12,7 +13,7 @@
 
 [Browser CLI](https://app.opsmith.ru/en/cli/) · [Project builder](https://app.opsmith.ru/en/) · [Development roadmap](docs/agent-plan.md) · [Brand assets](assets/brand/README.md)
 
-**English** · [Русский](README.ru.md) · [Knowledge base](docs/README.md) · [CLI reference](docs/manual.md) · [Download v3.0.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.0.0)
+**English** · [Русский](README.ru.md) · [Knowledge base](docs/README.md) · [CLI reference](docs/manual.md) · [Download v3.1.0](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0)
 
 [![CI](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml/badge.svg)](https://github.com/sugarisbad/OpenDevOps/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
@@ -23,7 +24,7 @@ Ask in English or Russian, review the proposed checks, then collect evidence fro
 
 ## Local preview from source
 
-Use Go 1.26+ and Python 3 from the repository root. The published v3.0.0 binaries include the released native commands; this example runs the source checkout.
+Use Go 1.26+ and Python 3 from the repository root. The published v3.1.0 binaries include the released native commands; this example runs the source checkout.
 
 ~~~sh
 go run ./cmd/opendevops ru capabilities
@@ -40,19 +41,19 @@ With the server running, open [Russian](http://127.0.0.1:41873/cli/) or [English
 
 ## Install
 
-Choose a [v3.0.0 download and checksum](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.0.0). The platform guides include SHA-256 verification. No Go installation is needed for these downloads.
+Choose a [v3.1.0 download and checksum](https://github.com/sugarisbad/OpenDevOps/releases/tag/v3.1.0). The platform guides include SHA-256 verification. No Go installation is needed for these downloads.
 
 | Installation guide | Downloads |
 |---|---|
-| [Windows](docs/support.md#windows-amd64) | [x64](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.0.0/opendevops-windows-amd64.exe) |
-| [macOS](docs/support.md#macos) | [Apple silicon](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.0.0/opendevops-darwin-arm64) · [Intel](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.0.0/opendevops-darwin-amd64) |
-| [Debian / Ubuntu](docs/linux.md#debian-and-ubuntu) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.0.0/opendevops_3.0.0_amd64.deb) · [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.0.0/opendevops_3.0.0_arm64.deb) |
-| [Standalone Linux](docs/linux.md#standalone-binary-no-root-required) | [x86-64](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.0.0/opendevops-linux-amd64) · [ARM64](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.0.0/opendevops-linux-arm64) |
+| [Windows](docs/support.md#windows-amd64) | [x64](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.1.0/opendevops-windows-amd64.exe) |
+| [macOS](docs/support.md#macos) | [Apple silicon](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.1.0/opendevops-darwin-arm64) · [Intel](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.1.0/opendevops-darwin-amd64) |
+| [Debian / Ubuntu](docs/linux.md#debian-and-ubuntu) | [amd64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.1.0/opendevops_3.1.0_amd64.deb) · [arm64.deb](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.1.0/opendevops_3.1.0_arm64.deb) |
+| [Standalone Linux](docs/linux.md#standalone-binary-no-root-required) | [x86-64](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.1.0/opendevops-linux-amd64) · [ARM64](https://github.com/sugarisbad/OpenDevOps/releases/download/v3.1.0/opendevops-linux-arm64) |
 
 With **Go 1.26+** and your Go binary directory on `PATH`, you can instead run:
 
 ```sh
-go install github.com/sugarisbad/OpenDevOps/v3/cmd/opendevops@v3.0.0
+go install github.com/sugarisbad/OpenDevOps/v3/cmd/opendevops@v3.1.0
 ```
 
 Check `opendevops version`. See [build from source or run in Docker](docs/how-to.md#get-the-examples) and [upgrade or roll back](docs/migration.md).
@@ -82,7 +83,7 @@ Ask `Set up monitoring` for a test stack with a Grafana dashboard, or `Plan clus
 
 ## Try it offline
 
-Extract the [v3.0.0 source ZIP](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v3.0.0.zip) or use your checkout. In the directory containing [examples/](examples/), run:
+Extract the [v3.1.0 source ZIP](https://github.com/sugarisbad/OpenDevOps/archive/refs/tags/v3.1.0.zip) or use your checkout. In the directory containing [examples/](examples/), run:
 
 ```sh
 opendevops plan --snapshots examples/rollout --namespace staging --run "Why did my deployment fail?"

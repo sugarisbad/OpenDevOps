@@ -24,7 +24,7 @@ jobs:
           go-version-file: go.mod
           cache: false
       - name: Native binary upgrade rehearsal
-        if: github.ref == 'refs/heads/develop/platform'
+        if: (github.ref == 'refs/heads/develop/platform' || github.ref == 'refs/heads/main')
         run: python3 scripts/platform_upgrade.py
       - name: Native ARM64 onboarding
         run: |
@@ -52,7 +52,7 @@ jobs:
           go-version-file: go.mod
           cache: false
       - name: Native binary upgrade rehearsal
-        if: github.ref == 'refs/heads/develop/platform'
+        if: (github.ref == 'refs/heads/develop/platform' || github.ref == 'refs/heads/main')
         shell: bash
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then python scripts/platform_upgrade.py; else python3 scripts/platform_upgrade.py; fi
@@ -74,7 +74,7 @@ jobs:
           if test -f ./opendevops.exe; then py=python; fi
           "$py" scripts/test_task_audit.py "$binary"
       - name: Disposable TLS OIDC and mobile panel
-        if: runner.os == 'Linux' && (github.ref == 'refs/heads/develop/3.0' || github.ref == 'refs/heads/develop/platform') && github.event_name == 'push' && github.event.repository.private == false
+        if: runner.os == 'Linux' && (github.ref == 'refs/heads/develop/3.0' || (github.ref == 'refs/heads/develop/platform' || github.ref == 'refs/heads/main')) && github.event_name == 'push' && github.event.repository.private == false
         timeout-minutes: 2
         run: node scripts/test_oidc.mjs
       - name: Fuzz bounded alert replay
@@ -141,7 +141,7 @@ jobs:
           fetch https://github.com/opentofu/terraform-provider-random/releases/download/v3.7.2/terraform-provider-random_3.7.2_linux_amd64.zip tofu-provider.zip
           chmod 644 ./*.zip ./*.py
           OD_LOCAL_LAB=""
-          if [[ ( "$GITHUB_REF" == refs/heads/develop/3.0 || "$GITHUB_REF" == refs/heads/develop/platform ) && "$GITHUB_EVENT_NAME" == push ]]; then OD_LOCAL_LAB=disposable-only; fi
+          if [[ ( "$GITHUB_REF" == refs/heads/develop/3.0 || ( "$GITHUB_REF" == refs/heads/develop/platform || "$GITHUB_REF" == refs/heads/main ) ) && "$GITHUB_EVENT_NAME" == push ]]; then OD_LOCAL_LAB=disposable-only; fi
           echo "OD_IAC_DIR=$lab" >> "$GITHUB_ENV"
           docker run --rm --network none --read-only --user 65532:65532 --security-opt no-new-privileges \
             --cap-drop ALL --pids-limit 128 --memory 2g --tmpfs /tmp:rw,exec,nosuid,nodev,size=900m \
@@ -294,7 +294,7 @@ jobs:
           grep -q SYNTHETIC_CANARY check.json
           python3 -c 'import json; print(json.dumps(dict(inventory=json.load(open("hosts.json")),check=json.load(open("check.json")))))' | "$binary" ansible-check > report.json
           python3 -c 'import json; raw=open("report.json").read(); r=json.loads(raw); assert "CANARY" not in raw and r["diff_records"]==1 and r["changed"]==1 and not r["blocked"]'
-          if [[ ( "$GITHUB_REF" == refs/heads/develop/3.0 || "$GITHUB_REF" == refs/heads/develop/platform ) && "$GITHUB_EVENT_NAME" == push ]]; then
+          if [[ ( "$GITHUB_REF" == refs/heads/develop/3.0 || ( "$GITHUB_REF" == refs/heads/develop/platform || "$GITHUB_REF" == refs/heads/main ) ) && "$GITHUB_EVENT_NAME" == push ]]; then
             OD_LOCAL_LAB=disposable-only python3 "$GITHUB_WORKSPACE/scripts/test_local_ansible.py" "$binary"
           fi
       - name: Race detector
@@ -307,7 +307,7 @@ jobs:
         run: ./opendevops review --base "$BASE_SHA" --github
 
   regional-userspace:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop/agent'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop/agent' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop/platform')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -343,7 +343,7 @@ jobs:
             '
 
   private-install:
-    if: github.ref == 'refs/heads/develop/platform' && github.event_name == 'push'
+    if: (github.ref == 'refs/heads/develop/platform' || github.ref == 'refs/heads/main') && github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -356,7 +356,7 @@ jobs:
           cache: false
       - run: bash scripts/platform_smoke.sh
   candidate-review:
-    if: (github.ref == 'refs/heads/develop/3.0' || github.ref == 'refs/heads/develop/platform') && github.event_name == 'push'
+    if: (github.ref == 'refs/heads/develop/3.0' || (github.ref == 'refs/heads/develop/platform' || github.ref == 'refs/heads/main')) && github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -378,12 +378,12 @@ jobs:
           cd "$(mktemp -d)"
           go mod init example.org/consumer
           mod=github.com/sugarisbad/OpenDevOps
-          go mod edit -require="$mod/v2@v2.9.0" -replace="$mod/v2=$old" -require="$mod/v3@v3.0.0" -replace="$mod/v3=$GITHUB_WORKSPACE"
+          go mod edit -require="$mod/v2@v2.9.0" -replace="$mod/v2=$old" -require="$mod/v3@v3.1.0" -replace="$mod/v3=$GITHUB_WORKSPACE"
           for v in 2 3; do
             go build -mod=mod -o "cli$v" "$mod/v$v/cmd/opendevops"
           done
           test "$(./cli2 version)" = 'opendevops 2.9.0'
-          test "$(./cli3 version)" = 'opendevops 3.0.0'
+          test "$(./cli3 version)" = 'opendevops 3.1.0'
       - name: CycloneDX module inventory
         run: |
           go run github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.12.0 mod -json -output "$RUNNER_TEMP/modules.cdx.json" .
