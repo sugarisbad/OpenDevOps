@@ -46,6 +46,8 @@ def exercise(root,binary,run,post,wait,env,node,digest):
             post("operator","approve",approval,403)
             post("approver","approve",[job["id"],job["action"],sha(b"altered render"),job["actor"]],409)
             post("approver","approve",approval)
+            import platform_pipe
+            platform_pipe.gate(args)
             take=[job["id"],job["input"],state]
             post("runner","lab-take",take[:2]+[sha(b"drift")],409)
             exact(prepare(port),(source,render))
@@ -64,6 +66,7 @@ def exercise(root,binary,run,post,wait,env,node,digest):
                 raise
             post("runner","lab-finish",[job["id"],ticket["lease"],"verified" if port==8080 else "reverted",after])
             post("runner","lab-take",take,409)
+            platform_pipe.report(after)
             print("PASS",adapter,operation,"revision",newrev,"one-use approval and post-state")
         assert any(r["id"]==incident for r in post("operator","incidents",[])["records"])
 

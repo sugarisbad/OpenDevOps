@@ -22,7 +22,7 @@
 <label>Email<input id="inviteMail" type="email" autocomplete="off"></label>
 <button id="invite"></button><p id="ack" role="status"></p><div id="roster"></div></section>
 <button id="migrate" hidden></button>
-<section id="laboratory" hidden><label><span id="labTitle"></span><input id="labFile" type="file" accept=".json"></label><button id="propose"></button></section>
+<section id="laboratory" hidden><label><span id="labTitle"></span><select id="adapter" aria-label="Adapter"><option value="kubernetes">Kubernetes</option><option value="helm">Helm</option><option value="compose">Compose</option><option value="terraform">Terraform</option><option value="tofu">OpenTofu</option><option value="ansible">Ansible</option><option value="ssh">SSH · read-only</option></select><input id="labFile" type="file" accept=".json"></label><button id="propose"></button></section>
 <div class="desk">
 <nav id="sections">
 <button id="inspect" hidden></button><button id="sre" hidden></button>

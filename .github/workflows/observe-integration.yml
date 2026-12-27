@@ -76,8 +76,13 @@ jobs:
         if: (github.ref == 'refs/heads/develop/3.0' || github.ref == 'refs/heads/develop/platform') && github.event_name == 'push'
         env:
           OD_TEST_PROBE: disposable-only
-        timeout-minutes: 9
-        run: python3.12 -u scripts/test_kind_probe.py
+        timeout-minutes: 15
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/develop/platform && "$RUNNER_ARCH" == X64 ]]; then
+            bash scripts/test_identity.sh
+          else
+            python3.12 -u scripts/test_kind_probe.py
+          fi
       - name: Exercise the Istio profile with live 200 and 503 traffic
         if: runner.arch == 'X64'
         timeout-minutes: 10

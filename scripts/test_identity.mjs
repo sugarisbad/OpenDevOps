@@ -99,11 +99,15 @@ try{
  await rev.wait("document.querySelector('.approve')?.disabled===false")
  await rev.run("document.querySelector('.approve').click()")
  await rev.wait("document.getElementById('tasks').textContent.includes('queued')")
- for(const action of ["repair","rollback"]){
- stage="prepare "+action
- console.log(action)
+ for(;;){
+ stage="request adapter"
+ console.log("next")
  const payload=(await input.next()).value
- if(JSON.parse(payload)[0]!==action)throw Error()
+ if(payload==="done")break
+ const tuple=JSON.parse(payload),action=tuple[0],adapter=tuple[6]||"kubernetes"
+ if(!["kubernetes","helm","compose","terraform","tofu","ansible","ssh"].includes(adapter))throw Error()
+ stage="prepare "+action+" "+adapter
+ await op.run("document.getElementById('adapter').value='"+adapter+"'")
  await op.run(`(()=>{window.confirm=()=>true;const d=new DataTransfer();d.items.add(new File([${JSON.stringify(payload)}],'plan.json'));document.getElementById('labFile').files=d.files})()`)
  await op.click("propose")
  stage="propose "+action
@@ -116,7 +120,7 @@ try{
  console.log("run")
  if((await input.next()).value!=="ok")throw Error()
  await op.click("reload")
- await op.wait("document.querySelector('#tasks article').textContent.includes('"+(action==="repair"?"verified":"reverted")+"')")
+ await op.wait("document.querySelector('#tasks article').textContent.includes('"+(action==="inspect"?"inspected":action==="repair"?"verified":"reverted")+"')")
  }
  await rev.click("disconnect")
  await op.click("disconnect")

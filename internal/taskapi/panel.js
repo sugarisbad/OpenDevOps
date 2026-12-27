@@ -268,6 +268,7 @@ $('propose').onclick=()=>perform(async()=>{
  if(!file||file.size>1024)throw Error()
  const args=JSON.parse(await file.text())
  if(v!==version||!Array.isArray(args)||![6,10].includes(args.length)||!args.every(x=>typeof x==='string'))throw Error()
+ if((args[6]||'kubernetes')!==$('adapter').value)throw Error()
  if(!confirm(t('Request independent lab review','Запросить независимое согласование на стенде')+' · '+args.join(' / ')))return
  await post('lab-propose',args)
  $('labFile').value=''
@@ -492,6 +493,9 @@ function render(){
  info.className='labdiff'
  info.textContent=[t('Disposable lab only','Только одноразовый стенд'),l.operation==='repair'?t('Repair','Исправление'):t('Revert to failed probe','Вернуть неисправную пробу'),l.target,l.path,l.before+' → '+l.after,(local?(l.adapter==='ansible'?t('Lab ID','ID стенда'):'Lineage'):'namespace UID')+' '+l.namespace_uid,'UID '+l.uid,(local?t('Serial','Номер состояния'):'RV')+' '+l.resource_version,t('Snapshot','Снимок')+' '+l.snapshot,t('Incident','Инцидент')+' '+l.incident].join(' / ')
  if(l.adapter)info.textContent+=' / '+[l.adapter,t('Revision','Ревизия')+' '+l.revision,t('Source','Исходник')+' '+l.source,(local?t('Plan / diff','План / изменения'):t('Render','Рендер'))+' '+l.render].join(' / ')
+ if(l.adapter==='ssh')info.textContent=[t('SSH inspection only','Только проверка SSH'),l.target,l.path,l.snapshot,l.source,l.render].join(' / ')
+ if(row.lab_after)info.textContent+=' / '+t('Read-back SHA-256','SHA-256 результата')+' '+row.lab_after
+ if(l.adapter==='ssh'&&row.state==='inspected'&&!row.lab_after)info.textContent+=' / unknown'
  if(row.credential_ref)info.textContent+=' / '+t('Runner credential ID','ID ключа исполнителя')+' '+row.credential_ref
  line.append(info)
  if(row.state==='pending'&&records.role==='approver'){

@@ -13,6 +13,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/sugarisbad/OpenDevOps/v3/internal/taskapi"
 	"io"
 	"net"
 	"net/http"
@@ -45,7 +46,7 @@ func runnerAAD(aad []byte, host string, cert []byte) []byte {
 
 // The executor gets only a short-lived go/no-go response. Neither the
 // long-lived broker credential nor the lease leaves this process.
-func worker(db *sql.DB, key cipher.AEAD, aad []byte, in io.Reader) bool {
+func worker(db *sql.DB, key cipher.AEAD, aad []byte, in io.Reader, dispatch bool) bool {
 	if os.Getenv("OD_LOCAL_LAB") != "disposable-only" {
 		return false
 	}
@@ -63,22 +64,48 @@ func worker(db *sql.DB, key cipher.AEAD, aad []byte, in io.Reader) bool {
 	}
 	client := http.Client{Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS13}, DisableKeepAlives: true}}
 	origin := "https://" + cfg[0]
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 65*time.Second)
 	defer cancel()
-	lines := bufio.NewScanner(io.LimitReader(in, 1024))
+	lines := bufio.NewScanner(io.LimitReader(in, 1200))
 	if !lines.Scan() {
 		return false
 	}
 	fields := strings.Fields(lines.Text())
+	var expected *taskapi.LabChange
+	if dispatch {
+		expected = taskapi.DispatchPlan(lines.Bytes())
+		if expected == nil {
+			return false
+		}
+		plan, _ := json.Marshal(expected)
+		rows, e := db.QueryContext(ctx, "SELECT job,binding FROM od.match_plan($1::jsonb)", string(plan))
+		if e != nil {
+			return false
+		}
+		defer rows.Close()
+		var job, binding string
+		if !rows.Next() || rows.Scan(&job, &binding) != nil || rows.Next() || rows.Err() != nil {
+			return false
+		}
+		kind := expected.Adapter
+		if kind == "" {
+			kind = "kubernetes"
+		}
+		fields = []string{job, binding, expected.Snapshot, kind, expected.Operation}
+	}
 	if len(fields) != 5 || !regexp.MustCompile("^[0-9a-f]{32}$").MatchString(fields[0]) || !regexp.MustCompile("^[0-9a-f]{128}$").MatchString(fields[1]+fields[2]) || len(fields[1]) != 64 {
 		return false
 	}
 	switch fields[3] {
+	case "ssh":
+		if !dispatch || fields[4] != "inspect" {
+			return false
+		}
 	case "kubernetes", "helm", "compose", "terraform", "tofu", "ansible":
 	default:
 		return false
 	}
-	if fields[4] != "repair" && fields[4] != "rollback" {
+	if fields[3] != "ssh" && fields[4] != "repair" && fields[4] != "rollback" {
 		return false
 	}
 	var blob []byte
@@ -123,9 +150,12 @@ func worker(db *sql.DB, key cipher.AEAD, aad []byte, in io.Reader) bool {
 	var t struct {
 		Lease    string
 		Deadline time.Time
-		Change   struct{ Operation, Snapshot, Adapter string }
+		Change   taskapi.LabChange
 	}
 	if !ok || json.Unmarshal(data, &t) != nil || t.Lease == "" || t.Change.Operation != fields[4] || t.Change.Snapshot != fields[2] {
+		return false
+	}
+	if dispatch && t.Change != *expected {
 		return false
 	}
 	if t.Change.Adapter == "" {
@@ -133,6 +163,10 @@ func worker(db *sql.DB, key cipher.AEAD, aad []byte, in io.Reader) bool {
 	}
 	if t.Change.Adapter != fields[3] || time.Until(t.Deadline) < 12*time.Second {
 		return false
+	}
+	wait := 10 * time.Second
+	if dispatch {
+		wait = min(48*time.Second, time.Until(t.Deadline)-4*time.Second)
 	}
 	fmt.Println("authorized")
 	result := make(chan string, 1)
@@ -148,12 +182,15 @@ func worker(db *sql.DB, key cipher.AEAD, aad []byte, in io.Reader) bool {
 	case line := <-result:
 		if regexp.MustCompile("^[a-f0-9]{64}$").MatchString(line) && time.Now().Before(t.Deadline) {
 			finish[2] = "verified"
+			if fields[4] == "inspect" {
+				finish[2] = "inspected"
+			}
 			if fields[4] == "rollback" {
 				finish[2] = "reverted"
 			}
 			finish[3] = line
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(wait):
 	}
 	_, ok = post("lab-finish", finish)
 	return ok && finish[2] != "uncertain"

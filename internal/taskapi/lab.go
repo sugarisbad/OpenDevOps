@@ -42,6 +42,12 @@ func labChange(a []string) *LabChange {
 		}
 		v.Adapter, v.Release, v.Source, v.Render = a[6], a[7], a[8], a[9]
 		switch v.Adapter {
+		case "ssh":
+			if a[0] != "inspect" || a[3] != "1" || a[7] != "1" {
+				return nil
+			}
+			v.Target, v.Path, v.Before, v.After = "ssh/loopback", "service,disk,pressure", 0, 0
+			return v
 		case "helm":
 			v.Target = "od-helm/release/api"
 		case "compose":
@@ -70,6 +76,13 @@ func labChange(a []string) *LabChange {
 }
 
 // LabAdapter projects a fixed CI evidence tuple, without executing any tool.
+func DispatchPlan(raw []byte) *LabChange {
+	var args []string
+	if len(raw) > 1024 || json.Unmarshal(raw, &args) != nil {
+		return nil
+	}
+	return labChange(args)
+}
 func LabAdapter(raw []byte) *LabChange {
 	var a []string
 	if len(raw) > 1024 || json.Unmarshal(raw, &a) != nil || len(a) != 10 {
@@ -124,7 +137,7 @@ func (s *Server) lab(a *account, op string, args []string, now time.Time, argsAu
 			return 403, nil
 		}
 		v := labChange(args)
-		if v == nil {
+		if v == nil || v.Adapter == "ssh" && s.passwords == nil {
 			return 400, nil
 		}
 		var last *Task
@@ -174,7 +187,14 @@ func (s *Server) lab(a *account, op string, args []string, now time.Time, argsAu
 		return 409, nil
 	}
 	switch args[2] {
+	case "inspected":
+		if t.Lab.Adapter != "ssh" || !tokenPattern.MatchString(args[3]) {
+			return 400, nil
+		}
 	case "verified", "reverted":
+		if t.Lab.Adapter == "ssh" {
+			return 400, nil
+		}
 		if !tokenPattern.MatchString(args[3]) || (args[2] == "verified") != (t.Lab.Operation == "repair") {
 			return 400, nil
 		}

@@ -34,6 +34,7 @@ worker=$(openssl rand -hex 24)
 echo "::add-mask::$worker"
 admin psql -p 55432 -v ON_ERROR_STOP=1 <<<"CREATE ROLE odworker LOGIN PASSWORD '$worker';"
 admin psql -p 55432 -d identity -v worker=odworker < scripts/004_worker.sql
+admin psql -p 55432 -d identity -v worker=odworker < scripts/005_dispatch.sql
 echo "postgres://odworker:$worker@localhost:55432/identity?sslmode=verify-full" > "$d/worker"
 python3 -m venv "$d/env"
 "$d/env/bin/pip" install --disable-pip-version-check 'ansible-core==2.18.12'

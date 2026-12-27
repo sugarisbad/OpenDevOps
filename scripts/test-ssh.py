@@ -131,7 +131,17 @@ def exercise(root, user, port, log):
     for label, trust in [("unknown host", ""), ("mismatched host key", mismatch)]:
         plan(label, 2, trust)
         plan(label + " (disk alone)", 2, trust, request="Check disk")
+    import hashlib
+    import uuid
+    import platform_pipe
+    digest = lambda data: hashlib.sha256(data).hexdigest()
+    pin = digest(trusted.encode())
+    platform_pipe.gate(["inspect", str(uuid.uuid4()), str(uuid.uuid4()), "1", pin, uuid.uuid4().hex,
+                        "ssh", "1", digest(REQUEST.encode()), digest(json.dumps(COMMANDS, sort_keys=True).encode())])
+    if digest(f"{address} {(root / 'host.pub').read_text()}".encode()) != pin:
+        raise AssertionError("host changed")
     plan("trusted service, disk and pressure", 0)
+    platform_pipe.report(digest(b"".join((root / k).read_bytes() for k in COMMANDS)))
 
 
 def main():

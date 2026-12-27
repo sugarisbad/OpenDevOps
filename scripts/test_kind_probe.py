@@ -142,6 +142,8 @@ def change(direction,incident):
     approval=[job["id"],job["action"],job["input"],job["actor"]]
     post("operator","approve",approval,403)
     post("approver","approve",approval)
+    import platform_pipe
+    platform_pipe.gate(args)
     assert current()==raw
     wrong=hashlib.sha256(raw+b" ").hexdigest()
     post("runner","lab-take",[job["id"],job["input"],wrong],409)
@@ -197,6 +199,7 @@ def change(direction,incident):
         post("runner","lab-finish",[job["id"],ticket["lease"],"uncertain",""])
         raise
     post("runner","lab-finish",[job["id"],ticket["lease"],"verified" if direction=="repair" else "reverted",hashlib.sha256(after).hexdigest()])
+    platform_pipe.report(hashlib.sha256(after).hexdigest())
     print("PASS independent test roles, conditional patch and single consumption",direction)
 
 

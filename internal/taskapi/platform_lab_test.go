@@ -33,7 +33,7 @@ func disposableRunner(t *testing.T, s *Server, cert *x509.Certificate, secret st
 	write("probe.port", "8081\n")
 	vault := func(op, key string) *exec.Cmd {
 		role := "uri"
-		if op == "lease" {
+		if op == "lease" || op == "dispatch" {
 			role = "worker"
 		}
 		cmd := exec.CommandContext(t.Context(), filepath.Join(d, "vault"), op, "local", "demo", "test", "lab-runner", filepath.Join(d, role), filepath.Join(d, key))
@@ -78,7 +78,29 @@ func disposableRunner(t *testing.T, s *Server, cert *x509.Certificate, secret st
 	var serial int
 	scope, uid := "b973c738-d120-4382-a4a0-73da2b612913", "a96e333d-2045-4904-ba00-d9719e62b67d"
 	incident := randomID()
+	bridge := platformAdapters(t)
+	var external bool
 	return func(step string) string {
+		if step == "next" {
+			if serial == 0 {
+				step = "repair"
+			} else if serial == 1 {
+				step = "rollback"
+			} else {
+				external = true
+				raw := bridge.next()
+				if raw == "done" {
+					if vault("revoke", "old").Run() != nil {
+						t.Fatal("revoke")
+					}
+					return raw
+				}
+				if json.Unmarshal([]byte(raw), &args) != nil {
+					t.Fatal("invalid tuple")
+				}
+				return raw
+			}
+		}
 		if step == "repair" || step == "rollback" {
 			serial++
 			before, after = "8081\n", "8080\n"
@@ -109,9 +131,14 @@ func disposableRunner(t *testing.T, s *Server, cert *x509.Certificate, secret st
 		if job.Lab == nil || *job.Lab != *labChange(args) || job.State != "queued" {
 			t.Fatal("wrong task")
 		}
-		line := strings.Join([]string{job.ID, job.Input, args[4], "ansible", args[0]}, " ") + "\n"
+		lineBytes, _ := json.Marshal(args)
+		line := string(lineBytes) + "\n"
+		kind := job.Lab.Adapter
+		if kind == "" {
+			kind = "kubernetes"
+		}
 		reject := func(key, request string) {
-			cmd := vault("lease", key)
+			cmd := vault("dispatch", key)
 			cmd.Stdin = strings.NewReader(request)
 			out, e := cmd.Output()
 			if e == nil || len(out) != 0 {
@@ -124,7 +151,7 @@ func disposableRunner(t *testing.T, s *Server, cert *x509.Certificate, secret st
 		reject("old", line)
 		write("pin", s.host+" "+filepath.Join(work, "cert"))
 		reject("old", strings.Replace(line, args[4], digest("drift"), 1))
-		c := vault("lease", "old")
+		c := vault("dispatch", "old")
 		in, _ := c.StdinPipe()
 		out, _ := c.StdoutPipe()
 		if c.Start() != nil {
@@ -134,25 +161,31 @@ func disposableRunner(t *testing.T, s *Server, cert *x509.Certificate, secret st
 		if s, e := bufio.NewReader(out).ReadString('\n'); e != nil || s != "authorized\n" {
 			t.Fatal("lease")
 		}
-		if read("probe.port") != before || digest(read("play.yml")) != source || digest(read("plan")) != plan {
-			t.Fatal("drift")
+		var result string
+		if external {
+			result = bridge.run()
+		} else {
+			if read("probe.port") != before || digest(read("play.yml")) != source || digest(read("plan")) != plan {
+				t.Fatal("drift")
+			}
+			if !strings.Contains(execute(false), "changed=1") || read("probe.port") != after {
+				t.Fatal("apply")
+			}
+			result = digest(uid + fmt.Sprint(serial+1) + after)
 		}
-		if !strings.Contains(execute(false), "changed=1") || read("probe.port") != after {
-			t.Fatal("apply")
-		}
-		fmt.Fprintln(in, digest(uid+fmt.Sprint(serial+1)+after))
+		fmt.Fprintln(in, result)
 		in.Close()
 		if c.Wait() != nil {
 			t.Fatal("finish")
 		}
 		reject("old", line)
-		if !strings.Contains(execute(true), "changed=0") {
+		if !external && !strings.Contains(execute(true), "changed=0") {
 			t.Fatal("not idempotent")
 		}
-		if serial == 2 && vault("revoke", "old").Run() != nil {
-			t.Fatal("revoke")
+		if external {
+			fmt.Fprintln(bridge.input, "recorded")
 		}
-		t.Log("PASS Chrome approved Ansible", args[0], "verified local port, replay and wrong-key refusal")
+		t.Log("PASS Chrome dispatch", kind, args[0], "verified read-back, replay, drift, wrong pin and absent key refusal")
 		return "ok"
 	}
 }

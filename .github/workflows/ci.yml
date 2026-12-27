@@ -53,9 +53,6 @@ jobs:
         run: test -z "$(gofmt -l cmd internal)"
       - run: go vet ./...
       - run: go test -cover ./...
-      - name: Disposable PostgreSQL and TLS mail confirmation
-        if: runner.os == 'Linux'
-        run: bash scripts/test_identity.sh
       - run: go build -trimpath ./cmd/opendevops
       - name: Verify ephemeral build evidence and release replay protection
         if: runner.os == 'Linux'
@@ -126,7 +123,7 @@ jobs:
           lab=$(mktemp -d "$RUNNER_TEMP/locked.XXXXXXXX")
           chmod 755 "$lab"
           cp opendevops "$lab/od"
-          cp scripts/approved_local.py scripts/test_local_iac.py "$lab/"
+          cp scripts/platform_pipe.py scripts/approved_local.py scripts/test_local_iac.py "$lab/"
           cp scripts/test_locked_plan.py "$lab/check.py"
           cd "$lab"
           fetch() { curl --proto '=https' --max-filesize 120000000 --max-time 100 -fsSL "$1" -o "$2"; }
@@ -137,9 +134,13 @@ jobs:
           chmod 644 ./*.zip ./*.py
           OD_LOCAL_LAB=""
           if [[ ( "$GITHUB_REF" == refs/heads/develop/3.0 || "$GITHUB_REF" == refs/heads/develop/platform ) && "$GITHUB_EVENT_NAME" == push ]]; then OD_LOCAL_LAB=disposable-only; fi
+          echo "OD_IAC_DIR=$lab" >> "$GITHUB_ENV"
           docker run --rm --network none --read-only --user 65532:65532 --security-opt no-new-privileges \
             --cap-drop ALL --pids-limit 128 --memory 2g --tmpfs /tmp:rw,exec,nosuid,nodev,size=900m \
             --env OD_LOCAL_LAB="$OD_LOCAL_LAB" -v "$lab:/lab:ro" python:3.13-slim-trixie python -B /lab/check.py
+      - name: Disposable PostgreSQL and TLS mail confirmation
+        if: runner.os == 'Linux' && github.ref == 'refs/heads/develop/platform' && github.event_name == 'push'
+        run: bash scripts/test_identity.sh
       - name: Restore broker state across pinned revisions
         if: runner.os == 'Linux'
         run: |

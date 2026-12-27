@@ -236,7 +236,7 @@ func TestIdentityPG(t *testing.T) {
 	defer ts.Close()
 	lab := disposableRunner(t, s, ts.Certificate(), secret)
 	hash := sha256.Sum256(ts.Certificate().RawSubjectPublicKeyInfo)
-	ctx, stop := context.WithTimeout(t.Context(), 90*time.Second)
+	ctx, stop := context.WithTimeout(t.Context(), 8*time.Minute)
 	defer stop()
 	cmd := exec.CommandContext(ctx, "node", "../../scripts/test_identity.mjs", ts.URL, base64.StdEncoding.EncodeToString(hash[:]))
 	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir()}
@@ -259,7 +259,7 @@ func TestIdentityPG(t *testing.T) {
 		case "bootstrap":
 			admin("UPDATE od.users SET membership='admin',allowed=true WHERE email='admin@example.invalid'")
 			fmt.Fprintln(stdin, "ok")
-		case "repair", "rollback", "run":
+		case "next", "run":
 			fmt.Fprintln(stdin, lab(reader.Text()))
 		case "pass":
 			passed = true
@@ -338,7 +338,7 @@ func TestIdentityPG(t *testing.T) {
 		t.Fatal("actor crossover")
 	}
 	restored := &project{}
-	if !p.load(t.Context(), restored) || len(restored.tasks) != 3 || restored.tasks[1].State != "verified" || restored.tasks[2].State != "reverted" || restored.tasks[0].State != "expired" || len(restored.events) < 3 {
+	if !p.load(t.Context(), restored) || len(restored.tasks) < 8 || restored.tasks[1].State != "verified" || restored.tasks[2].State != "reverted" || restored.tasks[0].State != "expired" || len(restored.events) < 3 {
 		t.Fatal("restore")
 	}
 	if _, e := p.db.Exec("UPDATE od.broker SET revision=revision+1"); e != nil || p.commit(t.Context(), restored, nil) || !p.failed {

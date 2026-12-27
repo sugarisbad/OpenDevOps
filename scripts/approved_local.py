@@ -74,6 +74,8 @@ def approved_cycle(binary, work, adapter, scope, identity, read, prepare, check,
             post("operator","approve",approval,403)
             post("approver","approve",approval[:2]+[sha(b"wrong"),approval[3]],409)
             post("approver","approve",approval)
+            import platform_pipe
+            platform_pipe.gate(args)
             take=[task["id"],task["input"],state]
             post("runner","lab-take",take[:2]+[sha(b"drift")],409)
             check(port,source,plan)
@@ -91,6 +93,7 @@ def approved_cycle(binary, work, adapter, scope, identity, read, prepare, check,
                 raise
             post("runner","lab-finish",[task["id"],ticket["lease"],"verified" if port==8080 else "reverted",after])
             post("runner","lab-take",take,409)
+            platform_pipe.report(after)
             print("PASS",adapter,operation,"serial",new_serial,"exact approval and verified state",flush=True)
         result=post("operator","history",[])
         require([t["state"] for t in result["tasks"]]==["verified","reverted"])
