@@ -20,6 +20,7 @@ import (
 	"net/smtp"
 	"os"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -209,7 +210,7 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		submit(ctx, w, tx, q.Token, q.Kind, q.Snapshot)
 		return
-	case "inbox", "device", "pair", "disconnect", "assign", "approve", "cancel", "plan", "issue", "tickets", "revoke", "projects", "create", "logout", "history", "diagnose", "clear":
+	case "advice", "configure", "remember", "forget", "inbox", "device", "pair", "disconnect", "assign", "approve", "cancel", "plan", "issue", "tickets", "revoke", "projects", "create", "logout", "history", "diagnose", "clear":
 		c, err := r.Cookie("__Host-od")
 		if err != nil || !tokenRE.MatchString(c.Value) || tx.QueryRowContext(ctx, "SELECT member FROM sessions WHERE digest=$1 AND expires>now() FOR SHARE", hash(c.Value)).Scan(&id) != nil {
 			deny(401)
@@ -271,6 +272,11 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				deny(403)
 				return
 			}
+		}
+		switch q.Op {
+		case "advice", "configure", "remember", "forget":
+			advice(ctx, w, tx, id, q.Project, q.Op, q.Kind)
+			return
 		}
 		if q.Op == "issue" || q.Op == "tickets" || q.Op == "revoke" {
 			ticketAction(ctx, w, tx, id, q.Project, q.Op, q.Kind)
@@ -356,6 +362,9 @@ func main() {
 	}
 	db.SetMaxOpenConns(10)
 	db.SetMaxIdleConns(10)
+	if !warmWindows(db) {
+		log.Fatal("database pool startup failed")
+	}
 	var safe bool
 	if db.QueryRow("SELECT NOT rolsuper AND NOT rolbypassrls AND pg_has_role(current_user,'od_web','usage') AND row_security_active('reports') FROM pg_roles WHERE rolname=current_user").Scan(&safe) != nil || !safe {
 		log.Fatal("unsafe database role")
@@ -399,4 +408,22 @@ func main() {
 	if srv.ListenAndServeTLS(cfg.Cert, cfg.Key) != nil {
 		log.Fatal("listener stopped")
 	}
+}
+
+// On Windows a cold burst can spend the full request deadline starting postgres
+// processes. Open the bounded pool before accepting traffic.
+func warmWindows(db *sql.DB) bool {
+	if runtime.GOOS != "windows" {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	for i := 0; i < db.Stats().MaxOpenConnections; i++ {
+		c, err := db.Conn(ctx)
+		if err != nil {
+			return false
+		}
+		defer c.Close()
+	}
+	return true
 }

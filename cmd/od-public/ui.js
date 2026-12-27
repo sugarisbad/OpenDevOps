@@ -88,7 +88,7 @@ function draw(){
  for(const p of projects)sel.add(new Option(p.name,p.id))
  sel.value=project;sel.onchange=()=>{const id=sel.value;sel.value=project;task(()=>change(id))}
  const nav=$('nav');nav.replaceChildren()
- const pages={dashboard:t('Обзор','Overview'),checks:t('Проверки','Checks'),history:t('История','History'),projects:t('Проекты','Projects'),runner:t('Импорт','Upload'),devices:t('Агенты','Agents'),tools:t('Инструменты','Tools')}
+ const pages={advisor:'AI',dashboard:t('Обзор','Overview'),checks:t('Проверки','Checks'),history:t('История','History'),projects:t('Проекты','Projects'),runner:t('Импорт','Upload'),devices:t('Агенты','Agents'),tools:t('Инструменты','Tools')}
  for(const [key,title] of Object.entries(pages))action(nav,title,async()=>{if(key==='history')reports=await api('history',{project});go(key)},'',key).setAttribute('aria-current',String(key===view))
  main.replaceChildren();node(main,'div','OpenDevOps   /   '+sel.selectedOptions[0].text,'kicker')
  node(main,'h1',pages[view])
@@ -121,7 +121,7 @@ function draw(){
   for(const opt of sel.options)action(node(main,'article'),opt.text+' →',()=>change(opt.value))
  }
  if(view==='runner')runner()
- if(view==='devices')devices()
+ if(view==='devices')devices();if(view==='advisor')advisorPage()
  if(view==='tools'){
   node(main,'p',t('Данные браузерных инструментов остаются во вкладке. Для активных подключений нужен собственный сервер.','Browser tools keep inputs in this tab. Live connections require your own server.'))
   for(const [url,label] of [['cli/','WASM CLI'],['kubernetes-helm/','Kubernetes / Helm'],['terraform/','Terraform'],['github-actions/','GitHub Actions'],['#integrations',t('Каталог интеграций','Integration catalog')],['#setup','Self-hosted']])node(node(main,'article'),'a',label+' ↗').href=base()+url
@@ -247,10 +247,11 @@ function devices(){
  const status=node(main,'section')
  const title={platform:t('ОС и архитектура','OS and architecture'),memory:t('Доступная память Linux, %','Linux available memory, %'),deployment:'Kubernetes Deployment',helm:'Helm',compose:'Docker Compose',terraform:'Terraform',opentofu:'OpenTofu',ansible:'Ansible',ci:'GitHub Actions',systemd:'Linux systemd','terraform-repair':'Terraform · '+target+'8081 → 8080','terraform-rollback':'Terraform · '+target+'8080 → 8081','tofu-repair':'OpenTofu · '+target+'8081 → 8080','tofu-rollback':'OpenTofu · '+target+'8080 → 8081'}
  function preview(box,j){
-  node(box,'h3',title[j.Plan.Kind])
+  node(box,'h3',title[j.Plan.Kind]||j.Plan.Kind)
   node(box,'p',j.State+' · '+t('до ','until ')+new Date(j.Deadline*1000).toLocaleString())
   const p=j.Plan
-  if(lab(p.Kind)){node(box,'p',t('Проверьте хеш манифеста на локальном брокере. Отдельное разрешение требуется для отката. Результат сообщает устройство.','Match the manifest on the local broker. Rollback needs separate approval. Read-back is device reported.'));node(box,'pre',p.Input)}
+  if(p.Rules){node(box,'p',t('Совет по приоритету, не разрешение на действие. Сверьте ID и хеш.','Priority advice only. Verify rule IDs and digest. No action authorization.'));node(box,'pre',p.Rules.join(' · ')+' · '+p.Input)}
+  else if(lab(p.Kind)){node(box,'p',t('Проверьте хеш манифеста на локальном брокере. Отдельное разрешение требуется для отката. Результат сообщает устройство.','Match the manifest on the local broker. Rollback needs separate approval. Read-back is device reported.'));node(box,'pre',p.Input)}
   else if(p.Input){node(box,'small',t('SHA-256 локальной выгрузки · актуальность не подтверждена','Export SHA-256 · freshness unverified'));node(box,'pre',p.Input)}
   for(const [key,value] of [[t('Проект','Project'),p.Project],[t('Инициатор','Requester'),p.Owner],[t('Согласующий','Approver'),p.Reviewer],[t('Устройство','Device'),p.Device],['SHA‑256',j.Digest]]){
     node(box,'small',key);node(box,'pre',value)
@@ -335,4 +336,45 @@ function devices(){
   }
  }
  main.insertBefore(status,inbox)
+}
+function advisorPage(){
+ const scope=project
+ const box=node(main,'article')
+ if(!scope){action(box,t('Выбрать проект','Choose project'),()=>go('projects'));return}
+ const show=async(op='advice',params={})=>{
+  const data=await api(op,{project:scope,...params})
+  if(!box.isConnected||scope!==project)return
+  box.replaceChildren()
+  node(box,'h2',t('Приоритет замечаний Git diff','Rank Git diff findings'))
+  node(box,'p',t('Правила работают всегда. Модель может предложить одно замечание из последней проверки. Никаких изменений или передачи исходного текста.','Rules always run. A model can suggest one finding from the last review. No changes or source text transfer.'))
+  const provider=field(box,t('Режим проекта','Project mode'),'select','model-provider')
+  for(const [v,title] of Object.entries({rules:t('Только правила','Rules only'),qwen:'Qwen 2.5 · localhost',gigachat:'GigaChat 2 · preview',yandexgpt:'YandexGPT · preview'}))provider.add(new Option(title,v))
+  provider.value=data.provider
+  action(box,t('Сохранить режим','Save mode'),()=>show('configure',{kind:provider.value}),'','model-save')
+  node(box,'p',t('Последняя проверка','Latest review')+' · '+(data.rules.join(' · ')||t('нет замечаний','no findings')))
+  action(box,t('Проверить Git diff','Review Git diff'),()=>{kind='review';go('checks')})
+  if(data.provider!=='rules'&&!data.digest)node(box,'p',t('Для ранжирования требуется от 2 до 10 разных правил.','Ranking needs 2–10 distinct rule IDs.'))
+  if(data.digest){
+   const remote=data.provider!=='qwen'
+   node(box,'p',remote?t('Внешний API может быть платным. Передаются только ID и встроенные названия правил. Ключи задаются на узле.','Hosted API may incur charges. Only rule IDs and built-in titles are shared. Credentials stay on the device.'):t('На узле нужен локальный сервер модели на 127.0.0.1:18089, alias od-pilot.','Start the model locally on 127.0.0.1:18089 with alias od-pilot.'))
+   node(box,'pre',data.digest)
+   const check=field(box,remote?t('Разрешаю передачу ID провайдеру для одного запроса','Share rule IDs with the provider once'):t('Разрешаю локальный анализ','Allow local ranking'),'checkbox','model-consent')
+   const plan=action(box,t('Запросить согласование','Request approval'),async()=>{
+    if(!check.checked)return
+    await api('plan',{project:scope,kind:'ai-'+data.provider,digest:data.digest});go('devices')
+   },'primary','model-plan')
+   plan.disabled=true;check.onchange=()=>{plan.disabled=!check.checked}
+   node(box,'p',t('Нужны подключённый узел и согласующий. После одобрения остановите обычный опрос и запустите на узле одну команду. Результат в разделе агентов.','Pair a device and assign an approver. Stop regular polling before approval. Run once on the device after approval. Check Agents for the result.'))
+   node(box,'pre',(remote?'OD_AI_PROJECT='+scope+' ':'')+'./od-runner rank '+data.provider+' '+data.digest+(remote?' --share-ids':''))
+  }
+  node(box,'h2',t('Память проекта','Project memory')+' · '+data.memory.length+'/10')
+  node(box,'p',t('Сохраняются только ID правил по запросу владельца. Отдельно от истории. Прошлые наблюдения не дают разрешений.','Owner saves rule IDs explicitly. Separate from history. Past observations never grant permission.'))
+  if(data.rules.length&&data.rules.length<=10)action(box,t('Запомнить проверку','Save observation'),()=>show('remember'),'','remember')
+  if(data.memory.length){
+   action(box,t('Экспорт JSON','Export JSON'),()=>download(data.memory),'','memory-export')
+   action(box,t('Очистить память','Delete memory'),()=>{if(confirm(t('Удалить все наблюдения проекта?','Delete all project observations?')))return show('forget')},'danger','forget')
+   for(const v of data.memory)node(box,'p',new Date(v.observed).toLocaleString()+' · '+v.rules.join(' · '))
+  }
+ }
+ show().catch(()=>note(t('Не удалось загрузить настройки','Unable to load preferences'),true))
 }
