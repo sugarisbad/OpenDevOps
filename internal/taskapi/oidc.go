@@ -182,6 +182,15 @@ func (s *Server) validMember(hash string, a *account) bool {
 	return true
 }
 func (s *Server) authorizeLease(t *Task) bool {
+	if s.passwords != nil {
+		for i, h := range t.authorizers {
+			a := s.sessions[h].owner
+			if a == nil || a.email == "" || a.p != s.projects[s.passwords.Project] || a.role != []string{"operator", "approver"}[i] || !s.validMember(h, a) {
+				return false
+			}
+		}
+		return true
+	}
 	if s.sso == nil {
 		return true
 	}

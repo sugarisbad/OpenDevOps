@@ -25,10 +25,14 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-// One private database and one TLS origin per project. Password users can
-// only view history after independent, out-of-band membership approval.
+// One private database and one TLS origin per project. Password users
+// require independent, out-of-band membership approval.
 type passwords struct {
 	roots                                                 *x509.CertPool
+	Environment                                           string
+	Memory                                                bool
+	rev                                                   int64
+	failed                                                bool
 	Tenant, Project, Database, SMTP, From, User, Password string
 	Registration                                          bool
 	db                                                    *sql.DB
@@ -76,11 +80,18 @@ func (s *Server) enablePasswords(path string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	var ok bool
-	if p.db.QueryRowContext(ctx, "SELECT version=1 AND tenant=$1 AND project=$2 AND NOT has_column_privilege('od.users','allowed','UPDATE') AND NOT has_column_privilege('od.users','allowed','INSERT') FROM od.scope", p.Tenant, p.Project).Scan(&ok) != nil || !ok {
+	if p.db.QueryRowContext(ctx, "SELECT version=2 AND environment=$3 AND NOT has_table_privilege('od.secrets','SELECT') AND NOT has_column_privilege('od.users','membership','UPDATE') AND NOT has_column_privilege('od.users','membership','INSERT') AND tenant=$1 AND project=$2 AND NOT has_column_privilege('od.users','allowed','UPDATE') AND NOT has_column_privilege('od.users','allowed','INSERT') FROM od.scope", p.Tenant, p.Project, p.Environment).Scan(&ok) != nil || !ok || !projectName.MatchString(p.Environment) {
 		p.db.Close()
 		return invalid
 	}
 	p.send = p.deliver
+	b := s.projects[p.Project]
+	b.review = true
+	b.names["approver"] = "membership"
+	if !p.load(ctx, b) {
+		p.db.Close()
+		return invalid
+	}
 	s.passwords = p
 	return nil
 }
@@ -156,7 +167,7 @@ func (p *passwords) valid(a *account) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	var ok bool
-	return p.db.QueryRowContext(ctx, "SELECT allowed AND epoch=$2 FROM od.users WHERE email=$1", a.email, a.epoch).Scan(&ok) == nil && ok
+	return p.db.QueryRowContext(ctx, "SELECT allowed AND epoch=$2 AND actor=$3 AND membership=$4 FROM od.users WHERE email=$1", a.email, a.epoch, a.principal, a.role).Scan(&ok) == nil && ok
 }
 func (s *Server) passwordRequest(w http.ResponseWriter, r *http.Request) {
 	p := s.passwords
@@ -228,9 +239,10 @@ func (s *Server) passwordRequest(w http.ResponseWriter, r *http.Request) {
 	case "login":
 		salt, check := make([]byte, 16), make([]byte, 32)
 		var epoch int64
+		var role, actor string
 		var allowed bool
-		e := p.db.QueryRowContext(ctx, "SELECT salt,verifier,epoch,allowed FROM od.users WHERE email=$1", v.Email).Scan(&salt, &check, &epoch, &allowed)
-		if subtle.ConstantTimeCompare(derive(v.Password, salt), check) != 1 || e != nil || !allowed {
+		e := p.db.QueryRowContext(ctx, "SELECT salt,verifier,epoch,allowed,membership,actor FROM od.users WHERE email=$1", v.Email).Scan(&salt, &check, &epoch, &allowed, &role, &actor)
+		if subtle.ConstantTimeCompare(derive(v.Password, salt), check) != 1 || e != nil || !allowed || !projectName.MatchString(actor) || (role != "viewer" && role != "operator" && role != "approver") {
 			w.WriteHeader(403)
 			return
 		}
@@ -254,7 +266,7 @@ func (s *Server) passwordRequest(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		key := randomID() + randomID()
-		a := &account{email: v.Email, epoch: epoch, p: project, role: "viewer", seen: map[string]time.Time{}}
+		a := &account{email: v.Email, epoch: epoch, p: project, role: role, principal: actor, seen: map[string]time.Time{}}
 		s.sessions[digest(key)] = panelSession{a, s.now().Add(15 * time.Minute)}
 		http.SetCookie(w, &http.Cookie{Name: "__Host-od-session", Value: key, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: 900})
 		w.WriteHeader(204)

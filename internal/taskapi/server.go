@@ -10,6 +10,7 @@ import (
 	"github.com/sugarisbad/OpenDevOps/v3/internal/session"
 	"io"
 	"net/http"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -257,7 +258,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	now := s.now()
-	if a == nil || (cookie && a.email == "" && s.passwords != nil) || (a.email != "" && (!cookie || parts[3] != "history" && parts[3] != "logout")) || s.sso == nil && a.role == "admin" || s.sso != nil && (cookie != browser || !browser && a.role != "runner" || parts[3] == "stream") || a.p != s.projects[parts[2]] || a.role == "runner" && a.p.revoked {
+	if a == nil || (cookie && a.email == "" && s.passwords != nil) || (s.passwords != nil && !cookie && a.role != "runner") || (a.email != "" && (!cookie || parts[3] == "stream")) || s.sso == nil && a.role == "admin" || s.sso != nil && (cookie != browser || !browser && a.role != "runner" || parts[3] == "stream") || a.p != s.projects[parts[2]] || a.role == "runner" && a.p.revoked {
 		s.mu.Unlock()
 		w.WriteHeader(403)
 		return
@@ -354,8 +355,45 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(403)
 		return
 	}
+	if s.passwords != nil {
+		if s.passwords.failed {
+			s.mu.Unlock()
+			w.WriteHeader(503)
+			return
+		}
+		if a.email != "" {
+			a.p.names[a.role] = a.principal
+		}
+		if a.p.buildRoot != "" && strings.TrimSpace(string(boundedFile(filepath.Join(a.p.buildRoot, a.p.name), "target"))) != s.passwords.Environment {
+			s.mu.Unlock()
+			w.WriteHeader(403)
+			return
+		}
+	}
 	status, reply := s.route(a, parts[3], args, r.Header.Get("X-Request-ID"), hash)
+	if status == 403 || status == 409 {
+		a.p.record(s.now(), "", a.role, "rejected")
+	}
+	if s.passwords != nil && (!s.passwords.commit(r.Context(), a.p, a) || a.p.j != nil && a.p.j.failed) {
+		s.mu.Unlock()
+		w.WriteHeader(503)
+		return
+	}
 	if parts[3] == "incidents" && status == 202 {
+		if s.passwords != nil {
+			s.mu.Unlock()
+			if !s.passwords.Memory {
+				w.WriteHeader(403)
+				return
+			}
+			h, e := s.passwords.history(r.Context(), a, nil)
+			if e != nil {
+				w.WriteHeader(503)
+				return
+			}
+			s.panelReply(w, a, hash, h)
+			return
+		}
 		s.mu.Unlock()
 		w.Header().Set("Cache-Control", "no-store")
 		memory, err := session.OpenIncidents(parts[2], a.principal)
@@ -380,7 +418,20 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if parts[3] == "investigate" && status == 202 {
 		root, name := a.p.buildRoot, a.p.name
 		s.mu.Unlock()
-		s.panelReply(w, a, hash, panelInvestigation(r.Context(), root, name))
+		v := panelInvestigation(r.Context(), root, name)
+		if s.passwords != nil {
+			if v.Environment != s.passwords.Environment {
+				w.WriteHeader(403)
+				return
+			}
+			if s.passwords.Memory {
+				if _, e := s.passwords.history(r.Context(), a, &v); e != nil {
+					w.WriteHeader(503)
+					return
+				}
+			}
+		}
+		s.panelReply(w, a, hash, v)
 		return
 	}
 	if parts[3] == "trace" && status == 202 {
@@ -398,9 +449,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.panelReply(w, a, hash, report)
 		return
 	}
-	if status == 403 || status == 409 {
-		a.p.record(s.now(), "", a.role, "rejected")
-	}
+
 	if a.p.j != nil && a.p.j.failed {
 		status, reply = 503, nil
 	}
@@ -438,7 +487,7 @@ func (s *Server) route(a *account, op string, args []string, nonce string, sessi
 			"workspace": map[string]any{
 				"project": p.name,
 				"sources": a.role == "operator" && p.buildRoot != "" && !p.revoked,
-				"memory":  a.role == "operator" && a.principal != "" && !p.revoked,
+				"memory":  a.role == "operator" && a.principal != "" && !p.revoked && (s.passwords == nil || s.passwords.Memory),
 			}})
 	}
 	if op == "approve" && a.role != "approver" {
@@ -483,7 +532,10 @@ func (s *Server) route(a *account, op string, args []string, nonce string, sessi
 		if args[2] != expected || !p.revalidate(t, now, false) {
 			return 409, nil
 		}
-		if s.sso != nil {
+		if s.sso != nil || s.passwords != nil {
+			if s.passwords != nil && (s.sessions[t.authorizers[0]].owner == nil || t.Actor == a.principal) {
+				return 403, nil
+			}
 			if !s.validMember(t.authorizers[0], s.sessions[t.authorizers[0]].owner) || !s.activeSession(auth, a) || !s.now().Before(t.Deadline) {
 				return 403, nil
 			}
@@ -540,7 +592,7 @@ func (s *Server) route(a *account, op string, args []string, nonce string, sessi
 			if !s.authorizeLease(t) || !p.revalidate(t, s.now(), true) {
 				return 409, nil
 			}
-			if s.sso != nil && (!s.authorizeLease(t) || !s.now().Before(t.Deadline)) {
+			if (s.sso != nil || s.passwords != nil) && (!s.authorizeLease(t) || !s.now().Before(t.Deadline)) {
 				return 409, nil
 			}
 			t.State = "leased"

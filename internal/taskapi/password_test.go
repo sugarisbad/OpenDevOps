@@ -2,8 +2,11 @@ package taskapi
 
 import (
 	"bufio"
+	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -78,7 +81,7 @@ func TestIdentityPG(t *testing.T) {
 	s.tls = true
 	path := filepath.Join(t.TempDir(), "config")
 	configure := func(tenant string) error {
-		data, _ := json.Marshal(passwords{Database: db, Tenant: tenant, Project: "demo", SMTP: l.Addr().String(), User: "test", Password: randomID(), From: "sender@example.invalid", Registration: true})
+		data, _ := json.Marshal(passwords{Database: db, Environment: "test", Tenant: tenant, Project: "demo", SMTP: l.Addr().String(), User: "test", Password: randomID(), From: "sender@example.invalid", Registration: true})
 		if os.WriteFile(path, data, 0600) != nil {
 			t.Fatal("fixture")
 		}
@@ -178,4 +181,87 @@ func TestIdentityPG(t *testing.T) {
 	admin("UPDATE od.users SET allowed=false")
 	send("login", next, "", 403)
 	send("login", next, "", 429)
+	if _, e = p.db.Exec("UPDATE od.users SET membership='operator'"); e == nil {
+		t.Fatal("role escalation")
+	}
+	if _, e = p.db.Exec("SELECT * FROM od.secrets"); e == nil {
+		t.Fatal("web secret access")
+	}
+	admin("DELETE FROM od.limits")
+	ts := httptest.NewUnstartedServer(s)
+	s.host = ts.Listener.Addr().String()
+	ts.StartTLS()
+	defer ts.Close()
+	hash := sha256.Sum256(ts.Certificate().RawSubjectPublicKeyInfo)
+	ctx, stop := context.WithTimeout(t.Context(), 90*time.Second)
+	defer stop()
+	cmd := exec.CommandContext(ctx, "node", "../../scripts/test_identity.mjs", ts.URL, base64.StdEncoding.EncodeToString(hash[:]))
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + t.TempDir()}
+	stdin, _ := cmd.StdinPipe()
+	stdout, _ := cmd.StdoutPipe()
+	if cmd.Start() != nil {
+		t.Fatal("node")
+	}
+	reader := bufio.NewScanner(stdout)
+	passed := false
+	for reader.Scan() {
+		switch reader.Text() {
+		case "mail":
+			select {
+			case link := <-links:
+				fmt.Fprintln(stdin, link)
+			case <-time.After(12 * time.Second):
+				t.Fatal("missing local email")
+			}
+		case "en":
+			admin("UPDATE od.users SET membership='operator',allowed=true WHERE email='operator@example.invalid'")
+			fmt.Fprintln(stdin, "ok")
+		case "ru":
+			admin("UPDATE od.users SET membership='approver',allowed=true WHERE email='review@example.invalid'")
+			fmt.Fprintln(stdin, "ok")
+		case "pass":
+			passed = true
+		default:
+			if strings.HasPrefix(reader.Text(), "fail ") {
+				t.Log(reader.Text())
+			}
+		}
+	}
+	if cmd.Wait() != nil || !passed {
+		t.Fatal("Chrome account flow")
+	}
+	ts.Close()
+	t.Log("PASS TLS Chrome EN operator, RU mobile approver, independent review, logout and reset")
+	var a account
+	a.email = "operator@example.invalid"
+	if p.db.QueryRow("SELECT actor,epoch FROM od.users WHERE email=$1", a.email).Scan(&a.principal, &a.epoch) != nil {
+		t.Fatal("operator")
+	}
+	v := investigationView{}
+	v.State = "clarify"
+	done := make(chan error, 4)
+	for range 4 {
+		go func() { _, e := p.history(t.Context(), &a, &v); done <- e }()
+	}
+	for range 4 {
+		if <-done != nil {
+			t.Fatal("concurrent memory")
+		}
+	}
+	h, e := p.history(t.Context(), &a, nil)
+	if e != nil || len(h.Records) != 4 || !h.Records[0].Stale {
+		t.Fatal("memory")
+	}
+	a.principal = "wrong"
+	if _, e = p.history(t.Context(), &a, nil); e == nil {
+		t.Fatal("actor crossover")
+	}
+	restored := &project{}
+	if !p.load(t.Context(), restored) || len(restored.tasks) != 1 || restored.tasks[0].State != "expired" || len(restored.events) < 3 {
+		t.Fatal("restore")
+	}
+	if _, e := p.db.Exec("UPDATE od.broker SET revision=revision+1"); e != nil || p.commit(t.Context(), restored, nil) || !p.failed {
+		t.Fatal("stale writer")
+	}
+	t.Log("PASS memory isolation, restart expiry and stale writer refusal")
 }
