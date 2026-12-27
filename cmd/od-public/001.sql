@@ -1,0 +1,16 @@
+BEGIN;
+CREATE ROLE od_web NOLOGIN NOINHERIT NOBYPASSRLS;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+CREATE TABLE members(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),email text UNIQUE NOT NULL,salt bytea NOT NULL,verifier bytea NOT NULL);
+CREATE TABLE challenges(email text PRIMARY KEY, digest bytea UNIQUE NOT NULL, signup boolean NOT NULL,expires timestamptz NOT NULL);
+CREATE TABLE sessions(digest bytea PRIMARY KEY,member uuid REFERENCES members NOT NULL,expires timestamptz NOT NULL);
+CREATE TABLE throttle(k bytea PRIMARY KEY,n int NOT NULL,expires timestamptz NOT NULL);
+CREATE TABLE reports(member uuid NOT NULL REFERENCES members,created timestamptz DEFAULT now(),result jsonb NOT NULL);
+ALTER TABLE reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reports FORCE ROW LEVEL SECURITY;
+CREATE POLICY own ON reports TO od_web USING(member=nullif(current_setting('app.member',true),'')::uuid) WITH CHECK(member=nullif(current_setting('app.member',true),'')::uuid);
+GRANT SELECT,INSERT,UPDATE(salt,verifier) ON members TO od_web;
+GRANT SELECT,INSERT,DELETE ON sessions,reports TO od_web;
+GRANT SELECT,INSERT,UPDATE,DELETE ON challenges,throttle TO od_web;
+GRANT UPDATE(expires) ON sessions TO od_web;
+COMMIT;
