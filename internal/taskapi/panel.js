@@ -168,7 +168,7 @@ $('runRead').onclick=()=>perform(async()=>{
  const op=$('command').value.trim()
  $('command').value=''
  const dst=$('output')
- if(!['investigate','history','trace','report','incidents'].includes(op)){
+ if(!['investigate','sre','history','trace','report','incidents'].includes(op)){
  dst.textContent=t('Allowed commands only','Только команды из списка')
  return
  }
@@ -178,6 +178,14 @@ $('runRead').onclick=()=>perform(async()=>{
  try{
  const result=await post(op,[],ctrl.signal)
  if(v!==version||reading!==ctrl)return
+ if(op==='sre'){
+ const p=result.policy
+ dst.textContent=[t('Read-only SRE · local checks','SRE · локальные проверки без изменений'),result.state,
+ [p.Environment,p.Namespace,p.Workload,p.Pod,p.Incident,p.Severity].join(' / '),
+ t('Rounds · interval · cooldown (s)','Циклы · интервал · пауза (с)')+' '+[p.Rounds,p.IntervalSeconds,p.CooldownSeconds].join(' / '),
+ ...(result.history||[]).slice(-15).reverse().map(e=>[e.at,e.state,e.proposal,t('Groups','Группы'),e.groups,t('Duplicates','Дубли'),e.duplicates,(e.sources||[]).join(' + ')].join(' '))].join('\n')
+ return
+ }
  if(op==='investigate'){
  const scope=[result.environment,result.target].filter(Boolean).join(' / ')||t('Target unknown','Цель неизвестна')
  const checked=result.review

@@ -334,7 +334,8 @@ def service_checks(env, password):
         conn = HTTPConnection("127.0.0.1", port, timeout=5)
         try:
             conn.request("POST", "/api/v2/alerts", json.dumps([{
-                "labels": {"namespace": NAMESPACE, "service": "test", "alertname": "Synthetic", "pod": "api-0"},
+                "labels": {"namespace": NAMESPACE, "service": "test", "alertname": "Synthetic", "pod": "api-0",
+                           "incident": "release", "environment": "lab", "severity": "critical"},
                 "annotations": {"summary": "PRIVATE_CANARY"}
             }]), {"Content-Type": "application/json"})
             if conn.getresponse().status != 200:
@@ -438,7 +439,29 @@ scrape_configs:
                 if len(incidents) != 1 or incidents[0]["next_check"] != "align_pod_timeline" or incidents[0]["annotations"] != 1 or incidents[0]["correlated_pods"] != 1:
                     raise CheckFailed("Expected one correlated incident with annotation")
 
+                import tempfile
+                with tempfile.TemporaryDirectory() as temp:
+                    d = Path(temp) / "demo"
+                    d.mkdir()
+                    scope = dict(environment="lab", workload="test", pod="api-0", incident="release", revision=1)
+                    policy = dict(scope, namespace=NAMESPACE, severity="critical", rounds=1, intervalSeconds=10, cooldownSeconds=60)
+                    (d/"sre.json").write_text(json.dumps(policy))
+                    # Inject the release outcome only. The four API responses above are real.
+                    (d/"sre-frame.json").write_text(json.dumps(dict(scope, ready=False, http=502, frame=frame)))
+                    cmd = ["./opendevops","alerts","loop","--build-root",temp,"--project","demo"]
+                    def check(*extra):
+                        output = subprocess.check_output(cmd+list(extra),env=env,timeout=10)
+                        if canary.encode() in output:
+                            raise CheckFailed("unsafe output")
+                        return json.loads(output)
+                    observed = check("--run")
+                    if observed["state"]!="degraded" or observed["correlated"]!=1 or "proposal" not in observed:
+                        raise CheckFailed("wrong SRE correlation")
+                    if check("--run")["state"]!="stale" or len(check()["history"])!=2:
+                        raise CheckFailed("lost history or replay accepted")
+
             eventually(verify, timeout=50)
+            print("PASS SRE persisted real stack evidence with injected HTTP 502 and refused stale replay")
             print("PASS one incident across four real APIs")
     finally:
         subprocess.run(["docker", "rm", "-f", cid], env=env, check=True, timeout=20)

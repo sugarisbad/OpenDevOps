@@ -151,6 +151,19 @@ def change(direction,incident):
                     e.get("involvedObject",{}).get("uid")==pod_id and "Readiness probe failed" in e.get("message","") for e in events)
             wait(reverted)
             print("PASS reverted pod probe failed and endpoint explicitly unready")
+        import tempfile
+        with tempfile.TemporaryDirectory() as temp:
+            d = Path(temp) / "demo"
+            d.mkdir()
+            pod, = json.loads(run(*k,"get","pods","-o","json"))["items"]
+            ready = next(c["status"]=="True" for c in pod["status"]["conditions"] if c["type"]=="Ready")
+            scope = dict(environment="lab", workload="api", pod=pod["metadata"]["name"], incident="release", revision=json.loads(after)["metadata"]["generation"])
+            (d/"sre.json").write_text(json.dumps(dict(scope,namespace="od-probe",severity="critical",rounds=1,intervalSeconds=10,cooldownSeconds=60)))
+            frame = dict(namespace="od-probe",at=datetime.now().astimezone().isoformat(),alerts=[])
+            (d/"sre-frame.json").write_text(json.dumps(dict(scope,ready=ready,http=200 if ready else 503,frame=frame)))
+            outcome=json.loads(run(binary,"alerts","loop","--project","demo","--build-root",temp,"--run"))
+            assert outcome["state"]==("unknown" if ready else "degraded")
+            print("PASS SRE kind readiness and refusal to infer health without metrics",direction)
         assert current()==after
     except Exception:
         post("runner","lab-finish",[job["id"],ticket["lease"],"uncertain",""])

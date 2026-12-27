@@ -278,7 +278,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if browser {
 		switch parts[3] {
-		case "history", "stream", "investigate", "trace", "incidents", "report", "submit", "cancel", "approve":
+		case "history", "stream", "sre", "investigate", "trace", "incidents", "report", "submit", "cancel", "approve":
 		default:
 			w.WriteHeader(403)
 			return
@@ -323,6 +323,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.panelReply(w, a, hash, h)
+		return
+	}
+	if parts[3] == "sre" && status == 202 {
+		root, name := a.p.buildRoot, a.p.name
+		s.mu.Unlock()
+		s.panelReply(w, a, hash, SREStatus(root, name))
 		return
 	}
 	if parts[3] == "investigate" && status == 202 {
@@ -386,7 +392,7 @@ func (s *Server) route(a *account, op string, args []string, nonce string) (int,
 			return 403, nil
 		}
 		return 202, nil
-	case "report", "trace", "investigate":
+	case "report", "trace", "investigate", "sre":
 		if a.role != "operator" || p.revoked || len(args) != 0 || p.buildRoot == "" {
 			return 403, nil
 		}

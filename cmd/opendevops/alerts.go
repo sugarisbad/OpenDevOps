@@ -14,9 +14,35 @@ import (
 
 	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
 	"github.com/sugarisbad/OpenDevOps/v2/internal/source"
+	"github.com/sugarisbad/OpenDevOps/v2/internal/taskapi"
 )
 
 func runAlerts(ctx context.Context, args []string, in io.Reader, out, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "loop" {
+		fs := flag.NewFlagSet("alerts loop", flag.ContinueOnError)
+		fs.SetOutput(stderr)
+		root := fs.String("build-root", "", "absolute private project root")
+		project := fs.String("project", "", "project name")
+		run := fs.Bool("run", false, "run bounded local snapshot checks and persist history")
+		if err := fs.Parse(args[1:]); err == flag.ErrHelp {
+			return 0
+		} else if err != nil || fs.NArg() != 0 || *root == "" || *project == "" {
+			return 2
+		}
+		enc := json.NewEncoder(out)
+		if !*run {
+			v := taskapi.SREStatus(*root, *project)
+			if enc.Encode(v) != nil || v.State == "unavailable" {
+				return 1
+			}
+			return 0
+		}
+		if e := taskapi.RunSRE(ctx, *root, *project, func(v taskapi.SREEvent) error { return enc.Encode(v) }); e != nil {
+			fmt.Fprintln(stderr, "SRE loop stopped. Check policy, history, stop file and writer lock.")
+			return 1
+		}
+		return 0
+	}
 	fs := flag.NewFlagSet("alerts", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	ns := fs.String("namespace", "", "single namespace for live GETs")
