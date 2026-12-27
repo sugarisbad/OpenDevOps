@@ -36,7 +36,7 @@ func collect(ctx context.Context, k string) (*agentwire.Snapshot, error) {
 		return nil, deny
 	}
 	defer os.RemoveAll(dir)
-	env := []string{"HOME=" + dir, "PATH=/usr/local/bin:/usr/bin:/bin", "CHECKPOINT_DISABLE=1", "LANG=C.UTF-8"}
+	env := []string{"HOME=" + dir, "PATH=/usr/local/bin:/usr/bin:/bin", "CHECKPOINT_DISABLE=1", "LANG=C.UTF-8", "LC_ALL=C.UTF-8"}
 	var name string
 	var args []string
 	switch k {
@@ -77,7 +77,7 @@ func collect(ctx context.Context, k string) (*agentwire.Snapshot, error) {
 	case "ansible":
 		name = "ansible-playbook"
 		args = []string{"--check", "-i", "localhost,", "probe.yml"}
-		env = append(env, "ANSIBLE_STDOUT_CALLBACK=ansible.posix.json", "ANSIBLE_COLLECTIONS_PATH=/usr/share/ansible/collections:/opt/od-tools/lib/python3.12/site-packages/ansible_collections", "ANSIBLE_NOCOLOR=1")
+		env = append(env, "ANSIBLE_STDOUT_CALLBACK=ansible.posix.json", "ANSIBLE_NOCOLOR=1")
 		if os.WriteFile(filepath.Join(dir, "probe.yml"), []byte("- hosts: localhost\n  connection: local\n  gather_facts: false\n  tasks:\n    - name: local probe\n      ansible.builtin.ping: {}\n"), 0600) != nil {
 			return nil, deny
 		}
@@ -127,7 +127,10 @@ func collect(ctx context.Context, k string) (*agentwire.Snapshot, error) {
 	}
 	out := new(limited)
 	cmd.Stdout = out
-	if cmd.Run() != nil {
+	if err := cmd.Run(); err != nil {
+		if status, ok := err.(*exec.ExitError); ok {
+			fmt.Fprintln(os.Stderr, "probe exit code", status.ExitCode())
+		}
 		return nil, deny
 	}
 	b := bytes.TrimSpace(out.buf.Bytes())
