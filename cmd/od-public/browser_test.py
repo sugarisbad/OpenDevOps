@@ -109,6 +109,10 @@ with sync_playwright() as pw:
             page.on('dialog',lambda dialog:dialog.accept())
             page.locator('summary').filter(has_text='Setup and LAB limits').click()
             page.get_by_text('Windows · python scripts/native_lab.py',exact=False).first.wait_for()
+            page.locator('summary').filter(has_text='Other targets').click()
+            for i,word in enumerate(['web@1','--allow-local-docker','nginx.service','terraform report','opentofu report','ansible report','ci report','COMMIT_SHA','FOLDER_ID']):
+                page.select_option('#local-source',str(i))
+                assert word in page.locator('#local-source').locator('xpath=ancestor::details').first.inner_text()
             click('pair')
             key=page.locator('section article pre').first.text_content()
             assert len(key)==64

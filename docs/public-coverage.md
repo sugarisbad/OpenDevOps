@@ -255,23 +255,32 @@ Terraform работает со встроенным ресурсом, без з
 
 ## Runner • подключение своих целей / connecting your targets
 
-[ZIP via GitHub sign-in](https://github.com/sugarisbad/OpenDevOps/actions/runs/52111429124/artifacts/17977031494) · [build log](https://github.com/sugarisbad/OpenDevOps/actions/runs/52111429124/job/161135116459). 30 days / 30 дней. Unsigned preview / без подписи издателя. ZIP SHA-256 `52efec3f933e8febc4fe4d1a860213a76e1ccce2a51f5e00d13ebc3bac6267c6`.
+Direct / напрямую · [SHA256SUMS](https://app.opsmith.ru/runner/9f76515bedc401150c3b993cd49bf5ccd7797b62/SHA256SUMS)
+
+- [od-runner-darwin-amd64](https://app.opsmith.ru/runner/9f76515bedc401150c3b993cd49bf5ccd7797b62/od-runner-darwin-amd64)
+- [od-runner-darwin-arm64](https://app.opsmith.ru/runner/9f76515bedc401150c3b993cd49bf5ccd7797b62/od-runner-darwin-arm64)
+- [od-runner-linux-amd64](https://app.opsmith.ru/runner/9f76515bedc401150c3b993cd49bf5ccd7797b62/od-runner-linux-amd64)
+- [od-runner-linux-arm64](https://app.opsmith.ru/runner/9f76515bedc401150c3b993cd49bf5ccd7797b62/od-runner-linux-arm64)
+- [od-runner-windows-amd64.exe](https://app.opsmith.ru/runner/9f76515bedc401150c3b993cd49bf5ccd7797b62/od-runner-windows-amd64.exe)
+- [od-runner-windows-arm64.exe](https://app.opsmith.ru/runner/9f76515bedc401150c3b993cd49bf5ccd7797b62/od-runner-windows-arm64.exe)
+
+[ZIP via GitHub sign-in](https://github.com/sugarisbad/OpenDevOps/actions/runs/52113172384/artifacts/17977920698) · [build log](https://github.com/sugarisbad/OpenDevOps/actions/runs/52113172384/job/161140639871). 30 days / 30 дней. Unsigned preview / без подписи издателя. ZIP SHA-256 `62895946d6439470c54b2d89b0a3aaa81e592c8398e577f76cd368151fbf3d73`.
 
 ```text
-299c1c5c8c5cfdb0d45d21cc1a451104b4adf240fa3b249fd77d14be3f05d02c  od-runner-darwin-amd64
-3eb54398071e4872214cb8a18a246afba4698c518c01758926f28015e8b3a229  od-runner-darwin-arm64
-de792ffd7bd642094b6fea89e6d1bddc2030439d21fc26dac16c4a52797ca6b7  od-runner-linux-amd64
-f8eb9c2ecc6097c0ca67fa837c74c3c08df7ab3e50e9dab3c539fa19da5b8b46  od-runner-linux-arm64
-6a7c01e870beca324b589c36f7b99e2ba1b4f6cdc6e5eb6f0446d2fea9589277  od-runner-windows-amd64.exe
-fd12bd2cb4d66085be081de8d3611f7fe12515c49b808ef07d5dd6139f5d4cb8  od-runner-windows-arm64.exe
+cf364fb8eaa0ddcbbbf40d276120a38b192461a96ac46209f876f87b19997d2c  od-runner-darwin-amd64
+6767867002616e088947f0a14f09ba617895b28be085e90631115bd79298942b  od-runner-darwin-arm64
+7a7a51373ff4768328baa2ed0d37c190d4118b71f4153043830d83a1e6f1b88f  od-runner-linux-amd64
+6e2434fa1a4cdebd655571f91c6acc9dddd7a7e3af06a5567e3e971cec3eb0c6  od-runner-linux-arm64
+7e17324c27a7f17773866d58e38435e8e3af5c8de2f62f34db22ba9688ef3d89  od-runner-windows-amd64.exe
+b2c34d8abdb2bd4d8150e51ea76b9740822614d319304df8c78c9abf6cbc6092  od-runner-windows-arm64.exe
 ```
 
-Сверьте ZIP и нужный файл до запуска. Verify both before running. Windows PowerShell: `Get-FileHash .\od-runner-windows-amd64.exe -Algorithm SHA256`. Linux: `sha256sum -c SHA256SUMS`. macOS: `shasum -a 256 -c SHA256SUMS`. Rename the matching binary to od-runner (.exe on Windows), chmod +x on Unix. Не отключайте Gatekeeper или SmartScreen. If blocked or expired, build locally with the Go toolchain from go.mod in a fresh directory:
+Сверьте ZIP и нужный файл до запуска. Verify both before running. Windows PowerShell: `Get-FileHash .\od-runner-windows-amd64.exe -Algorithm SHA256`. Linux: `sha256sum -c SHA256SUMS`. macOS: `shasum -a 256 -c SHA256SUMS`. Rename the matching binary to od-runner (.exe on Windows), chmod +x on Unix. Не отключайте Gatekeeper или SmartScreen. If blocked or expired, build locally with Go 1.26.12 and CGO_ENABLED=0 in a fresh directory:
 
 ```sh
 git clone https://github.com/sugarisbad/OpenDevOps.git od-runner-src
 cd od-runner-src
-git checkout --detach e0e4ea30b76d27fe4ab2b4dcfeca0728fadfda9f
+git checkout --detach 9f76515bedc401150c3b993cd49bf5ccd7797b62
 go build -mod=readonly -trimpath -buildvcs=false -ldflags "-s -w" ./cmd/od-runner
 ```
 
@@ -284,4 +293,29 @@ kubectl config view --minify --flatten --raw -o json | ./od-runner watch kind-od
 
 Замените контекст, адрес и цели на свои. Только доверенный локальный kubeconfig с CA и клиентским сертификатом, отдельный RBAC get по resourceNames на конкретные Deployment. Вывод kubectl содержит ключ, направляйте только прямо в runner. Не используйте tee, журналы или общий терминал. Восемь целей максимум. Обновите статус через 20 секунд, запросите проверку, согласуйте со второй учётной записи, обновите результат. Для отзыва отключите устройство и выполните `./od-runner forget`.
 
-Replace all values locally. One current context, exact HTTPS IPv4, inline mTLS only. Never log the pipe. Use a dedicated read-only identity restricted by namespace and resourceNames. The initial local GET pins each UID. No dynamic auth plugins, redirects, proxy or remote arguments. Only aliases and session fingerprints are advertised. Refresh after 20s, request the named check, approve independently and refresh. Each approved GET reports only four replica counts, unavailable or identity-changed. Re-plan after restart or stale inventory (60s). Revoke in the console before forget. Hardware and cluster identity remain operator assertions. No Helm access via watch, no production mutations. Existing LAB handoffs remain separate. Russian hosted adapters remain contract previews.
+Replace all values locally. One current context, exact HTTPS IPv4, inline mTLS only. Never log the pipe. Use a dedicated read-only identity restricted by namespace and resourceNames. The initial local GET pins each UID. No dynamic auth plugins, redirects, proxy or remote arguments. Only aliases and session fingerprints are advertised. Refresh after 20s, request the named check, approve independently and refresh. Each approved GET reports only four replica counts, unavailable or identity-changed. Re-plan after restart or stale inventory (60s). Revoke in the console before forget. Hardware and cluster identity remain operator assertions. No production mutations. Existing LAB handoffs remain separate. Russian hosted adapters remain contract previews.
+
+
+### Read-only / только чтение
+
+Choose one mode per device. Examples use bash. Replace all identifiers locally. Set tokens via a local secret manager only. Refresh after changing mode, approve by alias, type and fingerprint. Unknown, changed identity and unavailable never imply success.
+
+Один режим на устройство. После смены режима обновите список и проверьте тип, псевдоним и отпечаток перед согласованием. Данные авторизации задавайте только на узле через менеджер секретов. Ошибка и неизвестный статус не подтверждают исправность.
+
+```sh
+kubectl config view --minify --flatten --raw -o json | ./od-runner watch kind-odlab https://127.0.0.1:6443 chart=od-lab/web@1
+./od-runner local compose shop storefront --allow-local-docker
+./od-runner local systemd web nginx.service
+./od-runner local terraform plan < plan.json
+./od-runner local opentofu plan < plan.json
+./od-runner local ansible run < report.json
+./od-runner local ci build < jobs.json
+./od-runner local github build OWNER/REPO/RUN_ID/FULL_SHA
+./od-runner local yc cluster FOLDER_ID/CLUSTER_ID
+```
+
+- Helm 3 · GET PartialObjectMetadata on one named Secret sh.helm.release.v1.web.v1, pinned UID and namespace, release/version labels. Grant only get for this resourceName. RBAC permits reading the object, so only use a trusted node. Одна ревизия, статус по меткам, без листинга, содержимого и гарантии актуальности последней версии.
+- Linux · systemctl list-units on one exact service or docker compose ps on an explicitly consented local project. No sudo. Docker socket access is highly privileged. Только существующие права, не выдавайте доступ ради диагностики.
+- Terraform, OpenTofu, Ansible, Actions · saved JSON only, 1 MiB maximum. Review locally, never execute a received project. Только снимок на момент загрузки, без запуска провайдеров, playbook или конфигурации.
+- [GitHub](https://docs.github.com/en/rest/actions/workflow-runs#get-a-workflow-run) · OD_GITHUB_READ_TOKEN (Actions read), repository/run/head SHA. [YC](https://yandex.cloud/en/docs/managed-kubernetes/api-ref/Cluster/get) · OPENDEVOPS_YC_IAM, folder and cluster. TLS contract preview only, no live cloud claims. Остальные региональные адаптеры доступны отдельно в CLI в пределах их матрицы поддержки. [Self-hosted](platform.md) / [RU](platform.ru.md).
+- Rollback: retain the previous server image and runner, stop polling and revoke the connection before pairing again. No schema migration for typed targets. Для отката верните предыдущий сервер и клиент, отзовите старую привязку. Схема БД не меняется.

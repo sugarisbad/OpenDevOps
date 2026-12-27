@@ -250,8 +250,8 @@ function devices(){
   node(box,'h3',title[j.Plan.Kind]||j.Plan.Kind)
   node(box,'p',j.State+' · '+t('до ','until ')+new Date(j.Deadline*1000).toLocaleString())
   const p=j.Plan
-  if(p.Kind==='watch-deployment'){
- node(box,'p','Kubernetes · GET Deployment · '+p.Alias)
+  if(p.Kind.startsWith('watch-')){
+ node(box,'p',(title[p.Kind.slice(6)]||p.Kind.slice(6))+' · '+p.Alias)
  node(box,'small',t('Сверьте отпечаток цели в терминале владельца','Match this target fingerprint in the owner’s terminal'))
  node(box,'pre',p.Input)
  }else if(p.Rules){node(box,'p',t('Совет по приоритету, не разрешение на действие. Сверьте ID и хеш.','Priority advice only. Verify rule IDs and digest. No action authorization.'));node(box,'pre',p.Rules.join(' · ')+' · '+p.Input)}
@@ -291,20 +291,28 @@ function devices(){
  }
  const setup=node(control,'details')
  node(setup,'summary',t('1. Скачать и проверить runner','1. Download and verify runner'))
- node(setup,'p',t('Сборка ветки без подписи издателя. Войдите в GitHub, скачайте архив из Artifacts, распакуйте и сверьте SHA-256 с журналом downloads до запуска. Срок хранения 30 дней.','Unsigned branch build. Sign in to GitHub, download from Artifacts, extract and match SHA-256 against the downloads log before running. Available for 30 days.'))
- const download=node(setup,'a','Windows / Linux / macOS · AMD64 + ARM64 ↗')
- download.href='https://github.com/sugarisbad/OpenDevOps/actions/runs/52111429124'
- download.id='runner-download'
- download.href+='/artifacts/17977031494'
- node(setup,'a',t('Журнал сборки ↗','Build log ↗')).href='https://github.com/sugarisbad/OpenDevOps/actions/runs/52111429124/job/161135116459'
- node(setup,'pre',`ZIP SHA-256 · 52efec3f933e8febc4fe4d1a860213a76e1ccce2a51f5e00d13ebc3bac6267c6
-299c1c5c8c5cfdb0d45d21cc1a451104b4adf240fa3b249fd77d14be3f05d02c  od-runner-darwin-amd64
-3eb54398071e4872214cb8a18a246afba4698c518c01758926f28015e8b3a229  od-runner-darwin-arm64
-de792ffd7bd642094b6fea89e6d1bddc2030439d21fc26dac16c4a52797ca6b7  od-runner-linux-amd64
-f8eb9c2ecc6097c0ca67fa837c74c3c08df7ab3e50e9dab3c539fa19da5b8b46  od-runner-linux-arm64
-6a7c01e870beca324b589c36f7b99e2ba1b4f6cdc6e5eb6f0446d2fea9589277  od-runner-windows-amd64.exe
-fd12bd2cb4d66085be081de8d3611f7fe12515c49b808ef07d5dd6139f5d4cb8  od-runner-windows-arm64.exe`)
- node(setup,'pre','SOURCE · e0e4ea30b76d27fe4ab2b4dcfeca0728fadfda9f\nWindows · Get-FileHash .\\od-runner-windows-amd64.exe -Algorithm SHA256\nLinux · sha256sum -c SHA256SUMS\nmacOS · shasum -a 256 -c SHA256SUMS')
+ node(setup,'p',t('Скачайте свой файл вручную. До запуска сравните SHA-256 с журналом CI. Подпись издателя отсутствует.','Download your file manually. Match SHA-256 with CI before running. No publisher signature.'))
+ const base='/runner/9f76515bedc401150c3b993cd49bf5ccd7797b62/'
+ const manifest=`cf364fb8eaa0ddcbbbf40d276120a38b192461a96ac46209f876f87b19997d2c  od-runner-darwin-amd64
+6767867002616e088947f0a14f09ba617895b28be085e90631115bd79298942b  od-runner-darwin-arm64
+7a7a51373ff4768328baa2ed0d37c190d4118b71f4153043830d83a1e6f1b88f  od-runner-linux-amd64
+6e2434fa1a4cdebd655571f91c6acc9dddd7a7e3af06a5567e3e971cec3eb0c6  od-runner-linux-arm64
+7e17324c27a7f17773866d58e38435e8e3af5c8de2f62f34db22ba9688ef3d89  od-runner-windows-amd64.exe
+b2c34d8abdb2bd4d8150e51ea76b9740822614d319304df8c78c9abf6cbc6092  od-runner-windows-arm64.exe`
+ const links=node(setup,'div')
+ links.id='runner-download'
+ for(const entry of manifest.split('\n')){
+  const [hash,name]=entry.split('  ')
+  const a=node(links,'a',name+' ↓')
+  a.href=base+name
+  a.download=name
+  node(links,'pre',hash)
+ }
+ node(setup,'a','SHA256SUMS ↓').href=base+'SHA256SUMS'
+ node(setup,'a',t(' · Журнал CI ↗',' · CI log ↗')).href='https://github.com/sugarisbad/OpenDevOps/actions/runs/52113172384/job/161140639871'
+ node(setup,'pre',`Windows · Get-FileHash .\\od-runner-windows-amd64.exe -Algorithm SHA256
+Linux · sha256sum od-runner-linux-amd64
+macOS · shasum -a 256 od-runner-darwin-arm64`)
  node(setup,'p',t('Выберите файл своей архитектуры, переименуйте в od-runner (.exe для Windows). В Linux/macOS выполните chmod +x ./od-runner. Используйте системное хранилище ключей.','Select your architecture, rename to od-runner (.exe on Windows). On Linux/macOS run chmod +x ./od-runner. Use your OS keyring.'))
  node(control,'pre','./od-runner enroll\n./od-runner run')
  const watch=node(control,'details')
@@ -314,6 +322,23 @@ fd12bd2cb4d66085be081de8d3611f7fe12515c49b808ef07d5dd6139f5d4cb8  od-runner-wind
  node(watch,'p',t('Локально проверяется UID. На сервер уходят псевдоним и временный отпечаток, после согласования — только счётчики или статус отказа. Назначьте проверяющего, обновите через 20 секунд. После перезапуска нужен новый план.','UID stays local. Only alias and temporary fingerprint are advertised. Approved checks return counts or failure status. Assign an approver and refresh after 20 seconds. Restart requires a new plan.'))
  node(control,'p',t('Для проверки памяти в Linux укажите run --memory. Сверьте ID проекта и открытый ключ из терминала перед согласованием.','For memory checks on Linux use run --memory. Verify the project ID and public key from the terminal before approving.'))
  node(control,'pre',project)
+ const more=node(control,'details')
+ node(more,'summary',t('3. Другие цели и отчёты · только чтение','3. Other targets and reports · read only'))
+ node(more,'p',t('Остановите run. Выберите одну команду для своего узла. Замените примеры локально, затем обновите список и запросите согласование. Псевдоним виден проверяющему.','Stop run. Choose one command for your node, replace examples locally, refresh and request approval. Reviewers see the alias.'))
+ const modes=[
+ ['Helm', 'kubectl config view --minify --flatten --raw -o json | ./od-runner watch kind-odlab https://127.0.0.1:6443 chart=od-lab/web@1',t('Метаданные одной ревизии Helm 3. Нужен get для конкретного Secret. Статус ревизии не гарантирует готовность сервиса.','Helm 3 revision metadata. Requires get on one specific Secret. Revision status does not establish service readiness.')],
+ ['Docker Compose','./od-runner local compose shop storefront --allow-local-docker',t('Linux. Только ps через локальный Docker. Доступ к сокету даёт широкие права. Не выдавайте новые привилегии.','Linux. Only ps via local Docker. Socket access grants broad rights. Do not elevate privileges.')],
+ ['systemd','./od-runner local systemd web nginx.service',t('Linux, одна служба без масок.','Linux, one exact unit without wildcards.')],
+ ...['terraform','opentofu','ansible','ci'].map(k=>[title[k],'./od-runner local '+k+' report < report.json',t('Готовый JSON до 1 МиБ через stdin (bash или cmd.exe). Снимок на момент загрузки, актуальность не проверена.','Existing JSON under 1 MiB via stdin (bash or cmd.exe). Frozen at import, freshness unverified.')]),
+ ['GitHub Actions · preview','./od-runner local github build OWNER/REPO/RUN_ID/COMMIT_SHA',t('Токен OD_GITHUB_READ_TOKEN только на узле. Укажите полный SHA из 40 символов.','Keep OD_GITHUB_READ_TOKEN on the node. Use the full 40-character commit SHA.')],
+ ['Yandex Managed Kubernetes · preview','./od-runner local yc cluster FOLDER_ID/CLUSTER_ID',t('OPENDEVOPS_YC_IAM только на узле. Проверяется принадлежность к каталогу.','Keep OPENDEVOPS_YC_IAM on the node. Folder ownership is checked.')]
+ ]
+ const mode=field(more,t('Источник','Source'),'select','local-source')
+ modes.forEach(([label],i)=>mode.add(new Option(label,String(i))))
+ const desc=node(more,'p'),example=node(more,'pre')
+ mode.onchange=()=>{const [,cmd,help]=modes[Number(mode.value)];desc.textContent=help;example.textContent=cmd}
+ mode.onchange()
+ node(more,'a',t('Другие интеграции и изолированные стенды · self-hosted ↗','Other integrations and isolated labs · self-hosted ↗')).href='https://github.com/sugarisbad/OpenDevOps/blob/develop/console-workspace/docs/platform.md'
  const guide=node(control,'details')
  node(guide,'summary',t('Подключение и ограничения LAB','Setup and LAB limits'))
  node(guide,'p',t('Используйте ветку develop/console-workspace. На узле нужна системная связка ключей. Сверьте ID проекта и открытый ключ. Назначьте согласующего по ID из его кабинета. Перед запуском AI или LAB остановите обычный опрос.','Use develop/console-workspace with the OS keyring. Match project ID and public key. Assign the second account using its reviewer ID. Stop normal polling before AI or LAB.'))
@@ -353,10 +378,10 @@ fd12bd2cb4d66085be081de8d3611f7fe12515c49b808ef07d5dd6139f5d4cb8  od-runner-wind
     const fresh=Date.now()/1000-r.job.Advertised<60
     node(b,'h2',fresh?t('Цели на устройстве','Device targets'):t('Нет свежей связи','Contact stale'))
     for(const x of r.job.Targets){
-     node(b,'p','Deployment · '+x.Alias)
+     node(b,'p',(title[x.Kind||'deployment']||x.Kind)+' · '+x.Alias)
      node(b,'pre',x.ID)
      if(fresh&&r.reviewer&&!['approved','planned','running'].includes(r.job.State))
-      action(b,t('Запросить проверку ','Request check ')+x.Alias,async()=>{await api('plan',{project,kind:'watch-deployment',digest:x.ID});await refresh()},'primary','watch-'+x.Alias)
+      action(b,t('Запросить проверку ','Request check ')+x.Alias,async()=>{await api('plan',{project,kind:'watch-'+(x.Kind||'deployment'),digest:x.ID});await refresh()},'primary','watch-'+x.Alias)
     }
    }
    if((!r.job.Targets?.length||Date.now()/1000-r.job.Advertised>=60)&&r.reviewer&&!['approved','planned','running'].includes(r.job.State)){
