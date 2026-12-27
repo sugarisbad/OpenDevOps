@@ -30,11 +30,17 @@ def reject(check):
 def approved_cycle(binary, work, adapter, scope, identity, read, prepare, check, apply):
     require(os.getenv("OD_LOCAL_LAB") == "disposable-only" and os.getuid() != 0)
     require(__debug__ and adapter in ("terraform","tofu","ansible") and read(8081))
+    _fixture_cycle(binary, work, adapter, scope, identity, read, prepare, check, apply)
+
+
+def _fixture_cycle(binary, work, adapter, scope, identity, read, prepare, check, apply):
     memory=work/"records"
     memory.mkdir(mode=0o700)
     env=dict(OPENDEVOPS_MEMORY_DIR=str(memory),OPENDEVOPS_MEMORY_KEY=secrets.token_hex(32),
              OPENDEVOPS_MEMORY_TENANT="ci",OPENDEVOPS_MEMORY_ENV="local",OPENDEVOPS_MEMORY_PROJECT="demo",
              OPENDEVOPS_MEMORY_ACTOR="user-operator")
+    if os.name == "nt":
+        env.update(SystemRoot=os.environ["SystemRoot"],TEMP=str(work),TMP=str(work),USERPROFILE=str(work))
     def cli(*args,data):
         return json.loads(subprocess.run([binary,"agent",*args],env=env,input=data,capture_output=True,check=True,timeout=8).stdout)
     # Synthetic incident only. The state checks below, not this label, establish the port.

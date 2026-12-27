@@ -6,11 +6,11 @@
 | Projects | Owner-only project IDs scoped by session + PostgreSQL RLS, last 20 reports per project | Separate approval role for device plans only |
 | Incidents | Compare two sanitized snapshots, replay SRE exports, history/export | Live scraping and schedules require private installation |
 | Delivery | OCI comparisons, regional release export, CI jobs, review diff | Signing keys, registry access and provenance verification stay private |
-| Kubernetes / Helm | Log investigations, diff review and offline generator | kubectl, chart execution and approved repairs stay private |
-| IaC / hosts | Terraform/OpenTofu JSON, Compose snapshot, Ansible report, Linux samples | No SSH credentials, playbooks, apply or rollback on the public host |
+| Kubernetes / Helm | Log investigations, diff review, offline generator, signed summaries from local collectors | Live collectors require an isolated Linux lab. No hosted cluster writes |
+| IaC / hosts | Snapshots, approved LAB handoff and read-back for local terraform_data | No SSH, playbook, apply or rollback execution on SaaS. Only a disposable fixture may mutate |
 | Regional | Yandex, Selectel, VK inventory, supported regional release exports | Hosted providers remain contract preview. Other adapters via native CLI |
-| AI | Deterministic analysis. Offline browser tools linked independently | No model API key or automatic external calls. Private setup only |
-| Runner | One-use export grant, scoped to project and kind, revocation and expiry | No remote shell. Use Devices for independent approval of read-only probes |
+| AI | Rules, project preference, approved ranking of review IDs, memory/export/erase | Runner-side Qwen, hosted adapters in contract preview. No proof of better accuracy |
+| Runner | Pairing, approval inbox, signed reports, audit, expiry and revoke. Upload is a separate one-use path | No remote shell or shared credentials. Device data is not independent attestation |
 
 Acceptance requires two accounts, distinct projects, no raw snapshot retention, rejected foreign reads, token replay denial, offline compatibility, RU/EN browser checks and restore rehearsal before rollout. Snapshot results do not prove live health.
 
@@ -37,7 +37,7 @@ Build with go build ./cmd/od-submit from this branch. Run ./od-submit memory on 
 
 Соберите CLI из этой ветки командой go build ./cmd/od-submit. В Linux запустите ./od-submit memory, для CI используйте ./od-submit ci sanitized.json. В разделе «Сборщик» выдайте код для нужного проекта и типа проверки. После проверки файла и его хеша введите код в терминале без эха. Код действует 10 минут, до первой успешной отправки или отзыва. Файлы передаются целиком. В режиме memory передаются только MemTotal и MemAvailable. Сборщик не выполняет удалённых команд. Журнал разрешений показывает последние 20 событий, лимит выдачи — 20 за сутки на аккаунт.
 
-Apply 001.sql, 002.sql, 003.sql, 004.sql in order to a new private database. For upgrades back up first and apply only missing migrations. Keep SQL, settings, keys and backups outside the web root. No database port is required. Restore using a separate database with roles provisioned and invalidate restored sessions, challenges tickets and device links before activation.
+Apply 001.sql, 002.sql, 003.sql, 004.sql, 005.sql in order to a new private database. For upgrades back up first and apply only missing migrations. Keep SQL, settings, keys and backups outside the web root. No database port is required. Restore using a separate database with roles provisioned and invalidate restored sessions, challenges tickets and device links before activation.
 
 ## Devices / Исполнители
 
@@ -123,7 +123,7 @@ See [.github/workflows/device-lab.yml](../.github/workflows/device-lab.yml).
 The IaC approval and rollback test uses the separate 3.1 broker with simulated
 operator and approver accounts, a real saved plan and local state. It does
 not constitute human consent or prove public write access. Never expose the
-test broker. Public devices remain read-only.
+test broker. Normal device polling remains read-only. LAB requires a separately launched bridge.
 
 ## Disposable broker handoff / Передача лабораторного плана
 
@@ -141,7 +141,7 @@ attestation. Test accounts in CI simulate the local roles.
    Pair that device, assign a separate verified approver and stop polling.
 2. Keep the 3.1 broker inside the isolated disposable lab. Use the
    device-lab workflow's locked tools directory, networkless container
-   and OD_PANEL_REQUIRED=1. The host relay is `python3 scripts/device_bridge.py`.
+   and OD_PANEL_REQUIRED=1. The Linux host relay is `python3 scripts/device_bridge.py`.
    Connect the lab stdout to relay stdin and relay stdout to lab stdin
    through private pipes. No TTY on the container. Run the relay from a
    terminal with the keyring available. Never mount the keyring in the lab.
@@ -210,3 +210,45 @@ device journal separate from saved observations.
 провайдеров остаются на узле. Внешние сервисы доступны в режиме preview и
 могут тарифицироваться. Результат в разделе агентов. Ответ вне списка ID
 отклоняется, модель не может запускать операции.
+
+## Windows disposable Terraform exercise / Лаборатория Windows
+
+Use a private checkout of develop/console-workspace, a non-administrator
+Windows x64 terminal, Python 3.12 and Go as specified in go.mod. Download
+[Terraform 1.12.2](https://releases.hashicorp.com/terraform/1.12.2/terraform_1.12.2_windows_amd64.zip)
+from HashiCorp. Verify the archive against the official SHA256SUMS
+(`0a1565ace9da37c2778868c2e97452d8fc25e40e530bafbbab97231e69b0a201`)
+and extract terraform.exe to dist/native/. The fixture also pins the
+executable hash. Do not copy any account settings into this directory.
+
+```powershell
+go build -o dist/opendevops.exe ./cmd/opendevops
+go build -o dist/od-runner.exe ./cmd/od-runner
+.\dist\od-runner.exe enroll
+python -B scripts/native_lab.py
+```
+
+Pair once under Agents, assign a second verified reviewer, and stop any
+regular poller. Do not run enroll again for an already paired keyring.
+The script creates a temporary local terraform_data.probe with input 8081.
+The local test broker uses synthetic operator and approver roles. For
+each step select the matching Terraform LAB operation in the project,
+enter the manifest SHA-256 printed on the terminal and prepare the plan.
+The reviewer must compare the project, device, operation and fingerprint
+before confirming. The terminal owner must then enter that same hash and
+the reviewer UUID separated by a space. Refresh status to compare the
+read-back fingerprint. Repeat for rollback with the new manifest. If the
+local broker lease expires, stop and inspect status. Never reuse approvals.
+A sandbox is temporary and is discarded on exit, including on failure.
+A missing receipt is not a successful rollback.
+
+Запускайте только в закрытой рабочей копии без прав администратора.
+На вкладке агентов назначьте второго подтверждённого пользователя.
+Сверьте отпечаток, проект, устройство и направление изменения. После
+согласования введите в терминале хеш и ID согласующего через пробел.
+Обновите статус. Для возврата к 8081 повторите с новым хешем и отдельным
+согласованием. Это изменение числа во временном локальном состоянии.
+Веб-сервер не получает путь к исполняемому файлу, ключ или данные state.
+Terraform работает со встроенным ресурсом, без загрузки провайдеров,
+с отключённым checkpoint. Сетевая изоляция Windows на уровне ОС не
+гарантируется. Для изоляции на уровне ОС используйте Linux-стенд выше.

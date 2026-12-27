@@ -107,6 +107,8 @@ with sync_playwright() as pw:
             actor=reviewer.locator('article pre').first.text_content()
             click('devices')
             page.on('dialog',lambda dialog:dialog.accept())
+            page.locator('summary').filter(has_text='Setup and LAB limits').click()
+            page.get_by_text('Windows · python scripts/native_lab.py',exact=False).first.wait_for()
             click('pair')
             key=page.locator('section article pre').first.text_content()
             assert len(key)==64

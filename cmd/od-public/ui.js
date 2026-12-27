@@ -256,7 +256,10 @@ function devices(){
   for(const [key,value] of [[t('Проект','Project'),p.Project],[t('Инициатор','Requester'),p.Owner],[t('Согласующий','Approver'),p.Reviewer],[t('Устройство','Device'),p.Device],['SHA‑256',j.Digest]]){
     node(box,'small',key);node(box,'pre',value)
   }
-  if(j.Result)node(box,'pre',j.Result)
+  if(j.Result){
+  if(lab(p.Kind))node(box,'p',t('Отпечаток повторно прочитанного состояния. Сравните с локальным журналом.','Read-back fingerprint. Compare with the local journal.'))
+  node(box,'pre',j.Result)
+ }
  }
  async function reviews(){
   const data=await api('inbox')
@@ -276,14 +279,21 @@ function devices(){
  node(inbox,'h2',t('Для согласующего','For approvers'))
  action(inbox,t('Мой ID и запросы','My ID and requests'),reviews,'','inbox')
  node(control,'h2',t('Постоянное подключение','Persistent connection'))
- node(control,'p',t('Только чтение. Одна машина на именованный проект. Подключение на 7 дней, без входящих портов. Доступ подтверждает другой пользователь.','Read only. One machine per named project for 7 days, no inbound ports. A separate account must approve each check.'))
+ node(control,'p',t('Один узел на проект, привязка на 7 дней. Сервер не запускает команды. Проверки требуют согласования второго аккаунта. Изменения LAB ограничены одноразовым локальным состоянием Terraform или OpenTofu.','One device per project for 7 days. The server runs no commands. A second account approves checks. LAB changes are restricted to disposable local Terraform or OpenTofu state.'))
  if(!project){
   action(control,t('Создать или выбрать проект','Create or select a project'),()=>go('projects'))
   return
  }
  node(control,'pre','go build ./cmd/od-runner\n./od-runner enroll\n./od-runner run')
  node(control,'p',t('Для проверки памяти в Linux укажите run --memory. Сверьте ID проекта и открытый ключ из терминала перед согласованием.','For memory checks on Linux use run --memory. Verify the project ID and public key from the terminal before approving.'))
- node(control,'pre','Linux · ./od-runner run --collect=deployment');node(control,'pre',project)
+ node(control,'pre',project)
+ const guide=node(control,'details')
+ node(guide,'summary',t('Подключение и ограничения LAB','Setup and LAB limits'))
+ node(guide,'p',t('Используйте ветку develop/console-workspace. На узле нужна системная связка ключей. Сверьте ID проекта и открытый ключ. Назначьте согласующего по ID из его кабинета. Перед запуском AI или LAB остановите обычный опрос.','Use develop/console-workspace with the OS keyring. Match project ID and public key. Assign the second account using its reviewer ID. Stop normal polling before AI or LAB.'))
+ node(guide,'p',t('Windows: однократный тест встроенного ресурса, без внешнего провайдера. Linux: изолированный брокер и закрытые каналы. Согласуйте каждый хеш отдельно, включая откат. Если связь потеряна, проверьте состояние на узле перед повтором.','Windows: one disposable built-in resource, no external provider. Linux: isolated broker with private pipes. Approve each digest separately, including rollback. Inspect local state before retrying after a disconnect.'))
+ node(guide,'pre','Windows · python scripts/native_lab.py\nLinux · python3 scripts/device_bridge.py')
+ node(guide,'a',t('Инструкция по сборке и запуску ↗','Build and run guide ↗')).href='https://github.com/sugarisbad/OpenDevOps/blob/develop/console-workspace/docs/public-coverage.md'
+ node(control,'pre','Linux · ./od-runner run --collect=deployment')
  const row=node(control,'div','','row')
  action(row,t('Код подключения','Pair device'),async()=>{
   if(!confirm(t('Новый код отключит предыдущее устройство и отменит активный план. Продолжить?','A new code revokes the existing device and cancels any current plan. Continue?')))return
@@ -319,7 +329,7 @@ function devices(){
     const hint=node(panel,'p',t('Локальный экспорт JSON до 1 МиБ. В терминале передайте данные через stdin. На сервер попадут только хеш и счётчики.','Local JSON export up to 1 MiB. Pipe into stdin. Only the hash and counters leave your machine.'))
     const standard=hint.textContent;const cmd=node(panel,'pre')
     const hash=field(panel,'SHA-256','text','input-hash')
-    k.onchange=()=>{panel.hidden=['platform','memory'].includes(k.value);hash.value='';hint.textContent=lab(k.value)?t('Только одноразовый стенд. Сверьте хеш из локального брокера и независимо согласуйте. После выдачи задания отмена не прерывает локальную операцию.','Disposable lab only. Verify the local broker hash and approve independently. Cancellation cannot stop work after dispatch.'):standard;cmd.textContent=lab(k.value)?'./od-runner bridge':'./od-runner run --stdin='+k.value}
+    k.onchange=()=>{panel.hidden=['platform','memory'].includes(k.value);hash.value='';hint.textContent=lab(k.value)?t('Только одноразовый стенд. Сверьте хеш из локального брокера и независимо согласуйте. После выдачи задания отмена не прерывает локальную операцию.','Disposable lab only. Verify the local broker hash and approve independently. Cancellation cannot stop work after dispatch.'):standard;cmd.textContent=lab(k.value)?(k.value.startsWith('terraform-')?'Windows · python scripts/native_lab.py\nLinux · python3 scripts/device_bridge.py':'Linux · python3 scripts/device_bridge.py'):'./od-runner run --stdin='+k.value}
     k.onchange()
     action(b,t('Подготовить план','Prepare plan'),async()=>{const digest=hash.value.trim();if(!panel.hidden&&!/^[a-f0-9]{64}$/.test(digest))throw Error(t('Проверьте SHA-256','Check SHA-256'));await api('plan',{project,kind:k.value,digest});await refresh()},'primary','plan')
    }

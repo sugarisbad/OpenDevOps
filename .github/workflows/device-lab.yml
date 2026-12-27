@@ -2,7 +2,7 @@ name: Outbound device labs
 on:
   push:
     branches: [develop/console-workspace]
-    paths: ['cmd/od-public/**','cmd/od-runner/**','internal/agentwire/**','scripts/test_local_iac.py','scripts/test_locked_plan.py','.github/workflows/device-lab.yml']
+    paths: ['scripts/native_lab.py','scripts/approved_local.py','cmd/od-public/**','cmd/od-runner/**','internal/agentwire/**','scripts/test_local_iac.py','scripts/test_locked_plan.py','.github/workflows/device-lab.yml']
 permissions:
   contents: read
 jobs:
@@ -19,6 +19,8 @@ jobs:
           cache: false
       - run: |
           set -eu
+          python3 -m py_compile scripts/native_lab.py scripts/approved_local.py
+          GOOS=windows GOARCH=amd64 go build -o "$RUNNER_TEMP/od-runner.exe" ./cmd/od-runner
           go test ./internal/agentwire ./cmd/od-runner
           CGO_ENABLED=0 go build -o od-runner ./cmd/od-runner
           CGO_ENABLED=0 go build -o opendevops ./cmd/opendevops
