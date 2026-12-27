@@ -3,7 +3,9 @@ module github.com/sugarisbad/OpenDevOps/v3
 go 1.26.0
 
 require (
+	github.com/lib/pq v1.12.3
 	github.com/zalando/go-keyring v0.2.8
+	golang.org/x/crypto v0.62.0
 	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.49.0
 	gopkg.in/yaml.v3 v3.0.1

@@ -57,6 +57,12 @@ func ServeJournal(ctx context.Context, addr, cert, key string, config io.Reader,
 			return err
 		}
 	}
+	if file, ok := os.LookupEnv("OPENDEVOPS_IDENTITY_FILE"); ok {
+		if s.enablePasswords(file) != nil {
+			return invalid
+		}
+		defer s.passwords.db.Close()
+	}
 	if s.sso == nil {
 		for _, a := range s.keys {
 			if a.role == "admin" {

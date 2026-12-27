@@ -68,6 +68,8 @@ type project struct {
 	revoked   bool
 }
 type account struct {
+	email     string
+	epoch     int64
 	principal string
 	p         *project
 	role      string
@@ -77,16 +79,17 @@ type account struct {
 	streams   int
 }
 type Server struct {
-	sso      *federation
-	sessions map[string]panelSession
-	mu       sync.Mutex
-	host     string
-	tls      bool
-	keys     map[string]*account
-	projects map[string]*project
-	now      func() time.Time
-	slots    chan struct{}
-	boot     string
+	passwords *passwords
+	sso       *federation
+	sessions  map[string]panelSession
+	mu        sync.Mutex
+	host      string
+	tls       bool
+	keys      map[string]*account
+	projects  map[string]*project
+	now       func() time.Time
+	slots     chan struct{}
+	boot      string
 }
 
 func New(host string, tls bool, config io.Reader) (*Server, error) {
@@ -182,7 +185,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.tls {
 		scheme = "https"
 	}
-	if r.Host != s.host || (r.TLS != nil) != s.tls || r.URL.RawQuery != "" || r.URL.RawPath != "" || r.URL.ForceQuery || r.URL.IsAbs() || len(r.Header.Values("Origin")) > 1 || r.Header.Get("Origin") != "" && r.Header.Get("Origin") != scheme+"://"+s.host || r.Header.Get("Sec-Fetch-Site") == "cross-site" && !(s.sso != nil && r.Method == "GET" && r.URL.Path == "/" && r.Header.Get("Sec-Fetch-Mode") == "navigate") {
+	if r.Host != s.host || (r.TLS != nil) != s.tls || r.URL.RawQuery != "" || r.URL.RawPath != "" || r.URL.ForceQuery || r.URL.IsAbs() || len(r.Header.Values("Origin")) > 1 || r.Header.Get("Origin") != "" && r.Header.Get("Origin") != scheme+"://"+s.host || r.Header.Get("Sec-Fetch-Site") == "cross-site" && !((s.sso != nil || s.passwords != nil) && r.Method == "GET" && r.URL.Path == "/" && r.Header.Get("Sec-Fetch-Mode") == "navigate") {
 		w.WriteHeader(403)
 		return
 	}
@@ -191,6 +194,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		defer func() { <-s.slots }()
 	default:
 		w.WriteHeader(429)
+		return
+	}
+	if s.passwords != nil && r.URL.Path == "/account" {
+		s.passwordRequest(w, r)
 		return
 	}
 	if r.Method == "GET" {
@@ -206,7 +213,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			io.WriteString(w, style)
 		case "/access-mode":
 			w.Header().Set("Content-Type", "application/json")
-			if s.sso != nil {
+			if s.passwords != nil {
+				json.NewEncoder(w).Encode(map[string]any{"project": s.passwords.Project, "password": true, "registration": s.passwords.Registration})
+			} else if s.sso != nil {
 				json.NewEncoder(w).Encode(map[string]string{"project": s.sso.Project})
 			} else {
 				io.WriteString(w, "{}")
@@ -226,7 +235,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	cookie := false
-	if s.sso != nil && len(r.Header.Values("Authorization")) == 0 && r.Header.Get("Origin") == scheme+"://"+s.host {
+	if (s.sso != nil || s.passwords != nil) && len(r.Header.Values("Authorization")) == 0 && r.Header.Get("Origin") == scheme+"://"+s.host {
 		if c, e := r.Cookie("__Host-od-session"); e == nil {
 			token = c.Value
 			ok = true
@@ -248,7 +257,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	now := s.now()
-	if a == nil || s.sso == nil && a.role == "admin" || s.sso != nil && (cookie != browser || !browser && a.role != "runner" || parts[3] == "stream") || a.p != s.projects[parts[2]] || a.role == "runner" && a.p.revoked {
+	if a == nil || (cookie && a.email == "" && s.passwords != nil) || (a.email != "" && (!cookie || parts[3] != "history" && parts[3] != "logout")) || s.sso == nil && a.role == "admin" || s.sso != nil && (cookie != browser || !browser && a.role != "runner" || parts[3] == "stream") || a.p != s.projects[parts[2]] || a.role == "runner" && a.p.revoked {
 		s.mu.Unlock()
 		w.WriteHeader(403)
 		return
@@ -294,8 +303,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		status, data := s.panelAuth(a, parts[3], hash, args, r.Header.Get("X-Request-ID"))
-		if s.sso != nil && status == 200 {
-			delete(s.sso.grants, hash)
+		if (s.sso != nil || cookie) && status == 200 {
+			if s.sso != nil {
+				delete(s.sso.grants, hash)
+			}
 			http.SetCookie(w, &http.Cookie{Name: "__Host-od-session", Secure: true, HttpOnly: true, Path: "/", MaxAge: -1})
 		}
 		s.mu.Unlock()

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, develop/agent, develop/3.0]
+    branches: [main, develop/agent, develop/3.0, develop/platform]
   pull_request:
   workflow_dispatch:
 
@@ -53,6 +53,9 @@ jobs:
         run: test -z "$(gofmt -l cmd internal)"
       - run: go vet ./...
       - run: go test -cover ./...
+      - name: Disposable PostgreSQL and TLS mail confirmation
+        if: runner.os == 'Linux'
+        run: bash scripts/test_identity.sh
       - run: go build -trimpath ./cmd/opendevops
       - name: Verify ephemeral build evidence and release replay protection
         if: runner.os == 'Linux'

@@ -157,6 +157,9 @@ func (f *federation) active(ctx context.Context, g grant, now time.Time) bool {
 	return g.access != "" && f.unchanged() && f.exchange(ctx, "/introspect", url.Values{"token": {g.access}}, &v) && v.Active && v.Sub == g.subject && v.Iss == f.Issuer && v.Client == f.Client && v.Exp > now.Unix() && v.Exp > time.Now().Unix() && f.unchanged()
 }
 func (s *Server) validMember(hash string, a *account) bool {
+	if a != nil && a.email != "" {
+		return s.passwords != nil && s.activeSession(hash, a) && s.passwords.valid(a) && s.activeSession(hash, a)
+	}
 	if s.sso == nil {
 		return true
 	}

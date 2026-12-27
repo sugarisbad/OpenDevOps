@@ -3,8 +3,28 @@
 const $=id=>document.getElementById(id)
 let ru=navigator.language.startsWith('ru'),key='',project='',boot='',controller,version=0,records={}
 const t=(en,local)=>ru?local:en
-let federation=''
+let federation='',passwordMode=false
+let confirmation=/^#confirm=[a-f0-9]{64}$/.test(location.hash)?location.hash.slice(9):''
+if(confirmation)history.replaceState(null,'','/')
+async function account(action){
+ const body=action==='confirm'?{action,token:confirmation,password:$('pw').value}:{action,email:$('mail').value,...(action==='login'?{password:$('pw').value}:{})}
+ $('pw').value=''
+ $('feedback').textContent='…'
+ try{
+ const r=await fetch('/account',{method:'POST',headers:{'Content-Type':'application/json','X-OD-Intent':'account'},body:JSON.stringify(body),credentials:'same-origin',redirect:'error',signal:AbortSignal.timeout(12000)})
+ if(!r.ok)throw Error()
+ if(action==='login'||action==='confirm'){location.replace('/');return}
+ $('feedback').textContent=t('If eligible, check email. Links expire in 15 minutes.','Если запрос допустим, проверьте почту. Ссылка действует 15 минут.')
+ }catch{$('feedback').textContent=t('Request denied. Check access, link or retry later.','Отказ. Проверьте доступ, ссылку или повторите позже.')}
+}
+$('signin').onclick=()=>account(confirmation?'confirm':'login')
+$('register').onclick=()=>account('register')
+$('recover').onclick=()=>account('reset')
 function labels(){
+ $('pwlabel').textContent=confirmation?t('New password (15+ characters)','Новый пароль (от 15 символов)'):t('Password','Пароль')
+ $('signin').textContent=confirmation?t('Set password','Задать пароль'):t('Sign in','Войти')
+ $('register').textContent=t('Register / resend','Регистрация / повторное письмо')
+ $('recover').textContent=t('Reset password','Восстановить пароль')
  $('sso').textContent=t('Sign in with SSO','Войти через SSO')
  $('endAll').textContent=t('End all project sessions','Завершить все сеансы проекта')
  document.documentElement.lang=ru?'ru':'en'
@@ -463,7 +483,7 @@ async function refresh(){
  if(next.workspace?.project!==project&&next.role!=='admin'){expire();throw Error()}
  records=next
  $('scope').textContent=project+' / '+records.role
- $('sso').hidden=true;$('login').hidden=true
+ $('identity').hidden=true;$('sso').hidden=true;$('login').hidden=true
  $('session').hidden=false
  render()
 }
@@ -478,7 +498,7 @@ function reset(){
  $('past').hidden=true
  $('past').textContent=''
  observation=null
- $('sha').value='';version++;controller?.abort();key='';project='';records={};$('token').value='';$('scope').textContent='';$('status').textContent='';$('sso').hidden=!federation;$('login').hidden=!!federation;$('session').hidden=true;render()
+ $('sha').value='';version++;controller?.abort();key='';project='';records={};$('token').value='';$('scope').textContent='';$('status').textContent='';$('identity').hidden=!passwordMode;$('pw').value='';$('sso').hidden=passwordMode||!federation;$('login').hidden=!!federation;$('session').hidden=true;render()
 }
 async function perform(fn){
  const v=version
@@ -559,7 +579,13 @@ labels()
  const mode=await (await fetch('/access-mode',{credentials:'omit',redirect:'error'})).json()
  if(!mode.project)return
  federation=mode.project
+ passwordMode=!!mode.password
+ $('register').hidden=!mode.registration||!!confirmation
+ $('recover').hidden=!!confirmation
+ $('mail').parentElement.hidden=!!confirmation
+ if(confirmation)$('pw').autocomplete='new-password'
  reset()
+ if(confirmation&&passwordMode)return
  project=federation
  const v=version
  boot=await (await fetch('/epoch',{credentials:'omit',redirect:'error'})).text()

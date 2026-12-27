@@ -5,6 +5,11 @@
 <body><main>
 <header><strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M27 3H10L3 10V22L10 29H27" fill="none" stroke="currentColor" stroke-width="3"/><path d="m14 9 8 7-8 7" fill="none" stroke="#52d9b2" stroke-width="3"/></svg>OpenDevOps</strong><span>Self-hosted</span><button id="lang">RU</button></header>
 <h1 id="title"></h1><p id="hint"></p>
+<section id="identity" hidden>
+<label>Email<input id="mail" type="email" autocomplete="username"></label>
+<label><span id="pwlabel"></span><input id="pw" type="password" maxlength="256" autocomplete="current-password"></label>
+<button id="signin"></button><button id="register"></button><button id="recover"></button><p role="status" id="feedback"></p>
+</section>
 <button id="sso" hidden></button>
 <section id="login">
 <label><span id="pl"></span><input id="project" maxlength="32" autocomplete="off" spellcheck="false"></label>
