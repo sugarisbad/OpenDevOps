@@ -1,5 +1,37 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>OpenDevOps · Console</title>
-<style>body{background:#101820;color:#eff8ff;font:17px/1.5 system-ui;margin:auto;max-width:42rem;padding:5vw}button,input,textarea{font:inherit;border:1px solid #79919c;border-radius:.6rem;padding:.7rem;max-width:100%;box-sizing:border-box;margin:.35rem 0}button{background:#87eed3;color:#132e2e;cursor:pointer}input,textarea{width:100%}a,output{color:#87eed3}pre{white-space:pre-wrap;overflow-wrap:anywhere}button:disabled{opacity:.6}</style>
-<a href="/">◯ OpenDevOps</a> · <button id="lang">EN</button>
-<main><h1></h1><p></p><section hidden id="account"><label>Email<input type="email" autocomplete="username"></label><label><span></span><input type="password" minlength="12" maxlength="256"></label></section>
-<section hidden id="panel"><textarea rows="6"></textarea></section><nav></nav><output role="status"></output><pre></pre></main><script src="/console/ui.js"></script></html>
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenDevOps · Workspace</title>
+<link rel="icon" href="/mark.svg">
+<style>
+@font-face{font-family:Manrope;src:url(/fonts/manrope-latin.woff2);font-weight:200 900;font-display:swap}
+@font-face{font-family:Manrope;src:url(/fonts/manrope-cyrillic.woff2);font-weight:200 900;unicode-range:U+0400-052F;font-display:swap}
+*{box-sizing:border-box}body{margin:0;color:#eef6fa;background:#0a1018;font:500 15px/1.6 Manrope,system-ui,sans-serif;--line:#263444;--ice:#86f4d0;--dim:#a4b4c6;color-scheme:dark}
+h1,h2,h3,p{margin:0 0 16px}h1{font-size:clamp(28px,4vw,48px);line-height:1.13;letter-spacing:-.04em}h2{font-size:22px;letter-spacing:-.03em}p,small,time{color:var(--dim)}small{font-size:13px}a{color:var(--ice);text-decoration:none}a:hover{text-decoration:underline}
+button,input,textarea,select{font:inherit;border:1px solid var(--line);border-radius:11px;padding:12px 16px;background:#152131;color:inherit;max-width:100%;min-width:0}button,select{cursor:pointer}button{font-weight:700;transition:background .15s}button:hover{background:#243649}button:disabled{opacity:.55;cursor:progress}button.primary{color:#0a2321;background:var(--ice);border-color:transparent}button.primary:hover{background:#b3ffe9}
+input,textarea,select{width:100%;background:#0b141f}textarea,pre,code,.kicker{font:13px/1.6 ui-monospace,Consolas,monospace}textarea{resize:vertical;min-height:120px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:440px;overflow:auto}label{display:grid;gap:6px;margin-bottom:16px;font-weight:650} :focus-visible{outline:3px solid #6abaff;outline-offset:3px}
+header,.row,.between{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.between{justify-content:space-between}header{padding:18px 4vw;border-bottom:1px solid var(--line);background:#0b121c}header img{display:block;width:174px}header button{padding:7px 12px}
+#auth{display:grid;grid-template-columns:1.15fr 1fr;gap:8vw;align-items:center;max-width:1150px;margin:6vh auto;padding:32px}
+#intro{position:relative;padding:16px 0}#intro p{max-width:425px;font-size:17px}
+.art{width:100%;max-height:280px;display:block;margin:0 auto 30px;background:radial-gradient(ellipse,#163849 0%,transparent 68%)}
+.kicker{color:var(--ice);letter-spacing:.11em;text-transform:uppercase;margin-bottom:14px}
+.box,article{background:#101a27;border:1px solid var(--line);border-radius:20px;padding:clamp(18px,3vw,34px);min-width:0;overflow-wrap:anywhere}
+#auth .box{box-shadow:0 24px 80px #0004;border-top-color:#416358}#auth h2{font-size:28px}#auth button{width:100%;margin-top:8px}.quiet{background:transparent;color:var(--dim);border-color:transparent}.danger{color:#ffb1a6}
+#workspace{display:grid;grid-template-columns:245px minmax(0,1fr);max-width:1520px;margin:auto}aside{padding:32px 18px;min-height:calc(100vh - 82px);border-right:1px solid var(--line)}nav{display:grid;gap:5px;margin:28px 0}nav button{text-align:left;color:var(--dim);background:transparent;border-color:transparent}nav [aria-current=true]{background:#15302f;color:var(--ice)}
+main{padding:clamp(18px,4vw,54px);max-width:1140px;width:100%;margin:auto;align-self:start;margin-top:0}
+main h1{font-size:34px;margin-bottom:24px}.hero{background:radial-gradient(circle at 90% 30%,#204c50,transparent 65%),#121f2b;display:grid;grid-template-columns:1.5fr 1fr;align-items:center;margin-bottom:24px}.hero .art{margin:0}.hero h2{font-size:clamp(24px,3vw,32px);line-height:1.24}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px;margin:18px 0}.grid button{text-align:left;display:grid;gap:5px}.grid small{font-weight:500}.num{font-size:28px;color:var(--ice)}.pill{font-size:12px;color:var(--ice);background:#16322f;border-radius:20px;padding:5px 12px}
+details{border-top:1px solid var(--line);padding:16px 0}summary{cursor:pointer;font-weight:700}details p{margin:12px 0}article{margin:18px 0}output:not(:empty){display:block;position:sticky;top:5px;z-index:5;margin:auto;max-width:900px;padding:12px 18px;background:#193c40;color:#cafef0;border-radius:12px}output.error:not(:empty){background:#512934;color:#ffdddc}
+[hidden]{display:none!important}
+@media(max-width:800px){#auth,#workspace{grid-template-columns:100%;margin:0;gap:0}#auth{padding:22px;max-width:520px;margin:auto}#intro{padding:0}#intro .art{height:104px;margin-bottom:12px}#intro p,#intro .kicker{display:none}header img{width:145px}aside{min-height:auto;padding:14px;border:0;border-bottom:1px solid var(--line)}nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0 0}nav button{font-size:clamp(11px,3.3vw,14px);padding:11px 1px;text-align:center;overflow-wrap:anywhere}aside label{margin-bottom:6px}aside .links{display:none}.hero{grid-template-columns:1fr}.hero .art{display:none}main h1{font-size:28px}.grid{grid-template-columns:1fr 1fr}.grid button{padding:12px;overflow-wrap:anywhere}.grid article{margin:0;padding:12px}header .row{gap:4px}header button{font-size:13px}}
+</style>
+<header><a href="/"><img src="/brand/wordmark-dark.svg" alt="OpenDevOps"></a><div class="row"><button id="lang">EN</button><button hidden id="logout"></button></div></header>
+<output role="status" aria-live="polite"></output>
+<template id="figure"><svg class="art" viewBox="0 0 440 250" aria-hidden="true">
+<defs><pattern id="dots" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#89bfc8" opacity=".24"/></pattern><linearGradient id="arc"><stop stop-color="#73ebcb"/><stop offset="1" stop-color="#6ea9ff"/></linearGradient></defs>
+<rect width="440" height="250" fill="url(#dots)"/>
+<g fill="none" stroke="#85a6bc" opacity=".4"><ellipse cx="220" cy="125" rx="188" ry="62" transform="rotate(-18 220 125)"/><circle cx="220" cy="125" r="100" stroke-dasharray="4 7"/><path d="M22 124H418M220 8V242"/></g>
+<g fill="none" stroke="url(#arc)" stroke-width="16" stroke-linecap="round"><path d="M274 84A68 68 0 1 0 274 166"/><path d="M185 126l23 22 48-49" stroke-width="11"/></g>
+<g fill="#89f6d2" stroke="#154d48" stroke-width="6"><circle cx="57" cy="205" r="8"/><circle cx="380" cy="45" r="8"/><circle cx="320" cy="125" r="7"/></g></svg></template>
+<div id="auth" hidden><div id="intro"></div><section class="box" id="card"></section></div>
+<div id="workspace" hidden><aside><label id="scope"></label><nav></nav><div class="links"></div></aside><main></main></div>
+<script src="/console/ui.js"></script></html>

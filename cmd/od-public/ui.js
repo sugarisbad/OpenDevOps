@@ -1,43 +1,239 @@
 'use strict'
-const el=x=>document.querySelector(x),email=el('input'),pass=el('[type=password]'),snap=el('textarea')
-let token=location.hash.slice(1),en=navigator.language.startsWith('en'),active=false,busy=false
+const $=q=>document.querySelector(q), out=$('output'),main=$('main')
+let en=navigator.language.startsWith('en'),token=location.hash.slice(1),busy=false,active=false,project='',projects=[],reports=[],mode=token?'confirm':'login',view='dashboard',kind='logs'
 history.replaceState(null,'','/console/')
-const t=(ru,eng)=>en?eng:ru
+const t=(a,b)=>en?b:a
+const art=()=>$('#figure').content.cloneNode(true)
+function node(parent,tag,text='',cls=''){
+ const e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e
+}
+function action(parent,title,fn,cls='',id=''){
+ const b=node(parent,'button',title,cls);b.type='button';b.onclick=()=>task(fn);if(id)b.id=id;return b
+}
+function field(parent,title,type,id){
+ const l=node(parent,'label',title),e=node(l,['textarea','select'].includes(type)?type:'input')
+ if(e.tagName==='INPUT')e.type=type
+ e.id=id;return e
+}
+function note(text,error=false){out.className=error?'error':'';out.textContent=text}
+function reset(){active=false;reports=[];projects=[];project='';mode='login';view='dashboard';main.replaceChildren();$('#scope').replaceChildren();draw()}
+async function task(fn){
+ if(busy)return
+ busy=true;document.body.inert=true
+ note(t('Проверяем…','Checking…'))
+ try{const msg=await fn();note(typeof msg==='string'?msg:'')}
+ catch(err){
+ const code=Number(err.message)
+ if(code===401&&active)reset()
+ note(({400:t('Проверьте поля и размер файла.','Check fields and file size.'),401:t('Проверьте данные входа или срок действия ссылки и сессии.','Check credentials, session or link expiry.'),403:t('Нет доступа к проекту.','Project access denied.'),409:t('Имя уже занято или достигнут лимит.','Duplicate name or project limit reached.'),413:t('Файл слишком большой.','File too large.'),422:t('Формат не подходит. Проверьте тип и полноту выгрузки.','Invalid format. Check type and completeness.'),429:t('Слишком много запросов. Повторите позже.','Rate limit reached. Try later.')})[code]||t('Не удалось завершить запрос. Проверьте подключение и входные данные.','Request failed. Check connection and inputs.'),true)
+ }finally{busy=false;document.body.inert=false}
+}
+async function api(op,args={}){
+ const r=await fetch('/console/api',{method:'POST',headers:{'Content-Type':'application/json','X-Console':'1'},body:JSON.stringify({op,...args}),redirect:'error',signal:AbortSignal.timeout(20000)})
+ if(!r.ok)throw Error(String(r.status))
+ return r.json()
+}
+function auth(){
+ const intro=$('#intro'),card=$('#card')
+ intro.replaceChildren(art());card.replaceChildren()
+ node(intro,'div','OpenDevOps   /   3.1','kicker')
+ node(intro,'h1',t('От сигнала до причины сбоя','From signal to root cause'))
+ node(intro,'p',t('Сравнивайте журналы, проверяйте планы и сохраняйте результаты в личных проектах.','Compare logs, review plans and keep results in private projects.'))
+ const labels={login:t('Войти','Sign in'),register:t('Создать аккаунт','Create account'),reset:t('Сбросить пароль','Reset password'),confirm:t('Задать пароль','Set password')}
+ node(card,'div',t('Личный кабинет','Workspace'),'kicker')
+ node(card,'h2',labels[mode])
+ const login=mode==='login',confirming=mode==='confirm'
+ node(card,'p',login?t('Используйте подтверждённый адрес почты.','Use your verified email address.'):confirming?t('Не менее 12 символов.','Use at least 12 characters.'):t('Ссылка из письма действует 20 минут.','The email link expires in 20 minutes.'))
+ const email=confirming?null:field(card,'Email','email','email')
+ if(email){email.autocomplete='username';email.required=true;email.placeholder='you@example.com'}
+ const pass=login||confirming?field(card,t('Пароль','Password'),'password','password'):null
+ if(pass){pass.autocomplete=login?'current-password':'new-password';pass.required=true;pass.minLength=12;pass.maxLength=256}
+ const submit=action(card,labels[mode],async()=>{
+  if(email&&!email.reportValidity()||pass&&!pass.reportValidity())return
+  const body={}
+  if(email)body.email=email.value.trim()
+  if(pass){body.password=pass.value;pass.value=''}
+  if(confirming)body.token=token
+  await api(mode,body)
+  if(login){await enter();return}
+  token='';mode='login';draw()
+  return confirming?t('Пароль установлен. Войдите.','Password set. Sign in.'):t('Если запрос допустим, проверьте почту и папку «Спам».','If eligible, check your inbox and spam folder.')
+ },'primary','submit')
+ card.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')submit.click()}
+ for(const k of login?['register','reset']:['login'])action(card,labels[k],()=>{mode=k;token='';auth()},k==='reset'?'quiet':'',k)
+ node(card,'hr').style.border='1px solid #253445'
+ node(card,'a',t('Без входа · Локальные инструменты ↗','Continue offline · Browser tools ↗')).href=en?'/en/':'/'
+}
+function kinds(){return {logs:t('Расследование','Investigation'),cluster:'Kubernetes / Helm',sre:'SRE · Alert replay',review:'Git diff',ci:'GitHub Actions',release:t('Релиз · RU','Release · RU'),oci:'OCI · Digest',compose:'Docker Compose',terraform:'Terraform',opentofu:'OpenTofu',ansible:'Ansible',disk:'Linux · Disk',service:'Linux · systemd',pressure:'Linux · PSI',memory:'Linux · Memory',yandex:'Yandex Cloud',selectel:'Selectel',vk:'VK Cloud'}}
+const base=()=>en?'/en/':'/'
+async function enter(){
+ const list=await api('projects'),rows=await api('history')
+ projects=list;reports=rows;active=true;view='dashboard';project='';draw()
+}
+async function change(id){
+ const rows=await api('history',{project:id})
+ project=id;reports=rows;view='dashboard';draw()
+}
+function go(name){view=name;draw();window.scrollTo(0,0)}
 function draw(){
- document.documentElement.lang=en?'en':'ru'
- el('#lang').textContent=en?'RU':'EN'
- el('h1').textContent=active?t('Мои расследования','My investigations'):token?t('Новый пароль','New password'):t('Вход и регистрация','Sign in or register')
- el('p').textContent=active?t('Только диагностика. Уберите секреты до отправки. Сохраняются последние 20 отчётов.','Diagnostics only. Remove secrets first. Last 20 reports retained.'):token?t('Задайте пароль и войдите заново.','Set a password and sign in again.'):t('Для регистрации или сброса укажите только email. Ссылка действует 20 минут.','Enter only your email to register or reset. Links expire in 20 minutes.')
- el('#account').hidden=active;email.parentElement.hidden=!!token;el('#panel').hidden=!active
- el('span').textContent=t('Пароль от 12 символов','Password, 12+ characters')
- pass.autocomplete=token?'new-password':'current-password'
- snap.placeholder=t('Обезличенный журнал','Sanitized logs');snap.setAttribute('aria-label',snap.placeholder)
- const labels=active?{diagnose:t('Проверить','Diagnose'),history:t('История','History'),clear:t('Удалить историю','Clear history'),logout:t('Выйти','Sign out')}:token?{confirm:t('Сохранить','Save')}:{login:t('Войти','Sign in'),register:t('Регистрация','Register'),reset:t('Сбросить пароль','Reset password')}
- const nav=el('nav');nav.replaceChildren()
- for(const [op,title] of Object.entries(labels)){const b=document.createElement('button');b.textContent=title;b.onclick=()=>run(op);nav.append(b,' ')}
+ document.documentElement.lang=en?'en':'ru';$('#lang').textContent=en?'RU':'EN'
+ $('header a').href=base()
+ $('#auth').hidden=active;$('#workspace').hidden=!active;$('#logout').hidden=!active
+ if(!active)return auth()
+ $('#card').replaceChildren();$('#intro').replaceChildren()
+ $('#logout').textContent=t('Выйти','Sign out')
+ const scope=$('#scope');scope.textContent=t('Проект','Project')
+ const sel=node(scope,'select');sel.id='project'
+ sel.add(new Option(t('Личный','Personal'),''))
+ for(const p of projects)sel.add(new Option(p.name,p.id))
+ sel.value=project;sel.onchange=()=>{const id=sel.value;sel.value=project;task(()=>change(id))}
+ const nav=$('nav');nav.replaceChildren()
+ const pages={dashboard:t('Обзор','Overview'),checks:t('Проверки','Checks'),history:t('История','History'),projects:t('Проекты','Projects'),runner:t('Сборщик','Runner'),tools:t('Инструменты','Tools')}
+ for(const [key,title] of Object.entries(pages))action(nav,title,async()=>{if(key==='history')reports=await api('history',{project});go(key)},'',key).setAttribute('aria-current',String(key===view))
+ main.replaceChildren();node(main,'div','OpenDevOps   /   '+sel.selectedOptions[0].text,'kicker')
+ node(main,'h1',pages[view])
+ if(view==='dashboard'){
+  const hero=node(main,'div','','box hero'),left=node(hero,'div')
+  node(left,'div',t('Агент · Режим правил','Agent · Rules mode'),'kicker')
+  node(left,'h2',t('Что произошло после релиза?','What changed after the release?'))
+  node(left,'p',t('Добавьте журнал сбоя и повторную проверку. Сопоставим сигналы и покажем следующие действия.','Add an incident log and a follow-up. Compare evidence and see next steps.'))
+  action(left,t('Начать расследование →','Start investigation →'),()=>{kind='logs';go('checks')},'primary','start');hero.append(art())
+  const stats=node(main,'div','','grid')
+  for(const [n,title] of [[reports.length,t('Отчётов в проекте','Project reports')],[new Set(reports.map(x=>x.kind||'logs')).size,t('Типов проверок','Check types')],[projects.length+1,t('Мои проекты','My projects')]]){
+   const b=node(stats,'article');node(b,'div',n,'num');node(b,'small',title)
+  }
+  node(main,'h2',t('Последние проверки','Recent checks'));historyList(4)
+ }
+ if(view==='checks')checks()
+ if(view==='history'){
+  const row=node(main,'div','','row')
+  if(reports.length){
+   action(row,t('Экспорт JSON','Export JSON'),()=>download(reports))
+   action(row,t('Очистить проект','Clear project history'),async()=>{if(confirm(t('Удалить все отчёты выбранного проекта?','Delete all reports for this project?'))){reports=await api('clear',{project});draw()}},'danger')
+  }
+  historyList(20)
+ }
+ if(view==='projects'){
+  const box=node(main,'article');node(box,'h2',t('Новый проект','New project'))
+  node(box,'p',t('Доступ только у вас. В каждом проекте хранятся последние 20 отчётов. До 12 дополнительных проектов.','Owner only. Last 20 reports per project. Up to 12 extra projects.'))
+  const n=field(box,t('Имя · латиница, цифры, . _ -','Name · letters, digits, . _ -'),'text','name');n.maxLength=40;n.placeholder='payments-staging'
+  action(box,t('Создать проект','Create project'),async()=>{projects=await api('create',{name:n.value});await change(projects.find(x=>x.name===n.value).id)},'primary','create')
+  for(const opt of sel.options)action(node(main,'article'),opt.text+' →',()=>change(opt.value))
+ }
+ if(view==='runner')runner()
+ if(view==='tools'){
+  node(main,'p',t('Данные браузерных инструментов остаются во вкладке. Для активных подключений нужен собственный сервер.','Browser tools keep inputs in this tab. Live connections require your own server.'))
+  for(const [url,label] of [['cli/','WASM CLI'],['kubernetes-helm/','Kubernetes / Helm'],['terraform/','Terraform'],['github-actions/','GitHub Actions'],['#integrations',t('Каталог интеграций','Integration catalog')],['#setup','Self-hosted']])node(node(main,'article'),'a',label+' ↗').href=base()+url
+  node(main,'p',t('Облака РФ · анализ выгрузок. Подключения к API в статусе preview. Модели и операции SSH настраиваются на вашей стороне.','Russian clouds · snapshot review. Hosted APIs are preview. Configure AI and SSH privately.'))
+ }
 }
-async function run(op){
- if(busy||op==='clear'&&!confirm(t('Удалить все отчёты?','Delete all reports?')))return
- busy=true;const out=el('output');out.textContent='…'
- const body={op}
- if(['login','register','reset'].includes(op))body.email=email.value
- if(['login','confirm'].includes(op))body.password=pass.value
- if(op==='confirm')body.token=token
- if(op==='diagnose')body.snapshot=snap.value
- pass.value=''
- try{
- const r=await fetch('/console/api',{method:'POST',headers:{'Content-Type':'application/json','X-Console':'1'},body:JSON.stringify(body),redirect:'error'})
- if(!r.ok){if(r.status===401){active=false;el('pre').textContent='';snap.value='';draw()}throw Error(String(r.status))}
- const result=await r.json()
- if(op==='login')active=true
- if(op==='logout'){active=false;snap.value='';email.value='';el('pre').textContent=''}
- if(op==='confirm')token=''
- if(Array.isArray(result))el('pre').textContent=result.length?JSON.stringify(result,null,2):t('История пуста','No reports')
- draw()
- out.textContent=['register','reset'].includes(op)?t('Если запрос допустим, проверьте почту.','If eligible, check your inbox.'):t('Готово','Done')
- }catch(e){out.textContent=e.message==='429'?t('Повторите позже','Try again later'):t('Проверьте данные, срок ссылки или доступность сервера.','Check credentials, link expiry or service availability.')}
- finally{busy=false}
+function download(v){
+ const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(v,null,2)],{type:'application/json'}))
+ a.href=u;a.download='opendevops-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)
 }
-el('#lang').onclick=drawLanguage
-function drawLanguage(){en=!en;draw()}
-draw()
+function historyList(limit){
+ const box=node(main,'article')
+ if(!reports.length){node(box,'h3',t('Пока нет отчётов','No reports yet'));node(box,'p',t('Здесь появятся результаты серверных проверок.','Run a server check to see results here.'));action(box,t('Выбрать проверку','Choose check'),()=>go('checks'));return}
+ for(const [i,r] of reports.slice(0,limit).entries()){
+  const d=node(box,'details');d.open=i===0&&view==='history'
+  const head=node(d,'summary'),data=r.summary||r
+  node(head,'span',kinds()[r.kind||'logs']+' · '+new Date(r.at).toLocaleString(en?'en-GB':'ru-RU'))
+  if(r.source)node(d,'span',r.source,'pill')
+  if(data.state)node(d,'span',data.state,'pill')
+  if(data.title)node(d,'h3',data.title)
+  if(data.advice)node(d,'p',data.advice)
+  if(data.evidence)for(const e of data.evidence)node(d,'div',e.source+' · '+e.rule+' · '+t('строка ','line ')+e.line)
+  if(data.next)node(d,'p',t('Далее · ','Next · ')+data.next)
+  if(!data.journal){
+   for(const obj of Array.isArray(data)?data:[data]){
+    const row=node(d,'div','','row')
+    for(const [key,value] of Object.entries(obj))if(value!=null&&typeof value!=='object')node(row,'code',key+' · '+value,'pill')
+   }
+  }
+  const raw=node(d,'details');node(raw,'summary',t('Доказательства · JSON','Evidence · JSON'));node(raw,'pre',JSON.stringify(data,null,2))
+  action(d,t('Скачать отчёт','Download report'),()=>download(r))
+ }
+}
+function checks(){
+ const box=node(main,'section','','box')
+ const sel=field(box,t('Тип проверки','Check type'),'select','kind')
+ for(const [id,title] of Object.entries(kinds()))sel.add(new Option(title,id))
+ sel.value=kind;sel.onchange=()=>{kind=sel.value;note('');draw()}
+ const cluster=kind==='cluster',local=cluster||['logs','review','ci','ansible','opentofu','terraform'].includes(kind)
+ const hints={logs:t('Журнал инцидента и необязательная повторная проверка','Incident log and optional follow-up'),cluster:'kubectl get pods, events · Helm list · JSON',sre:'OpenDevOps SRE replay · JSON',review:'git diff',release:'OpenDevOps ru release · JSON',oci:'Repository, CI, Deployment, Runtime, OS, Architecture · JSON',compose:'ID, Project, Service, State, Health, Restarts, Networks · JSON[]',terraform:'terraform show -json',opentofu:'tofu show -json',ci:'GitHub Actions jobs · JSON',ansible:'Ansible JSON callback',memory:'MemTotal + MemAvailable · /proc/meminfo',service:'systemctl show · LoadState, ActiveState',pressure:'/proc/pressure · PSI',disk:'df · Use%'}
+ node(box,'p',hints[kind]||t('Инвентаризация ВМ · JSON','VM inventory · JSON'))
+ const ns=cluster?field(box,'Namespace','text','namespace'):null
+ if(ns)ns.value='default'
+ const inputs=[]
+ for(const title of cluster?['Pods','Events','Helm releases']:kind==='logs'?[t('Исходный журнал','Initial log'),t('После изменения · необязательно','Follow-up · optional')]:[t('Содержимое файла','File contents')]){
+  const area=field(box,title,'textarea','f'+(inputs.length+1));inputs.push(area)
+  area.placeholder=t('Вставьте текст или выберите файл ниже','Paste text or select a file below')
+  const file=field(box,t('Импорт','Import'),'file','file'+inputs.length)
+  file.onchange=()=>task(async()=>{area.value='';const f=file.files[0];if(!f)return;if(f.size>512*1024)throw Error('413');area.value=await f.text()})
+ }
+ const result=node(main,'article');result.hidden=true
+ const row=node(box,'div','','row')
+ if(local)action(row,t('Локально · WASM','Local · WASM'),async()=>{
+  result.hidden=true
+  if(!inputs[0].value.trim()||cluster&&(!/^[a-z0-9-]{1,63}$/.test(ns.value)||inputs.some(x=>!x.value.trim())))throw Error('400')
+  const command=cluster?'cluster '+ns.value+' f1 f2 f3':kind==='logs'?'agent investigate f1'+(inputs[1].value?' f2':''):kind+' f1'
+  const files=Object.fromEntries(inputs.map((x,i)=>['f'+(i+1),x.value]))
+  const worker=new Worker('/worker.js')
+  try{
+   const data=await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('timeout')),40000)
+    worker.onerror=()=>{clearTimeout(timer);reject(Error('worker'))}
+    worker.onmessage=({data})=>{if(data.ready){worker.postMessage({kind:'cli',command,files});return}
+     clearTimeout(timer);if(data.failed||data.error)reject(Error('422'));else resolve(data.output||data)}
+   })
+   result.replaceChildren();result.hidden=false;node(result,'h2',t('Локальный результат','Local result'));node(result,'pre',typeof data==='string'?data:JSON.stringify(data,null,2))
+  }finally{worker.terminate()}
+ },'','offline')
+ if(!cluster)action(row,t('Проверить и сохранить','Analyze and save'),async()=>{
+  const snapshot=inputs[0].value,follow=inputs[1]?.value||''
+  if(new TextEncoder().encode(snapshot+follow).length>16384)throw Error('413')
+  reports=await api('diagnose',{project,kind,snapshot,follow});go('history')
+ },'primary','analyze')
+ action(row,t('Очистить','Clear'),()=>draw(),'quiet')
+ node(box,'p',cluster?t('Только в браузере.','Browser only.'):t('«Проверить и сохранить» отправляет до 16 КиБ на сервер. Удалите секреты заранее. В истории остаётся сводка.','Analyze and save sends up to 16 KiB to the server. Remove secrets first. Only the summary is retained.'))
+}
+$('#lang').onclick=()=>{en=!en;draw()}
+$('#logout').onclick=()=>task(async()=>{await api('logout');reset()})
+if(token)draw()
+else task(async()=>{try{await enter()}catch(err){reset();if(err.message!=='401')throw err}})
+function runner(){
+ const body=node(main,'article')
+ node(body,'h2',t('Подключить локальный сборщик','Connect a local collector'))
+ node(body,'p',t('Разрешение действует 10 минут для одного отчёта в выбранный проект. Новое разрешение отзывает предыдущее. Входа в проект или удалённого запуска команд нет.','A grant accepts one report for this project within 10 minutes. A new grant replaces the previous one. No project login or remote commands.'))
+ const choice=field(body,t('Разрешённая проверка','Allowed check'),'select','allow')
+ for(const k of ['memory','disk','service','ci','ansible','compose','terraform','opentofu'])choice.add(new Option(kinds()[k],k))
+ node(body,'p',t('Соберите CLI из проверенной ветки. Память берётся из /proc/meminfo, для остальных проверок нужен обезличенный файл. Содержимое передаётся на сервер.','Build the CLI from reviewed source. Memory reads /proc/meminfo. Other checks require a sanitized file. Its contents are sent to the server.'))
+ const cmd=node(body,'pre')
+ function preview(){cmd.textContent='go build ./cmd/od-submit\n./od-submit '+choice.value+(choice.value==='memory'?'':' snapshot.txt')}
+ preview();choice.onchange=preview
+ const row=node(body,'div','','row')
+ const result=node(body,'div')
+ const timeline=node(main,'article')
+ async function refresh(){
+  const list=await api('tickets',{project})
+  timeline.replaceChildren()
+  node(timeline,'h2',t('Последние разрешения','Recent grants'))
+  if(!list.length)node(timeline,'p',t('Разрешений пока нет','No grants yet'))
+  for(const entry of list){
+   const line=node(timeline,'div','','row')
+   node(line,'time',new Date(entry.issued).toLocaleString(en?'en-GB':'ru-RU'));node(line,'strong',kinds()[entry.kind]);node(line,'span',entry.state,'pill')
+  }
+ }
+ action(row,t('Выдать код','Issue code'),async()=>{
+  result.replaceChildren()
+  const grant=await api('issue',{project,kind:choice.value})
+  choice.disabled=true
+  node(result,'p',t('Введите код только в свой CLI. Действует до ','Use only in your CLI. Expires at ')+new Date(grant.expires).toLocaleTimeString())
+  const text=node(result,'pre',grant.ticket)
+  setTimeout(()=>{text.textContent=''},Math.max(0,Date.parse(grant.expires)-Date.now()))
+  await refresh()
+ },'primary','issue')
+ action(row,t('Отозвать','Revoke'),async()=>{await api('revoke',{project});choice.disabled=false;result.replaceChildren();await refresh()},'danger','revoke')
+ action(row,t('Статус','Status'),refresh,'','tickets')
+ node(timeline,'p',t('Нажмите «Статус», чтобы получить журнал.','Select Status to fetch the log.'))
+}

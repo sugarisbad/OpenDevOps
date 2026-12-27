@@ -11,7 +11,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	_ "github.com/lib/pq"
-	"github.com/sugarisbad/OpenDevOps/v3/internal/analysis"
 	"golang.org/x/crypto/argon2"
 	"io"
 	"log"
@@ -50,7 +49,7 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("Cache-Control", "no-store")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("X-Content-Type-Options", "nosniff")
-	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
+	h.Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; font-src 'self'; worker-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'")
 	deny := func(code int) { http.Error(w, "unavailable", code) }
 	if "https://"+r.Host != s.origin || r.URL.RawQuery != "" {
 		deny(403)
@@ -77,7 +76,7 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		deny(429)
 		return
 	}
-	var q struct{ Op, Email, Password, Token, Snapshot string }
+	var q struct{ Op, Email, Password, Token, Snapshot, Follow, Kind, Project, Name string }
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32768))
 	d.DisallowUnknownFields()
 	if d.Decode(&q) != nil || d.Decode(new(any)) != io.EOF {
@@ -160,6 +159,14 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			deny(409)
 			return
 		}
+		if _, err = tx.ExecContext(ctx, "SELECT set_config('app.member',$1,true)", id); err != nil {
+			deny(503)
+			return
+		}
+		if _, err = tx.ExecContext(ctx, "UPDATE od_tickets SET state='revoked',finished=now() WHERE member=$1 AND state='issued'", id); err != nil {
+			deny(503)
+			return
+		}
 		if _, err = tx.ExecContext(ctx, "DELETE FROM sessions WHERE member=$1", id); err != nil {
 			deny(503)
 			return
@@ -184,7 +191,14 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			cookie(t, 1800)
 			ok()
 		}
-	case "logout", "history", "diagnose", "clear":
+	case "submit":
+		if q.Project != "" || r.Header.Get("Cookie") != "" {
+			deny(403)
+			return
+		}
+		submit(ctx, w, tx, q.Token, q.Kind, q.Snapshot)
+		return
+	case "issue", "tickets", "revoke", "projects", "create", "logout", "history", "diagnose", "clear":
 		c, err := r.Cookie("__Host-od")
 		if err != nil || !tokenRE.MatchString(c.Value) || tx.QueryRowContext(ctx, "SELECT member FROM sessions WHERE digest=$1 AND expires>now() FOR SHARE", hash(c.Value)).Scan(&id) != nil {
 			deny(401)
@@ -205,22 +219,70 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			deny(503)
 			return
 		}
-		if q.Op == "clear" {
-			_, err = tx.ExecContext(ctx, "DELETE FROM reports WHERE member=$1", id)
-		}
-		if q.Op == "diagnose" {
-			if len(q.Snapshot) > 16384 || strings.TrimSpace(q.Snapshot) == "" {
-				deny(400)
+		if q.Op == "projects" || q.Op == "create" {
+			if q.Op == "create" {
+				if !regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$").MatchString(q.Name) {
+					deny(400)
+					return
+				}
+				if _, err = tx.ExecContext(ctx, "SELECT id FROM members WHERE id=$1 FOR UPDATE", id); err != nil {
+					deny(503)
+					return
+				}
+				res, e := tx.ExecContext(ctx, "INSERT INTO od_projects(member,name) SELECT $1,$2 WHERE (SELECT count(*) FROM od_projects WHERE member=$1)<12 ON CONFLICT DO NOTHING", id, q.Name)
+				if e != nil {
+					deny(503)
+					return
+				}
+				if n, _ := res.RowsAffected(); n != 1 {
+					deny(409)
+					return
+				}
+			}
+			var list []byte
+			if tx.QueryRowContext(ctx, "SELECT coalesce(json_agg(json_build_object('id',id,'name',name) ORDER BY name),'[]') FROM od_projects WHERE member=$1", id).Scan(&list) != nil {
+				deny(503)
 				return
 			}
-			result := analysis.Investigate(ctx, q.Snapshot, "", analysis.IncidentPolicy{Budget: 5}, nil)
+			if finish() {
+				w.Write(list)
+			}
+			return
+		}
+		if q.Project != "" {
+			var exists bool
+			if len(q.Project) != 36 || tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM od_projects WHERE member=$1 AND id::text=$2)", id, q.Project).Scan(&exists) != nil || !exists {
+				deny(403)
+				return
+			}
+		}
+		if q.Op == "issue" || q.Op == "tickets" || q.Op == "revoke" {
+			ticketAction(ctx, w, tx, id, q.Project, q.Op, q.Kind)
+			return
+		}
+		if q.Op == "clear" {
+			_, err = tx.ExecContext(ctx, "DELETE FROM reports WHERE member=$1 AND coalesce(result->>'project','')=$2", id, q.Project)
+		}
+		if q.Op == "diagnose" {
+			result, e := analyze(ctx, q.Kind, q.Snapshot, q.Follow)
+			if e != nil {
+				deny(422)
+				return
+			}
 			b, _ := json.Marshal(result)
+			if len(b) > 32768 {
+				deny(413)
+				return
+			}
+			if q.Kind != "" {
+				b, _ = json.Marshal(map[string]any{"kind": q.Kind, "summary": result})
+			}
 			_, err = tx.ExecContext(ctx, "SELECT id FROM members WHERE id=$1 FOR UPDATE", id)
 			if err == nil {
-				_, err = tx.ExecContext(ctx, "INSERT INTO reports(member,result) VALUES($1,$2)", id, string(b))
+				_, err = tx.ExecContext(ctx, "INSERT INTO reports(member,result,created) VALUES($1,$2::jsonb||jsonb_build_object('project',$3::text),clock_timestamp())", id, string(b), q.Project)
 			}
 			if err == nil {
-				_, err = tx.ExecContext(ctx, "DELETE FROM reports WHERE member=$1 AND ctid IN (SELECT ctid FROM reports WHERE member=$1 ORDER BY created DESC OFFSET 20)", id)
+				_, err = tx.ExecContext(ctx, "DELETE FROM reports WHERE member=$1 AND ctid IN (SELECT ctid FROM reports WHERE member=$1 AND coalesce(result->>'project','')=$2 ORDER BY created DESC OFFSET 20)", id, q.Project)
 			}
 		}
 		if err != nil {
@@ -228,7 +290,7 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var b []byte
-		if tx.QueryRowContext(ctx, "SELECT coalesce(json_agg(result ORDER BY created DESC),'[]') FROM reports WHERE member=$1", id).Scan(&b) != nil {
+		if tx.QueryRowContext(ctx, "SELECT coalesce(json_agg(result||jsonb_build_object('at',created) ORDER BY created DESC),'[]') FROM reports WHERE member=$1 AND coalesce(result->>'project','')=$2", id, q.Project).Scan(&b) != nil {
 			deny(503)
 			return
 		}

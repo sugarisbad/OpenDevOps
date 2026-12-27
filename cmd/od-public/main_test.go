@@ -34,9 +34,16 @@ func TestWorkspace(t *testing.T) {
 	server := httptest.NewTLSServer(s)
 	defer server.Close()
 	s.origin = server.URL
+	var project string
 	post := func(session, op, email, token, origin string, status int) (string, string) {
 		t.Helper()
-		data, _ := json.Marshal(map[string]string{"op": op, "email": email, "password": "test-only-long-password", "token": token, "snapshot": "CrashLoopBackOff sensitive-canary"})
+		kind := ""
+		raw := "CrashLoopBackOff sensitive-canary"
+		if op == "issue" || op == "submit" {
+			kind = "memory"
+			raw = "MemTotal: 1024 kB\nMemAvailable: 240 kB"
+		}
+		data, _ := json.Marshal(map[string]string{"kind": kind, "project": project, "name": "billing", "op": op, "email": email, "password": "test-only-long-password", "token": token, "snapshot": raw})
 		req, _ := http.NewRequest("POST", server.URL+"/console/api", strings.NewReader(string(data)))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Console", "1")
@@ -85,6 +92,52 @@ func TestWorkspace(t *testing.T) {
 	}
 	a := signup("a@example.invalid")
 	b := signup("b@example.invalid")
+	_, list := post(a, "create", "", "", origin, 200)
+	var items []struct{ ID string }
+	if json.Unmarshal([]byte(list), &items) != nil || len(items) != 1 {
+		t.Fatal("project")
+	}
+	project = items[0].ID
+	post(b, "issue", "", "", origin, 403)
+	issue := func() string {
+		_, v := post(a, "issue", "", "", origin, 200)
+		var k struct{ Ticket string }
+		if json.Unmarshal([]byte(v), &k) != nil || len(k.Ticket) != 64 {
+			t.Fatal("issue")
+		}
+		return k.Ticket
+	}
+	k := issue()
+	post(b, "revoke", "", "", origin, 403)
+	post(a, "revoke", "", "", origin, 200)
+	project = ""
+	post("", "submit", "", k, origin, 403)
+	project = items[0].ID
+	k = issue()
+	project = ""
+	post("", "submit", "", k, origin, 200)
+	post("", "submit", "", k, origin, 403)
+	project = items[0].ID
+	_, v := post(a, "history", "", "", origin, 200)
+	if !strings.Contains(v, "runner_export") || strings.Contains(v, k) {
+		t.Fatal("ticket scope")
+	}
+	k = issue()
+	if _, e := owner.Exec("UPDATE od_tickets SET expires=now() WHERE state='issued'"); e != nil {
+		t.Fatal(e)
+	}
+	project = ""
+	post("", "submit", "", k, origin, 403)
+	project = items[0].ID
+	post(a, "diagnose", "", "", origin, 200)
+	post(b, "history", "", "", origin, 403)
+	post(b, "clear", "", "", origin, 403)
+	post(b, "diagnose", "", "", origin, 403)
+	project = ""
+	_, personal := post(a, "history", "", "", origin, 200)
+	if personal != "[]" {
+		t.Fatal("project crossover")
+	}
 	post(a, "diagnose", "", "", "https://other.invalid", 403)
 	post(a, "diagnose", "", "", origin, 200)
 	_, r := post(b, "history", "a@example.invalid", "", origin, 200)
