@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 3.0.0 candidate (unpublished)
+## 3.0.0
 
 - Go module path changes to /v3. See [migration](docs/migration.md) for source installation and rollback.
 - Scoped investigations, opt-in memory, signed release evidence, local web console and bounded incident checks.
