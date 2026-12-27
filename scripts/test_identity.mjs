@@ -109,6 +109,12 @@ try{
  stage="prepare "+action+" "+adapter
  await op.run("document.getElementById('adapter').value='"+adapter+"'")
  await op.run(`(()=>{window.confirm=()=>true;const d=new DataTransfer();d.items.add(new File([${JSON.stringify(payload)}],'plan.json'));document.getElementById('labFile').files=d.files})()`)
+ if(action==="repair"&&adapter==="ansible"){
+ await op.run("document.getElementById('adapter').value='ssh'")
+ await op.click("propose")
+ await op.wait("document.getElementById('status').textContent.includes('1 KiB')")
+ await op.run("document.getElementById('adapter').value='ansible'")
+ }
  await op.click("propose")
  stage="propose "+action+" "+adapter
  await op.wait("document.querySelector('#tasks article')?.textContent.includes('pending')&&document.querySelector('.labdiff')?.textContent.includes('lab-runner')")
@@ -120,7 +126,7 @@ try{
  console.log("run")
  if((await input.next()).value!=="ok")throw Error()
  await op.click("reload")
- await op.wait("document.querySelector('#tasks article').textContent.includes('"+(action==="inspect"?"inspected":action==="repair"?"verified":"reverted")+"')")
+ await op.wait("document.querySelector('#tasks article').textContent.includes('"+(action==="inspect"?"inspected":action==="repair"?"verified":"reverted")+"') && /Read-back SHA-256 [0-9a-f]{64}/.test(document.querySelector('#tasks .labdiff').textContent)")
  }
  await rev.click("disconnect")
  await op.click("disconnect")

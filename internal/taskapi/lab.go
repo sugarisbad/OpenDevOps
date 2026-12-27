@@ -75,7 +75,7 @@ func labChange(a []string) *LabChange {
 	return v
 }
 
-// LabAdapter projects a fixed CI evidence tuple, without executing any tool.
+// DispatchPlan validates an exact lab tuple without executing it.
 func DispatchPlan(raw []byte) *LabChange {
 	var args []string
 	if len(raw) > 1024 || json.Unmarshal(raw, &args) != nil {
@@ -83,6 +83,8 @@ func DispatchPlan(raw []byte) *LabChange {
 	}
 	return labChange(args)
 }
+
+// LabAdapter projects a fixed CI evidence tuple, without executing any tool.
 func LabAdapter(raw []byte) *LabChange {
 	var a []string
 	if len(raw) > 1024 || json.Unmarshal(raw, &a) != nil || len(a) != 10 {

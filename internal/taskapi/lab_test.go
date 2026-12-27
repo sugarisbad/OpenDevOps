@@ -77,3 +77,23 @@ func TestLabScope(t *testing.T) {
 		send(operator, "lab-propose", 200, "rollback", ns, uid, "10", digest("after"), id)
 	}
 }
+
+func TestDispatchSSHIsReadOnly(t *testing.T) {
+	id := "aabbccdd-0000-4000-8000-0123456789ab"
+	tuple := []string{"inspect", id, id, "1", digest("host"), randomID(), "ssh", "1", digest("plan"), digest("checks")}
+	view := func() *LabChange { b, _ := json.Marshal(tuple); return DispatchPlan(b) }
+	if v := view(); v == nil || v.Target != "ssh/loopback" || v.Before != 0 || v.After != 0 {
+		t.Fatal("SSH inspection")
+	}
+	for _, op := range []string{"repair", "rollback", "shell"} {
+		tuple[0] = op
+		if view() != nil {
+			t.Fatal("SSH write accepted")
+		}
+	}
+	tuple[0] = "inspect"
+	tuple[6] = "helm"
+	if view() != nil {
+		t.Fatal("SSH adapter substitution")
+	}
+}

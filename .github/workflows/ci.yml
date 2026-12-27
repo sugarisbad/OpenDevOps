@@ -139,7 +139,7 @@ jobs:
             --cap-drop ALL --pids-limit 128 --memory 2g --tmpfs /tmp:rw,exec,nosuid,nodev,size=900m \
             --env OD_LOCAL_LAB="$OD_LOCAL_LAB" -v "$lab:/lab:ro" python:3.13-slim-trixie python -B /lab/check.py
       - name: Disposable PostgreSQL and TLS mail confirmation
-        if: runner.os == 'Linux' && github.ref == 'refs/heads/develop/platform' && github.event_name == 'push'
+        if: runner.os == 'Linux'
         run: bash scripts/test_identity.sh
       - name: Restore broker state across pinned revisions
         if: runner.os == 'Linux'

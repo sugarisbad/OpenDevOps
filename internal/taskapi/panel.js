@@ -277,10 +277,20 @@ $('migrate').onclick=()=>perform(async()=>{
 })
 $('propose').onclick=()=>perform(async()=>{
  const v=version,file=$('labFile').files[0]
- if(!file||file.size>1024)throw Error()
- const args=JSON.parse(await file.text())
- if(v!==version||!Array.isArray(args)||![6,10].includes(args.length)||!args.every(x=>typeof x==='string'))throw Error()
- if((args[6]||'kubernetes')!==$('adapter').value)throw Error()
+ let args
+ if(file&&file.size<=1024){try{args=JSON.parse(await file.text())}catch{}}
+ if(v!==version)return
+ const adapter=$('adapter').value
+ const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
+ const revision=/^[1-9][0-9]{0,19}$/
+ const hash=/^[a-f0-9]{64}$/
+ if(!Array.isArray(args)||!args.every(x=>typeof x==='string')||args.length!==(adapter==='kubernetes'?6:10)||
+ !(adapter==='ssh'?args[0]==='inspect':['repair','rollback'].includes(args[0]))||
+ !uuid.test(args[1])||!uuid.test(args[2])||!revision.test(args[3])||!hash.test(args[4])||!/^[a-f0-9]{32}$/.test(args[5])||
+ (args.length===10&&(args[6]!==adapter||!revision.test(args[7])||!hash.test(args[8])||!hash.test(args[9])))){
+ $('status').textContent=t('Choose the matching adapter and its evidence JSON (up to 1 KiB).','Выберите нужный адаптер и его JSON доказательств до 1 КиБ.')
+ return
+ }
  if(!confirm(t('Request independent lab review','Запросить независимое согласование на стенде')+' · '+args.join(' / ')))return
  await post('lab-propose',args)
  $('labFile').value=''
@@ -507,7 +517,8 @@ function render(){
  if(l.adapter)info.textContent+=' / '+[l.adapter,t('Revision','Ревизия')+' '+l.revision,t('Source','Исходник')+' '+l.source,(local?t('Plan / diff','План / изменения'):t('Render','Рендер'))+' '+l.render].join(' / ')
  if(l.adapter==='ssh')info.textContent=[t('SSH inspection only','Только проверка SSH'),l.target,l.path,l.snapshot,l.source,l.render].join(' / ')
  if(row.lab_after)info.textContent+=' / '+t('Read-back SHA-256','SHA-256 результата')+' '+row.lab_after
- if(l.adapter==='ssh'&&row.state==='inspected'&&!row.lab_after)info.textContent+=' / unknown'
+ if(row.state==='uncertain')info.textContent+=' / '+t('Check actual state before any new request','Перед новой заявкой сверьте фактическое состояние')
+ if(row.state==='leased')info.textContent+=' / '+t('Authorization consumed. Awaiting read-back.','Разрешение использовано. Ожидается проверка результата.')
  if(row.credential_ref)info.textContent+=' / '+t('Runner credential ID','ID ключа исполнителя')+' '+row.credential_ref
  line.append(info)
  if(row.state==='pending'&&records.role==='approver'){
@@ -521,7 +532,7 @@ function render(){
  if(!row.lab&&row.state==='pending'&&records.role==='approver'){
  approvalControls(line,row)
  }
- if(['operator','approver'].includes(records.role)&&['pending','queued','leased'].includes(row.state)){
+ if(['operator','approver'].includes(records.role)&&['pending','queued','leased'].includes(row.state)&&!(row.lab&&row.state==='leased')){
  const cancel=document.createElement('button')
  cancel.textContent=t('Cancel','Отменить')
  cancel.onclick=()=>perform(async()=>{await post('cancel',[row.id]);await refresh()})
