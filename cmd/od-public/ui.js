@@ -267,6 +267,7 @@ function devices(){
   node(inbox,'h2',t('Согласования','Approvals'))
   node(inbox,'p',t('Передайте свой ID владельцу проекта для назначения согласующим. Роль не даёт доступа к истории.','Share your ID with a project owner to become their approver. No report access is granted.'))
   node(inbox,'pre',data.id)
+  action(inbox,t('Обновить запросы','Refresh requests'),reviews,'','inbox')
   if(!data.requests.length)node(inbox,'p',t('Нет ожидающих запросов','No pending requests'))
   for(const r of data.requests){
    const b=node(inbox,'article');preview(b,r.job)

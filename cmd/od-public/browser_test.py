@@ -130,6 +130,8 @@ with sync_playwright() as pw:
             reviewer.click('#devices')
             reviewer.click('#inbox')
             reviewer.locator('article article button').click()
+            reviewer.click('#inbox')
+            assert reviewer.locator('#inbox').count()==1
             for _ in range(200):
                 if Path(mail+'.done').exists():break
                 page.wait_for_timeout(100)
