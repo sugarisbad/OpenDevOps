@@ -75,6 +75,7 @@ func rankPrompt(ctx context.Context, provider, folder, local, model string, ids 
 		prompt = review
 	}
 	var endpoint, key string
+	pilot := provider == "local" && model == "od-pilot" && local == "http://127.0.0.1:18089/v1" && review == ""
 	payload := map[string]any{"messages": []map[string]string{{"role": "user", "content": prompt}}, "stream": false, "max_tokens": 32}
 	switch provider {
 	case "local":
@@ -82,6 +83,16 @@ func rankPrompt(ctx context.Context, provider, folder, local, model string, ids 
 			return Triage{}, invalid
 		}
 		payload["model"] = model
+		if pilot {
+			// llama.cpp GBNF. Only catalog IDs, never untrusted labels or descriptions.
+			options := []string{`"ABSTAIN"`}
+			for _, id := range ids {
+				quoted, _ := json.Marshal(id)
+				options = append(options, string(quoted))
+			}
+			payload["grammar"] = "root ::= " + strings.Join(options, " | ") + "\n"
+			payload["messages"] = []map[string]string{{"role": "user", "content": prompt + " If uncertain, answer ABSTAIN."}}
+		}
 	case "gigachat":
 		if folder+local+model != "" {
 			return Triage{}, invalid
@@ -184,7 +195,7 @@ func rankPrompt(ctx context.Context, provider, folder, local, model string, ids 
 			}
 		}
 	}
-	if review != "" {
+	if review != "" || pilot {
 		if n, _ := r.Output.Int64(); n > 32 {
 			return r, nil
 		}

@@ -187,7 +187,17 @@ func TestWorkspace(t *testing.T) {
 				t.Error(err)
 			}
 		}, make(chan struct{}, 2)}
-		srv := httptest.NewTLSServer(web)
+		// Simulate independent clients instead of billing both browsers and
+		// the polling device to a single loopback address. Only in this fixture.
+		srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case strings.HasPrefix(r.Header.Get("Accept-Language"), "ru"):
+				r.RemoteAddr = "192.0.2.15:8080"
+			case strings.HasPrefix(r.Header.Get("Accept-Language"), "en"):
+				r.RemoteAddr = "192.0.2.16:8080"
+			}
+			web.ServeHTTP(w, r)
+		}))
 		defer srv.Close()
 		web.origin = srv.URL
 		stop := make(chan struct{})

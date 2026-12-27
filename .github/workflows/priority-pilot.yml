@@ -4,6 +4,7 @@ on:
   push:
     branches: [develop/console-workspace, develop/agent, develop/3.0, develop/platform]
     paths:
+      - internal/advisor/triage.go
       - internal/agentwire/advice*.go
       - go.mod
       - go.sum
