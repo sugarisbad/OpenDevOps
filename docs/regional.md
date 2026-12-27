@@ -353,3 +353,14 @@ For YC set evidence.cluster.folderId from the [cluster response](https://github.
 For mws and timeweb supply an array of complete fleet pages and the cluster ID within the pinned project. For vk supply the Nova detail object and for cloudru the Evolution VM plan. These four modes never certify a workload link. All hosted integrations remain preview. Regional HTTP reads refuse redirects, never automatically retry and expose only bounded Retry-After seconds on supported 429 responses.
 
 В панели оператора выберите «Проверить цепочку релиза». Время в отчёте относится к анализу выгрузки. Задайте цель независимо от полученных данных. Для YC owner обозначает каталог, для Selectel — проект. UID относится к Deployment. Противоречие блокирует вывод о соответствии. Недостающие данные требуют новой выгрузки. У MWS и Timeweb сверяется принадлежность к проекту. ВМ VK и план Evolution не подтверждают связь с Kubernetes. Подпись сборки не удостоверяет снимок облака или текущее состояние сервиса.
+
+### 3.0 review provider matrix
+
+| Provider | Review capability | Verification |
+| --- | --- | --- |
+| Loopback OpenAI-compatible | explicit /v1 models and chat, catalog or abstain | llama.cpp CPU pilot |
+| [Ollama](https://docs.ollama.com/openai) | same compatible interface, explicit model | simulated loopback, native daemon untested |
+| GigaChat | pinned chat contract, no live review calls | preview, synthetic TLS only |
+| YandexGPT | pinned completion contract, no live review calls | preview, synthetic TLS only |
+
+Local discovery confirms model listing only. Reply validation enforces the available operations. Hosted capability discovery, billing and live quality remain unverified. The CLI review path permits no paid calls. The earlier opt-in ru triage interface is separate.

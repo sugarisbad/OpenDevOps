@@ -180,7 +180,9 @@ $('runRead').onclick=()=>perform(async()=>{
  if(v!==version||reading!==ctrl)return
  if(op==='investigate'){
  const scope=[result.environment,result.target].filter(Boolean).join(' / ')||t('Target unknown','Цель неизвестна')
- dst.textContent=[scope,result.state,result.title,result.advice,result.next,...result.evidence?.slice(0,40).map(e=>e.source+' · '+e.rule+' · '+e.line)||[],...(result.journal||[]).map(e=>e.tool+' · '+e.result)].filter(Boolean).join('\n').slice(0,12000)
+ const checked=result.review
+ const summary=checked?.tool==='catalog'?t('Repeated signal','Повторный сигнал')+' · '+checked.rule+' · '+checked.title:t('No unique repeated signal','Нет единственного повторного сигнала')
+ dst.textContent=[scope,summary,t('Offline rules','Локальные правила'),result.state,checked?.rule===result.priority?result.advice:null,result.next,...result.evidence?.slice(0,40).map(e=>e.source+' · '+e.rule+' · '+e.line)||[],...(result.journal||[]).map(e=>e.tool+' · '+e.result)].filter(Boolean).join('\n').slice(0,12000)
  return
  }
  const view=op==='history'?(result.tasks||[]).map(x=>[x.id,x.action,x.state]):result

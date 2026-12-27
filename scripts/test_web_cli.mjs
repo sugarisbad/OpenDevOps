@@ -252,6 +252,7 @@ try{
      await evaluate("document.querySelector('#command').value='investigate';true")
      await click("runRead")
      await until("document.querySelector('#output').textContent.includes('persistent') && document.querySelector('#output').textContent.includes('POD001')")
+     assert(await evaluate("/Repeated signal|Повторный сигнал/.test(document.querySelector('#output').textContent)"))
      assert(await evaluate("!document.querySelector('#output').textContent.includes('CANARY') && document.documentElement.scrollWidth<=innerWidth"))
      for(const label of ["Preview","Предпросмотр"]){
        await click("trace")

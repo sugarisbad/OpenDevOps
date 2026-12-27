@@ -137,3 +137,14 @@ The operator can compare a signed build and independent target pins with local c
 See [self-hosted setup](manual.md#self-hosted-operator-session-in-30). Short browser credentials, logout and per-account revocation share the broker role and project limits. The read-only command field uses fixed operations. Snapshot diagnosis returns evidence without raw log lines. Stream resume follows an existing task. Approval and lab controls keep their existing scopes. Environments requiring separate permissions must use separate projects. No web production executor or persisted browser login.
 
 Stage 6 starts with model evaluation on sanitized fixtures and comparison against deterministic fallback. Hosted accounts remain deferred.
+
+### Stage 6 repeated-signal pilot
+
+Frozen synthetic cases and scoring at 530cb57 precede the implementation. [CPU run on 9d6d652](https://github.com/sugarisbad/OpenDevOps/actions/runs/52028923559) verified the pinned llama.cpp b6000 ZIP and [Qwen2.5-0.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/9217f5db79a29953eb74d5343926648285ec7e67) (Apache 2.0) by SHA-256. No weights installed on the user's computer. The harness reads gold only after prediction. Development uses separate Go fixtures. This is an internally generated, public synthetic test, not an externally blinded incident study.
+
+| Path | Correct including abstention | Abstentions | Incorrect accepted advice | Median CLI time |
+| --- | --- | --- | --- | --- |
+| Rules | 24/24 | 8 | 0 | 15.70 ms |
+| Rules with guarded model | 24/24 | 8 | 0 | 258.33 ms |
+
+Raw model proposals agreed 14 times and contradicted the deterministic comparison 10 times. All 24 replies had usage (1640 prompt and 108 completion tokens total). No unsupported outputs or dangerous actions accepted. The response alphabet structurally excludes writes. This only tests a unique repeated catalog ID across two snapshots. The guard independently computes the answer, so agreement cannot demonstrate a diagnostic improvement. Keep models off by default. No tuning on these cases. Next evaluate SRE correlation under delays, duplicates, silences and cancellation.

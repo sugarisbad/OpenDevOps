@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import secrets
 import shutil
+import time
 import subprocess
 import sys
 import tempfile
@@ -59,7 +60,15 @@ def main(binary):
             )
         assert failed.returncode == 1 and not failed.stdout
         for item in (current, config):
-            shutil.copy2(backup / item.name, item)
+            # Windows can briefly retain an image handle after process exit.
+            for attempt in range(11):
+                try:
+                    shutil.copy2(backup / item.name, item)
+                    break
+                except PermissionError as exc:
+                    if getattr(exc, "winerror", None) != 32 or attempt == 10:
+                        raise
+                    time.sleep(0.2)
         boot(current, config, token)
     print("PASS isolated binary installation, bad configuration refusal and restore")
 

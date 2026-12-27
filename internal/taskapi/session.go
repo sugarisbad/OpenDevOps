@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sugarisbad/OpenDevOps/v2/internal/advisor"
 	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
 )
 
@@ -80,8 +81,9 @@ func (s *Server) panelReply(w http.ResponseWriter, a *account, hash string, data
 // Only server-owned fixtures can be scanned. No browser path or prompt.
 type investigationView struct {
 	analysis.Investigation
-	Environment string `json:"environment,omitempty"`
-	Target      string `json:"target,omitempty"`
+	Review      advisor.Review `json:"review"`
+	Environment string         `json:"environment,omitempty"`
+	Target      string         `json:"target,omitempty"`
 }
 
 func panelInvestigation(ctx context.Context, root, name string) investigationView {
@@ -100,6 +102,7 @@ func panelInvestigation(ctx context.Context, root, name string) investigationVie
 		v.Target = w.Namespace + "/" + w.Name + "/" + w.Container
 	}
 	first, follow := boundedFile(dir, "incident.log"), boundedFile(dir, "followup.log")
+	v.Review = advisor.ReviewSignals(ctx, string(first), string(follow), "", "", "", 0)
 	v.Investigation = analysis.Investigate(ctx, string(first), string(follow), analysis.IncidentPolicy{Budget: 3}, nil)
 	return v
 }
