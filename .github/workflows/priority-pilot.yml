@@ -10,6 +10,7 @@ on:
       - evaluations/score_priority.py
       - evaluations/score_review.py
       - internal/taskapi/assist*.go
+      - scripts/panel_model.sh
       - evaluations/review_*.json
       - evaluations/priority_*.jsonl
 

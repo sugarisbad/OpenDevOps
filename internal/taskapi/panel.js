@@ -210,7 +210,7 @@ function drawCard(){
  }else{
   add('small',t('SRE · recorded checks','SRE · сохранённые проверки'))
   add('h3',r.state)
-  if(r.current)add('p',[t('Current snapshot · read only','Текущий снимок · только чтение'),r.current.at,r.current.state,(r.current.sources||[]).join(', '),t('Correlated','Связано')+' '+r.current.correlated,r.current.proposal].filter(Boolean).join(' · '))
+  if(r.current)add('p',[t('Current snapshot · read only','Текущий снимок · только чтение'),r.current.at,r.current.state,r.current.http?"HTTP "+r.current.http:"",(r.current.sources||[]).join(', '),t('Correlated','Связано')+' '+r.current.correlated,r.current.proposal].filter(Boolean).join(' · '))
   const p=r.policy
   if(p)add('p',[p.Environment,p.Namespace,p.Workload,p.Incident,p.Severity].filter(Boolean).join(' / '))
   if(!r.history?.length)add('p',t('No samples. Health unknown.','Нет наблюдений. Состояние неизвестно.'))

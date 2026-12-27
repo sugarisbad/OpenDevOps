@@ -61,7 +61,7 @@ func ServeJournal(ctx context.Context, addr, cert, key string, config io.Reader,
 		if s.enablePasswords(file) != nil {
 			return invalid
 		}
-		defer s.passwords.db.Close()
+		defer s.passwords.close()
 	}
 	if s.sso == nil {
 		for _, a := range s.keys {

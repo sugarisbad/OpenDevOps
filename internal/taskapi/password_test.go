@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -105,12 +106,27 @@ func TestIdentityPG(t *testing.T) {
 		t.Fatal("scope or TLS configuration")
 	}
 	p := s.passwords
-	defer p.db.Close()
+	defer p.close()
+	if configure("local") == nil {
+		t.Fatal("second broker acquired scope")
+	}
+	t.Log("PASS competing broker rejected")
 	p.roots = x509.NewCertPool()
 	p.roots.AddCert(cert.Certificate())
 	if _, e = p.db.Exec("UPDATE od.users SET allowed=true"); e == nil {
 		t.Fatal("excess grants")
 	}
+	probe := func(want int) {
+		r := httptest.NewRequest("GET", "/readyz", nil)
+		r.Host = s.host
+		r.TLS = &tls.ConnectionState{}
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("readiness %d", w.Code)
+		}
+	}
+	probe(204)
 	origin := "https://" + s.host
 	send := func(op, pass, token string, want int) *httptest.ResponseRecorder {
 		b, _ := json.Marshal(map[string]string{"action": op, "email": "a@example.invalid", "password": pass, "token": token})
@@ -185,11 +201,33 @@ func TestIdentityPG(t *testing.T) {
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, r)
 		if w.Code != want {
-			t.Fatalf("history %d want %d", w.Code, want)
+			t.Errorf("history %d want %d", w.Code, want)
 		}
 	}
 	history("demo", 200)
 	history("other", 403)
+	timings := make(chan time.Duration, 24)
+	start := time.Now()
+	for range 8 {
+		go func() {
+			for range 3 {
+				at := time.Now()
+				history("demo", 200)
+				timings <- time.Since(at)
+			}
+		}()
+	}
+	var samples []time.Duration
+	for range 24 {
+		select {
+		case d := <-timings:
+			samples = append(samples, d)
+		case <-time.After(5 * time.Second):
+			t.Fatal("load timeout")
+		}
+	}
+	slices.Sort(samples)
+	t.Logf("PASS history API PG in-process concurrency=8 requests=24 errors=0 elapsed=%v p50=%v p95=%v max=%v", time.Since(start), samples[11], samples[22], samples[23])
 	isolatedPeer(t, p, c)
 	for _, op := range []string{"submit", "approve", "stream"} {
 		r := httptest.NewRequest("POST", "/v1/demo/"+op, strings.NewReader("[]"))
@@ -248,6 +286,9 @@ func TestIdentityPG(t *testing.T) {
 	p.Memory = true
 	p.Models = map[string]modelProfile{"pilot": {Provider: "local", Endpoint: model.URL + "/v1", Model: "tiny", Requests: 1}}
 	root := t.TempDir()
+	if os.Getenv("OD_PANEL_QWEN") == "yes" {
+		p.Models["pilot"] = modelProfile{Provider: "local", Endpoint: "http://127.0.0.1:18089/v1", Model: "od-pilot", Requests: 1}
+	}
 	s.projects["demo"].buildRoot = root
 	folder := filepath.Join(root, "demo")
 	if os.Mkdir(folder, 0700) != nil {
@@ -258,6 +299,7 @@ func TestIdentityPG(t *testing.T) {
 			t.Fatal(file)
 		}
 	}
+	t.Setenv("OD_FRAME_DIR", folder)
 	ts := httptest.NewUnstartedServer(s)
 	s.host = ts.Listener.Addr().String()
 	ts.StartTLS()
@@ -301,6 +343,9 @@ func TestIdentityPG(t *testing.T) {
 		t.Fatal("Chrome account flow")
 	}
 	ts.Close()
+	if os.Getenv("OD_PANEL_QWEN") == "yes" {
+		t.Log("PASS Chrome Qwen loopback accepted and budget exhausted")
+	}
 	t.Log("PASS TLS Chrome administrator invitation and grants, EN operator, RU mobile approver, logout, reset, pause and session denial")
 	var a account
 	a.email = "operator@example.invalid"
@@ -372,5 +417,6 @@ func TestIdentityPG(t *testing.T) {
 	if _, e := p.db.Exec("UPDATE od.broker SET revision=revision+1"); e != nil || p.commit(t.Context(), restored, nil) || !p.failed {
 		t.Fatal("stale writer")
 	}
+	probe(503)
 	t.Log("PASS memory isolation, restart expiry and stale writer refusal")
 }

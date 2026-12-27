@@ -44,6 +44,9 @@ admin psql -p 55432 -v ON_ERROR_STOP=1 <<<"CREATE ROLE odpeer LOGIN PASSWORD '$p
 python3 scripts/bootstrap_platform.py init peerdb local second staging odpeer peerkeeper peerworker admin@example.invalid | admin psql -X -p 55432 -d peerdb
 if python3 scripts/bootstrap_platform.py init peerdb local second staging odpeer peerkeeper peerworker admin@example.invalid | admin psql -X -p 55432 -d peerdb 2>/dev/null; then exit 1; fi
 export OD_TEST_PEER="postgres://odpeer:$peer@localhost:55432/peerdb?sslmode=verify-full"
+if [[ "${GITHUB_REF:-}" == refs/heads/develop/platform && "${OD_TEST_PROBE:-}" != disposable-only ]]; then
+  source scripts/panel_model.sh
+fi
 OD_TEST_LAB="$d" go test -race ./internal/taskapi -count=1 -run '^TestIdentityPG$' -v
 vault(){ "$d/vault" "$1" local demo test example "$d/uri" "$d/$2" ; }
 marker=$(openssl rand -hex 28)

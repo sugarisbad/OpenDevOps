@@ -40,6 +40,7 @@ type passwords struct {
 	Tenant, Project, Database, SMTP, From, User, Password string
 	Registration                                          bool
 	db                                                    *sql.DB
+	lease                                                 *sql.Conn
 	slots                                                 chan struct{}
 	send                                                  func(string, string) error
 }
@@ -80,7 +81,7 @@ func (s *Server) enablePasswords(path string) error {
 	if e != nil {
 		return invalid
 	}
-	p.db.SetMaxOpenConns(3)
+	p.db.SetMaxOpenConns(4)
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	var ok bool
@@ -108,12 +109,26 @@ func (s *Server) enablePasswords(path string) error {
 		}
 		seen[source] = true
 	}
-	if !p.load(ctx, b) {
-		p.db.Close()
+	// One dedicated session owns the scope. Never silently reconnect this lease.
+	p.lease, e = p.db.Conn(ctx)
+	if e != nil || p.lease.QueryRowContext(ctx, "SELECT pg_try_advisory_lock(73008165)").Scan(&ok) != nil || !ok || !p.load(ctx, b) {
+		p.close()
 		return invalid
 	}
 	s.passwords = p
 	return nil
+}
+func (p *passwords) close() {
+	if p.lease != nil {
+		p.lease.Close()
+	}
+	p.db.Close()
+}
+func (p *passwords) ready(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	var ok bool
+	return p.lease != nil && p.lease.QueryRowContext(ctx, "SELECT version=5 AND tenant=$1 AND project=$2 AND environment=$3 FROM od.scope", p.Tenant, p.Project, p.Environment).Scan(&ok) == nil && ok
 }
 func (p *passwords) deliver(to, link string) error {
 	host, _, _ := net.SplitHostPort(p.SMTP)

@@ -123,6 +123,12 @@ try{
  if(payload==="done")break
  const tuple=JSON.parse(payload),action=tuple[0],adapter=tuple[6]||"kubernetes"
  if(!["kubernetes","helm","compose","terraform","tofu","ansible","ssh"].includes(adapter))throw Error()
+ async function checkHTTP(code){
+ stage="live kind SRE "+code
+ await op.click("sre")
+ await op.wait("document.querySelector('#visual').textContent.includes('HTTP "+code+"')")
+ }
+ if(adapter==="kubernetes"&&action==="repair")await checkHTTP(502)
  stage="prepare "+action+" "+adapter
  await op.run("document.getElementById('adapter').value='"+adapter+"'")
  await op.run(`(()=>{window.confirm=()=>true;const d=new DataTransfer();d.items.add(new File([${JSON.stringify(payload)}],'plan.json'));document.getElementById('labFile').files=d.files})()`)
@@ -144,6 +150,7 @@ try{
  if((await input.next()).value!=="ok")throw Error()
  await op.click("reload")
  await op.wait("document.querySelector('#tasks article').textContent.includes('"+(action==="inspect"?"inspected":action==="repair"?"verified":"reverted")+"') && /Read-back SHA-256 [0-9a-f]{64}/.test(document.querySelector('#tasks .labdiff').textContent)")
+ if(adapter==="kubernetes")await checkHTTP(action==="repair"?200:502)
  }
  await rev.click("disconnect")
  await op.click("disconnect")

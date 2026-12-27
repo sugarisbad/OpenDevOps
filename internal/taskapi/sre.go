@@ -25,6 +25,7 @@ type sreFrame struct {
 	Frame                                analysis.AlertFrame
 }
 type SREEvent struct {
+	HTTP       int       `json:"http,omitempty"`
 	At         time.Time `json:"at"`
 	Sample     time.Time `json:"sample"`
 	State      string    `json:"state"`
@@ -77,6 +78,7 @@ func (p SREPolicy) evaluate(raw []byte, now time.Time, history []SREEvent) SREEv
 		e.State = "stale"
 		return e
 	}
+	e.HTTP = f.HTTP
 	var alerts []struct {
 		Labels struct{ Service, Pod, Environment, Severity, Incident string }
 	}

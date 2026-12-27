@@ -91,7 +91,7 @@ def report(after, direction):
         pod, = json.loads(run(*k,"get","pods","-o","json"))["items"]
         ready = next(c["status"]=="True" for c in pod["status"]["conditions"] if c["type"]=="Ready")
         assert ready == (direction == "repair")
-        scope = dict(environment="lab", workload="api", pod=pod["metadata"]["name"], incident="release", revision=json.loads(after)["metadata"]["generation"])
+        scope = dict(environment="test" if os.environ.get("OD_FRAME_DIR") else "lab", workload="api", pod=pod["metadata"]["name"], incident="release", revision=json.loads(after)["metadata"]["generation"])
         (d/"sre.json").write_text(json.dumps(dict(scope,namespace="od-probe",severity="critical",rounds=1,intervalSeconds=10,cooldownSeconds=60)))
         # Disposable gateway maps a failed Service connection to HTTP 502.
         from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -118,6 +118,10 @@ def report(after, direction):
         print("PASS loopback gateway observed",observed)
         frame = dict(namespace="od-probe",at=datetime.now().astimezone().isoformat(),alerts=[])
         (d/"sre-frame.json").write_text(json.dumps(dict(scope,ready=ready,http=observed,frame=frame)))
+        if os.environ.get("OD_FRAME_DIR"):
+            import shutil
+            for name in ("sre.json","sre-frame.json"):
+                shutil.copyfile(d/name,Path(os.environ["OD_FRAME_DIR"])/name)
         outcome=json.loads(run(binary,"alerts","loop","--project","demo","--build-root",temp,"--run"))
         assert outcome["state"]==("unknown" if ready else "degraded")
         print("PASS SRE kind readiness and refusal to infer health without metrics",direction)
@@ -205,6 +209,7 @@ def change(direction,incident):
 
 try:
     event=wait(failed_probe)
+    if os.environ.get("OD_FRAME_DIR"): report(current(),"initial")
     report(current(), "before")
     diagnosis=json.loads(subprocess.run([binary,"agent","investigate","--remember"],input=event.encode(),env=env,check=True,capture_output=True).stdout)
     assert diagnosis["priority"]=="CTR002"

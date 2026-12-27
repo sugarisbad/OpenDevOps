@@ -34,7 +34,7 @@ func platformAdapters(t *testing.T) *adapterPipe {
 	add := func(cmd *exec.Cmd) {
 		cmd.Dir = root
 		cmd.Env = []string{"OD_PANEL_REQUIRED=1"}
-		for _, k := range []string{"PATH", "LANG", "HOME", "TMPDIR", "OBSERVE_TEST_DIR", "KUBECONFIG", "OD_TEST_PROBE", "GITHUB_ACTIONS", "RUNNER_ENVIRONMENT", "RUNNER_ARCH", "XDG_CONFIG_HOME"} {
+		for _, k := range []string{"PATH", "LANG", "HOME", "TMPDIR", "OBSERVE_TEST_DIR", "KUBECONFIG", "OD_TEST_PROBE", "OD_FRAME_DIR", "GITHUB_ACTIONS", "RUNNER_ENVIRONMENT", "RUNNER_ARCH", "XDG_CONFIG_HOME"} {
 			if v, ok := os.LookupEnv(k); ok {
 				cmd.Env = append(cmd.Env, k+"="+v)
 			}

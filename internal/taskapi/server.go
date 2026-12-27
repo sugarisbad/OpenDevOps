@@ -198,6 +198,27 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(429)
 		return
 	}
+	if p := s.passwords; p != nil {
+		if r.Method == "GET" && r.URL.Path == "/healthz" {
+			w.WriteHeader(204)
+			return
+		}
+		if !p.ready(r.Context()) {
+			w.WriteHeader(503)
+			return
+		}
+		if r.Method == "GET" && r.URL.Path == "/readyz" {
+			s.mu.Lock()
+			bad := p.failed || s.projects[p.Project].j != nil && s.projects[p.Project].j.failed
+			s.mu.Unlock()
+			if bad {
+				w.WriteHeader(503)
+			} else {
+				w.WriteHeader(204)
+			}
+			return
+		}
+	}
 	if s.passwords != nil && r.URL.Path == "/account" {
 		s.passwordRequest(w, r)
 		return

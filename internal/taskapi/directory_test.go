@@ -49,7 +49,7 @@ func isolatedPeer(t *testing.T, first *passwords, c *http.Cookie) {
 		t.Fatal("peer startup")
 	}
 	p := s.passwords
-	t.Cleanup(func() { p.db.Close() })
+	t.Cleanup(func() { p.close() })
 	pass := randomID() + randomID()
 	var token string
 	p.send = func(_ string, link string) error { _, token, _ = strings.Cut(link, "#confirm="); return nil }
