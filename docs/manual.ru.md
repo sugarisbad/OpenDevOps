@@ -643,3 +643,26 @@ Memory разрешает индивидуальное сохранение по
 ```json
 {"Models":{"pilot":{"Provider":"local","Endpoint":"http://127.0.0.1:8080/v1","Model":"od-pilot","Requests":5}}}
 ```
+
+## Закрытая установка Linux Compose
+
+Для одного доверенного Linux-хоста с Docker Compose v2, Go, Python 3 и OpenSSL. Запускайте от отдельного непривилегированного пользователя из корня репозитория. Доступ к Docker даёт широкие права на хосте. Брокер использует сеть хоста, принимает запросы на 127.0.0.1:8787 и проверяет точный Host и Origin. База слушает 127.0.0.1:55436. Пример для локальной разработки с тестовой почтой.
+
+```bash
+export OD_HOME="$HOME/.od-private" OD_UID="$(id -u)" OD_GID="$(id -g)"
+export COMPOSE_FILE=scripts/platform.compose.yml
+CGO_ENABLED=0 go build -mod=readonly -o opendevops ./cmd/opendevops
+python3 scripts/platform_setup.py owner@example.invalid ./opendevops
+docker compose --profile dev up -d
+curl --cacert "$OD_HOME/config/crt" -i https://127.0.0.1:8787/readyz
+```
+
+Используйте отдельный профиль браузера с доверием к config/crt. После ответа 204 откройте https://127.0.0.1:8787 и зарегистрируйте приглашённый адрес в течение суток. Откройте Mailpit на http://127.0.0.1:8025 и подтвердите ссылку за 15 минут. Задайте уникальный пароль. Один раз активируйте подтверждённого администратора.
+
+```bash
+python3 scripts/bootstrap_platform.py activate platform local demo test odapp odkeeper odworker owner@example.invalid | docker compose exec -T db psql -X -U postgres -d platform -v ON_ERROR_STOP=1 -c 'SET ROLE odmigrate' -f -
+```
+
+Войдите и пригласите разных оператора и согласующего. Каталог config/reviews/demo предназначен для снимков. По умолчанию модели, обработчики изменений и открытая регистрация отключены. Конфигурация повторно не создаётся. Миграции 001–005 применяются при первом запуске пустой базы под odmigrate. После ошибки проверьте состояние базы вручную. Не удаляйте каталог данных. /healthz показывает доступность процесса, /readyz проверяет также сессию блокировки, версию схемы и флаг отказа. После потери сессии восстановите базу и перезапустите брокер.
+
+Только для изолированного хоста разработки. Все локальные пользователи с доступом к Mailpit видят ссылки. Для своей установки отключите профиль dev, замените SMTP, User, Password и From в закрытом config/identity.json, настройте отдельный доверенный CA в config/mail.crt. Используется неявный TLS с AUTH PLAIN. Не публикуйте порты. Тестовые сертификаты действуют 90 дней. Храните OD_HOME как секрет. Бинарный откат требует отдельной совместимой копии данных.

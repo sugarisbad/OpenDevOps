@@ -364,3 +364,15 @@ For mws and timeweb supply an array of complete fleet pages and the cluster ID w
 | YandexGPT | pinned completion contract, no live review calls | preview, synthetic TLS only |
 
 Local discovery confirms model listing only. Reply validation enforces the available operations. Hosted capability discovery, billing and live quality remain unverified. The CLI review path permits no paid calls. The earlier opt-in ru triage interface is separate.
+
+### Self-hosted contract review
+
+Recheck the linked upstream references above before enabling a hosted profile. The access boundary is a trusted snapshot or an explicitly approved read. No cloud accounts were used.
+
+| Contract inspected | What can be concluded |
+| --- | --- |
+| Yandex Managed Kubernetes v1 listNodeGroups and Selectel MKS v2 nodegroups | Follow and bound the documented listing. An incomplete inventory cannot establish the target. |
+| GitFlic GitLab-compatible API v4 pipelines and GitVerse workflow runs | Require exact project and full SHA. GitVerse uses commit_sha. A matching run alone cannot prove deployment. |
+| SourceCraft GetRun | GET /repos/{org_slug}/{repo_slug}/cicd/runs/{run_slug} gives status. Commit remains unverified. TLS, wrong slug, 401/403/429 and deadline cases are covered by TestCraftFailureContract. |
+| Timeweb Go SDK GetClusters, Cloud.ru Evolution Terraform guide, VKCS 0.19.1 resource | Inventory and plan inputs only. A Terraform resource schema does not attest a live Nova or Kubernetes endpoint. |
+| MWS ListMk8sClusters | Public operation page confirmed. Dynamic payload schema was unavailable during review. Keep fixture coverage explicitly provisional. |

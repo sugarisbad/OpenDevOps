@@ -3,6 +3,7 @@ package source
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"regexp"
@@ -36,6 +37,9 @@ func ReadCraftRun(ctx context.Context, org, repo, slug string, approve func(stri
 	return craftRun(ctx, "https://api.sourcecraft.tech", org, repo, slug, approve, nil)
 }
 func craftRun(ctx context.Context, base, org, repo, slug string, approve func(string) bool, tr http.RoundTripper) CraftReport {
+	if ctx.Err() != nil {
+		return CraftReport{State: craftFailure(ctx.Err())}
+	}
 	if !craftSlug.MatchString(org) || !craftSlug.MatchString(repo) || !craftSlug.MatchString(slug) || approve == nil {
 		return CraftReport{State: "invalid_scope"}
 	}
@@ -51,7 +55,7 @@ func craftRun(ctx context.Context, base, org, repo, slug string, approve func(st
 	client := http.Client{Transport: tr, Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, e := client.Do(req)
 	if e != nil {
-		return CraftReport{State: "unavailable"}
+		return CraftReport{State: craftFailure(e)}
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 {
@@ -66,7 +70,19 @@ func craftRun(ctx context.Context, base, org, repo, slug string, approve func(st
 	}
 	b, e := io.ReadAll(io.LimitReader(res.Body, limit+1))
 	if e != nil {
-		return CraftReport{State: "unavailable"}
+		return CraftReport{State: craftFailure(e)}
+	}
+	if len(b) > limit {
+		return CraftReport{State: "invalid_response"}
 	}
 	return CraftSnapshot(slug, b)
+}
+func craftFailure(err error) string {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "timeout"
+	}
+	if errors.Is(err, context.Canceled) {
+		return "cancelled"
+	}
+	return "unavailable"
 }

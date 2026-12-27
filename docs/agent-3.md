@@ -186,3 +186,25 @@ Schema 2 in develop/platform adds a bounded project snapshot, operator memory an
 Schema 4 extends schema 2 with scoped administration, owner-approved legacy identity mapping, HMAC import preview and a restricted worker function. The disposable integration exercises three Chrome profiles and an independently approved Ansible port file repair and reversal. Automated test identities exercise the approval protocol. Human sign-off is still required outside the fixture. The other lab adapters and SSH are exercised by their separate harnesses. No HA or production execution claim.
 
 Schema 5 adds exact-plan dispatch and explicit sign-out before switching between independent loopback project brokers. The CI bridge waits for separate Chrome sessions and a matching vault authorization before the existing fixed harness can proceed. SSH uses inspect only. Roles and database creation remain owner-managed. There is no shared production scheduler or automatic fleet registration.
+
+### Private installation verification matrix
+
+| Boundary | Reproduction | Limit |
+| --- | --- | --- |
+| Local Linux Compose | scripts/platform_smoke.sh on disposable GitHub Linux, setup twice, TLS readiness, Mailpit, restart, DB outage and restart | Single trusted host. No public backend, no HA. |
+| Identity and concurrency | scripts/test_identity.sh, 8 simultaneous clients, 24 in-process authenticated history requests to a real PostgreSQL database | Handler latency excludes network and browser. Pool of four including a dedicated lease, 32 HTTP slots, two mail slots. Saturation returns a refusal. |
+| Approval and recovery | scripts/test_identity.mjs and scripts/test_kind_probe.py on x64 Observe CI, separate sessions, service gateway 502 → 200 → 502 | Only disposable namespaces. A 200 without metrics still yields unknown overall health. The harness drives both human roles. |
+| Model | Linux verify runs Chrome against loopback llama.cpp with pinned Qwen and synthetic inputs. Observe uses a deterministic mock. | No quality gain established. No hosted inference or corporate identity tested. |
+| Restore | scripts/test_identity.sh restores a separate cluster and checks account epoch, memory, broker snapshot and rotated vault key. TestPersistentStop detects journal modification. | Quiesce writes before backup. Store audit and external vault keys separately. Revoke sessions and invalidate old links on recovery. A privileged rewrite of the entire audit chain requires an independent witness. |
+| Binary compatibility | scripts/platform_upgrade.py builds the official v3.0.0 source and candidate natively then replaces the candidate with the original binary | Tests version entry point, excludes in-place downgrade of PostgreSQL data or packages. Restore the matching offline directory for rollback. |
+
+Optional private nginx TCP reverse proxy for the existing TLS listener. Put this in nginx stream context on the same host. Restrict the socket directory to the operator. Forward local port 8787 from a separate workstation to this Unix socket over authenticated SSH. Keep the browser origin https://127.0.0.1:8787 and verify the backend certificate there. TLS passes through. No forwarded host headers or external listener. This configuration is illustrative.
+
+```nginx
+server {
+    listen unix:/run/od-private/tls.sock;
+    proxy_connect_timeout 3s;
+    proxy_timeout 30s;
+    proxy_pass 127.0.0.1:8787;
+}
+```

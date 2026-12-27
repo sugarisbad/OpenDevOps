@@ -90,7 +90,7 @@ try{
  await op.wait("!!document.querySelector('#mode option[value=pilot]')")
  await op.run("document.getElementById('mode').value='pilot';document.getElementById('remember').checked=true")
  await op.click("inspect")
- await op.wait("document.querySelector('#visual').textContent.includes('accepted')&&!document.body.textContent.includes('CANARY')")
+ await op.wait("document.querySelector('#visual').textContent.includes('accepted')&&!document.body.textContent.includes('CANARY')&&!document.getElementById('unsafe-marker')")
  await op.click("incidents")
  await op.wait("!document.querySelector('#memoryActions').hidden&&document.querySelector('#past').textContent.includes('POD002')")
  await op.run("window.confirm=()=>true")

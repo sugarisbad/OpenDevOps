@@ -51,3 +51,4 @@ article{border-color:var(--line);padding-block:18px}
  header{gap:6px;font-size:16px}
  #terminal{padding:12px}
 }
+#mode{max-width:100%}

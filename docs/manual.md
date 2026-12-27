@@ -955,3 +955,26 @@ Memory enables per-run opt-in. Export or clear your own advisory history in this
 ```json
 {"Models":{"pilot":{"Provider":"local","Endpoint":"http://127.0.0.1:8080/v1","Model":"od-pilot","Requests":5}}}
 ```
+
+## Private Linux Compose installation
+
+Use one dedicated trusted Linux host with Docker Compose v2, Go, Python 3 and OpenSSL. Run from the checkout as a dedicated non-root user. Docker access is privileged. The broker uses host networking, binds 127.0.0.1:8787 and checks the exact Host and Origin. PostgreSQL is published on 127.0.0.1:55436. This local development example uses test mail.
+
+```bash
+export OD_HOME="$HOME/.od-private" OD_UID="$(id -u)" OD_GID="$(id -g)"
+export COMPOSE_FILE=scripts/platform.compose.yml
+CGO_ENABLED=0 go build -mod=readonly -o opendevops ./cmd/opendevops
+python3 scripts/platform_setup.py owner@example.invalid ./opendevops
+docker compose --profile dev up -d
+curl --cacert "$OD_HOME/config/crt" -i https://127.0.0.1:8787/readyz
+```
+
+Trust config/crt only in a dedicated browser profile. After HTTP 204, visit https://127.0.0.1:8787 and register the invited email within a day. Open Mailpit on http://127.0.0.1:8025 and follow the link within 15 minutes. Set a unique password. Activate the verified first administrator once.
+
+```bash
+python3 scripts/bootstrap_platform.py activate platform local demo test odapp odkeeper odworker owner@example.invalid | docker compose exec -T db psql -X -U postgres -d platform -v ON_ERROR_STOP=1 -c 'SET ROLE odmigrate' -f -
+```
+
+Sign in and invite separate operators and reviewers. Place trusted snapshots under config/reviews/demo. Models, write runners and public signup are disabled. Repeated setup preserves configuration. Migrations 001–005 run under odmigrate on initial empty database creation. Inspect partial failures manually and retain the data directory. /healthz indicates process availability. /readyz also checks the lease session, schema and failure fence. Restore database connectivity and restart the broker after session loss.
+
+Use a dedicated development host. All users with access to Mailpit can see confirmation links. For private mail disable the dev profile, edit SMTP, User, Password and From in private config/identity.json and install a dedicated trusted CA in config/mail.crt. SMTP requires implicit TLS and AUTH PLAIN. Keep ports private. Test certificates last 90 days. Treat OD_HOME as secret. Binary rollback requires a separate compatible data backup.
