@@ -2,10 +2,12 @@ name: Synthetic priority pilot
 
 on:
   push:
-    branches: [develop/agent]
+    branches: [develop/agent, develop/3.0]
     paths:
       - .github/workflows/priority-pilot.yml
       - evaluations/score_priority.py
+      - evaluations/score_review.py
+      - evaluations/review_*.json
       - evaluations/priority_*.jsonl
 
 permissions:
@@ -61,4 +63,8 @@ jobs:
             sleep 1
           done
           curl --noproxy '*' -fs http://127.0.0.1:18089/health >/dev/null
-          timeout 300 python3 evaluations/score_priority.py ./opendevops --local-pilot
+          if [[ "$GITHUB_REF" == refs/heads/develop/3.0 ]]; then
+            timeout 300 python3 evaluations/score_review.py ./opendevops --pilot
+          else
+            timeout 300 python3 evaluations/score_priority.py ./opendevops --local-pilot
+          fi

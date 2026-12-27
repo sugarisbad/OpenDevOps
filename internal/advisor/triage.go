@@ -54,6 +54,9 @@ func RankRules(ctx context.Context, provider, folder, local, model string, ids [
 	return rankRules(ctx, provider, folder, local, model, ids, approve, nil)
 }
 func rankRules(ctx context.Context, provider, folder, local, model string, ids []string, approve func(string) bool, tr http.RoundTripper) (Triage, error) {
+	return rankPrompt(ctx, provider, folder, local, model, ids, approve, tr, "")
+}
+func rankPrompt(ctx context.Context, provider, folder, local, model string, ids []string, approve func(string) bool, tr http.RoundTripper, review string) (Triage, error) {
 	invalid := errors.New("invalid provider scope, rule set or approval")
 	if len(ids) < 2 || len(ids) > 10 {
 		return Triage{}, invalid
@@ -68,6 +71,9 @@ func rankRules(ctx context.Context, provider, folder, local, model string, ids [
 	}
 	data, _ := json.Marshal(catalog)
 	prompt := "Choose the most urgent DevOps finding for read-only investigation. Respond with exactly one supplied ID, no prose. " + string(data)
+	if review != "" {
+		prompt = review
+	}
 	var endpoint, key string
 	payload := map[string]any{"messages": []map[string]string{{"role": "user", "content": prompt}}, "stream": false, "max_tokens": 32}
 	switch provider {
@@ -137,7 +143,7 @@ func rankRules(ctx context.Context, provider, folder, local, model string, ids [
 			return r, nil
 		}
 		b, e := io.ReadAll(io.LimitReader(res.Body, 65537))
-		if e != nil || len(b) > 65536 || json.Unmarshal(b, &reply) != nil {
+		if e != nil || len(b) > 65536 || !analysis.UniqueJSON(b) || json.Unmarshal(b, &reply) != nil {
 			return r, nil
 		}
 	}
@@ -173,6 +179,15 @@ func rankRules(ctx context.Context, provider, folder, local, model string, ids [
 			if v, e := n.Int64(); e != nil || v < 0 || v > 1000000 {
 				return Triage{Provider: provider, State: "rejected"}, nil
 			}
+		}
+	}
+	if review != "" {
+		if n, _ := r.Output.Int64(); n > 32 {
+			return r, nil
+		}
+		if strings.TrimSpace(answer) == "ABSTAIN" {
+			r.State = "abstain"
+			return r, nil
 		}
 	}
 	if id := strings.TrimSpace(answer); catalog[id] != "" {

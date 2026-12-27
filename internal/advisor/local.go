@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/sugarisbad/OpenDevOps/v2/internal/analysis"
 	"github.com/sugarisbad/OpenDevOps/v2/internal/config"
 )
 
@@ -79,7 +80,7 @@ func localRequest(ctx context.Context, baseURL, method, path string, body io.Rea
 		}
 		return errors.New("cannot read local model response")
 	}
-	if len(data) > localResponseLimit || !utf8.Valid(data) || json.Unmarshal(data, result) != nil {
+	if len(data) > localResponseLimit || !utf8.Valid(data) || !analysis.UniqueJSON(data) || json.Unmarshal(data, result) != nil {
 		return errors.New("invalid or oversized local model response")
 	}
 	return nil

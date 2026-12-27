@@ -22,7 +22,7 @@ func runInvestigation(ctx context.Context, args []string, in io.Reader, out, std
 		return 2
 	}
 	if len(args) == 0 || args[0] == "--help" {
-		fmt.Fprintln(out, "agent investigate --help | agent memory --help | agent lab-adapter < evidence.json | agent lab-plan repair|rollback INCIDENT_ID < deployment.json")
+		fmt.Fprintln(out, "agent review --help | agent investigate --help | agent memory --help | agent lab-adapter < evidence.json | agent lab-plan repair|rollback INCIDENT_ID < deployment.json")
 		return 0
 	}
 	open := func() (session.IncidentMemory, error) {
@@ -31,6 +31,40 @@ func runInvestigation(ctx context.Context, args []string, in io.Reader, out, std
 	memoryFail := func() int {
 		fmt.Fprintln(stderr, "Memory unavailable or conflicting. Check scope, integrity and retention in docs/agent-3.md.")
 		return 1
+	}
+	if args[0] == "review" {
+		fs := flag.NewFlagSet("agent review", flag.ContinueOnError)
+		fs.SetOutput(out)
+		provider := fs.String("provider", "", "local or ollama, default deterministic")
+		local := fs.String("local", "", "loopback OpenAI-compatible /v1 endpoint")
+		model := fs.String("model", "", "exact advertised model ID")
+		allow := fs.Bool("allow-local", false, "allow sending catalog IDs only")
+		calls := fs.Int("max-calls", 1, "0 disables inference, maximum 2")
+		if e := fs.Parse(args[1:]); e == flag.ErrHelp {
+			return 0
+		} else if e != nil || fs.NArg() != 0 || *calls < 0 || *calls > 2 {
+			return 2
+		}
+		if *provider != "" {
+			if (*provider != "local" && *provider != "ollama") || !*allow || config.ValidateLocalURL(*local) != nil || *model == "" {
+				return 2
+			}
+		} else if *allow || *local != "" || *model != "" {
+			return 2
+		}
+		raw, e := io.ReadAll(io.LimitReader(in, 65537))
+		if e != nil || len(raw) > 65536 {
+			return 2
+		}
+		parts := strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n---followup---\n")
+		if len(parts) != 2 {
+			return 2
+		}
+		result := advisor.ReviewSignals(ctx, parts[0], parts[1], *provider, *local, *model, *calls)
+		if json.NewEncoder(out).Encode(result) != nil {
+			return 1
+		}
+		return 0
 	}
 	if args[0] == "lab-adapter" && len(args) == 1 {
 		b, e := io.ReadAll(io.LimitReader(in, 1025))
