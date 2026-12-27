@@ -21,8 +21,16 @@ const service = "OpenDevOps.console.runner.v1"
 
 func stop(reason string) { fmt.Fprintln(os.Stderr, reason); os.Exit(1) }
 func main() {
-	if len(os.Args) < 2 || len(os.Args) > 3 || len(os.Args) == 3 && (os.Args[1] != "run" || (os.Args[2] != "--memory" && !strings.HasPrefix(os.Args[2], "--stdin="))) {
-		stop("od-runner enroll | run [--memory | --stdin=KIND] | forget")
+	if len(os.Args) == 3 && os.Args[1] == "collect" {
+		snap, e := collect(context.Background(), os.Args[2])
+		if e != nil {
+			stop("Local collection refused or failed")
+		}
+		fmt.Println(os.Args[2], snap.Fingerprint(), snap.Summary())
+		return
+	}
+	if len(os.Args) < 2 || len(os.Args) > 3 || len(os.Args) == 3 && (os.Args[1] != "run" || (os.Args[2] != "--memory" && !strings.HasPrefix(os.Args[2], "--stdin=") && !strings.HasPrefix(os.Args[2], "--collect="))) {
+		stop("od-runner enroll | collect KIND | run [--memory | --stdin=KIND | --collect=KIND] | forget")
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
@@ -67,11 +75,15 @@ func main() {
 		memory := len(os.Args) == 3 && os.Args[2] == "--memory"
 		fmt.Println("Project", project, "public key", c.Device(), "memory permission", memory)
 		if len(os.Args) == 3 && !memory {
-			b, err := io.ReadAll(io.LimitReader(os.Stdin, (1<<20)+1))
-			if err != nil {
-				stop("Input failed")
+			if k, ok := strings.CutPrefix(os.Args[2], "--collect="); ok {
+				c.Input, err = collect(ctx, k)
+			} else {
+				b, errRead := io.ReadAll(io.LimitReader(os.Stdin, (1<<20)+1))
+				if errRead != nil {
+					stop("Input failed")
+				}
+				c.Input, err = agentwire.ParseSnapshot(strings.TrimPrefix(os.Args[2], "--stdin="), b)
 			}
-			c.Input, err = agentwire.ParseSnapshot(strings.TrimPrefix(os.Args[2], "--stdin="), b)
 			if err != nil {
 				stop("Invalid or stale snapshot, unsupported kind or size above 1 MiB")
 			}
@@ -98,6 +110,6 @@ func main() {
 			}
 		}
 	default:
-		stop("od-runner enroll | run [--memory | --stdin=KIND] | forget")
+		stop("od-runner enroll | collect KIND | run [--memory | --stdin=KIND | --collect=KIND] | forget")
 	}
 }

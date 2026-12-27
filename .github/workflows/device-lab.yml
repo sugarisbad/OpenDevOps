@@ -1,0 +1,83 @@
+name: Outbound device labs
+on:
+  push:
+    branches: [develop/console-workspace]
+    paths: ['cmd/od-runner/**','internal/agentwire/**','scripts/test_local_iac.py','scripts/test_locked_plan.py','.github/workflows/device-lab.yml']
+permissions:
+  contents: read
+jobs:
+  probes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: |
+          set -eu
+          go test ./internal/agentwire ./cmd/od-runner
+          CGO_ENABLED=0 go build -o od-runner ./cmd/od-runner
+          CGO_ENABLED=0 go build -o opendevops ./cmd/opendevops
+      - name: Systemd and Compose
+        run: |
+          set -eu
+          systemctl --version | head -1
+          ./od-runner collect systemd
+          docker compose version
+          printf 'services:\n  web:\n    image: nginx:alpine\n' > "$RUNNER_TEMP/compose.yaml"
+          docker compose -p odlab -f "$RUNNER_TEMP/compose.yaml" up -d --wait
+          ./od-runner collect compose | tee /tmp/compose.result
+          grep -F 'containers=1 running=1' /tmp/compose.result
+      - name: Ansible localhost check
+        if: always()
+        run: |
+          set -eu
+          sudo python3 -m venv /opt/od-tools
+          sudo /opt/od-tools/bin/pip install -q ansible-core==2.18.6
+          sudo /opt/od-tools/bin/ansible-galaxy collection install ansible.posix:2.0.0 -p /usr/share/ansible/collections
+          /opt/od-tools/bin/ansible-playbook --version
+          ./od-runner collect ansible | tee /tmp/a.result
+          grep -F 'tasks=1 failed=0 unreachable=0' /tmp/a.result
+      - name: Disposable kind and Helm
+        if: always()
+        run: |
+          set -eu
+          go install sigs.k8s.io/kind@v0.30.0
+          export KUBECONFIG="$RUNNER_TEMP/kind.cfg"
+          "$(go env GOPATH)/bin/kind" create cluster --name odlab --wait 120s
+          kubectl version
+          helm version
+          umask 077
+          kubectl config view --minify --flatten --raw -o json > od-kind.json
+          helm create "$RUNNER_TEMP/web"
+          helm install web "$RUNNER_TEMP/web" --namespace od-lab --create-namespace --set fullnameOverride=web --wait --timeout 150s
+          ./od-runner collect deployment | tee /tmp/k.result
+          grep -F 'desired=1 updated=1 ready=1 available=1' /tmp/k.result
+          ./od-runner collect helm | tee /tmp/h.result
+          grep -F 'releases=1 deployed=1 failed=0' /tmp/h.result
+      - name: Check locked Terraform and OpenTofu plans without networking
+        if: always()
+        timeout-minutes: 7
+        run: |
+          set -euo pipefail
+          lab=$(mktemp -d "$RUNNER_TEMP/locked.XXXXXXXX")
+          chmod 755 "$lab"
+          cp opendevops "$lab/od"
+          cp scripts/platform_pipe.py scripts/approved_local.py scripts/test_local_iac.py "$lab/"
+          cp scripts/test_locked_plan.py "$lab/check.py"
+          cd "$lab"
+          fetch() { curl --proto '=https' --max-filesize 120000000 --max-time 100 -fsSL "$1" -o "$2"; }
+          fetch https://releases.hashicorp.com/terraform/1.12.2/terraform_1.12.2_linux_amd64.zip terraform.zip
+          fetch https://github.com/opentofu/opentofu/releases/download/v1.10.6/tofu_1.10.6_linux_amd64.zip tofu.zip
+          fetch https://releases.hashicorp.com/terraform-provider-random/3.7.2/terraform-provider-random_3.7.2_linux_amd64.zip terraform-provider.zip
+          fetch https://github.com/opentofu/terraform-provider-random/releases/download/v3.7.2/terraform-provider-random_3.7.2_linux_amd64.zip tofu-provider.zip
+          chmod 644 ./*.zip ./*.py
+          cp "$GITHUB_WORKSPACE/od-runner" "$lab/"
+          OD_LOCAL_LAB=disposable-only
+          docker run --rm --network none --read-only --user 65532:65532 --security-opt no-new-privileges \
+            --cap-drop ALL --pids-limit 128 --memory 2g --tmpfs /tmp:rw,exec,nosuid,nodev,size=900m \
+            --env OD_LOCAL_LAB="$OD_LOCAL_LAB" -v "$lab:/lab:ro" python:3.13-slim-trixie python -B /lab/check.py

@@ -111,6 +111,7 @@ resource "random_id" "sandbox" {
         assert fingerprint() != approved
     state.write_bytes(original)
     assert fingerprint() == approved
+    print("VERSION",tool,json.loads(run("version","-json"))["terraform_version"])
     print("PASS", tool, "bad lock refused, verified mirror, saved plan, serial and lineage changes invalidate fingerprint")
 
 

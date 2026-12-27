@@ -76,11 +76,17 @@ def exercise_local(binary, tool, work, run, approved_lock, provider):
             reject(lambda: check(port, src, digest))
             path.write_bytes(saved)
         check(port, src, digest)
+        if (binary.parent / "od-runner").exists():
+            import subprocess
+            env=dict(OD_LOCAL_LAB="disposable-only",OD_PLAN_SHA=digest,OD_TOOL_SHA=sha((work/tool).read_bytes()))
+            probe=subprocess.check_output([binary.parent/"od-runner","collect","opentofu" if tool=="tofu" else tool],cwd=work,env=env,timeout=35)
+            require(b"update=1 delete=0 replace=0" in probe)
+            print("COLLECT",probe.decode().strip())
         return src, digest
 
     def apply(port):
         run("apply", "-input=false", "-no-color", "approved.bin")
-        read(port)
+        print("READBACK",tool,port,"serial",read(port)[0])
         run("plan", "-input=false", "-no-color", "-detailed-exitcode")
 
     state.write_text(json.dumps(initial | {"lineage": str(uuid.uuid4())}))

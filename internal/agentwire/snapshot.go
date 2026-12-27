@@ -131,3 +131,5 @@ func ParseSnapshot(kind string, b []byte) (*Snapshot, error) {
 	h := sha256.Sum256(b)
 	return &Snapshot{kind, hex.EncodeToString(h[:]), report}, nil
 }
+
+func (s *Snapshot) Summary() string { return s.report }
