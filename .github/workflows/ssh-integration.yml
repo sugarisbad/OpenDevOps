@@ -2,7 +2,7 @@ name: SSH integration
 
 on:
   push:
-    branches: [main, develop/3.0]
+    branches: [main, develop/3.0, develop/platform]
     paths: &ssh-paths
       - .github/workflows/ssh-integration.yml
       - scripts/test-ssh.py

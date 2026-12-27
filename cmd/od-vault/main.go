@@ -97,6 +97,13 @@ func run(args []string, in io.Reader) bool {
 		return false
 	}
 	aad := []byte("od-v1/" + strings.Join(args[1:5], "/"))
+	if name == "lab-runner" {
+		cfg, cert := runnerPin()
+		if cfg == nil {
+			return false
+		}
+		aad = runnerAAD(aad, cfg[0], cert)
+	}
 	switch op {
 	case "put":
 		plain, e := io.ReadAll(io.LimitReader(in, 32769))

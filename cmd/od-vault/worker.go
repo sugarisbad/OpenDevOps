@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/cipher"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"database/sql"
@@ -21,13 +22,34 @@ import (
 	"time"
 )
 
+// Bind the encrypted runner identity to this exact private trust anchor and origin.
+func runnerPin() ([]string, []byte) {
+	cfg := strings.Fields(string(privateFile(os.Getenv("OD_LAB_PIN"))))
+	if len(cfg) != 2 {
+		return nil, nil
+	}
+	h, _, e := net.SplitHostPort(cfg[0])
+	if e != nil || h != "127.0.0.1" {
+		return nil, nil
+	}
+	cert := privateFile(cfg[1])
+	if len(cert) == 0 {
+		return nil, nil
+	}
+	return cfg, cert
+}
+func runnerAAD(aad []byte, host string, cert []byte) []byte {
+	sum := sha256.Sum256(cert)
+	return []byte(fmt.Sprintf("%s/%s/%x", aad, host, sum))
+}
+
 // The executor gets only a short-lived go/no-go response. Neither the
 // long-lived broker credential nor the lease leaves this process.
 func worker(db *sql.DB, key cipher.AEAD, aad []byte, in io.Reader) bool {
 	if os.Getenv("OD_LOCAL_LAB") != "disposable-only" {
 		return false
 	}
-	cfg := strings.Fields(string(privateFile(os.Getenv("OD_LAB_PIN"))))
+	cfg, cert := runnerPin()
 	if len(cfg) != 2 {
 		return false
 	}
@@ -36,7 +58,7 @@ func worker(db *sql.DB, key cipher.AEAD, aad []byte, in io.Reader) bool {
 		return false
 	}
 	roots := x509.NewCertPool()
-	if !roots.AppendCertsFromPEM(privateFile(cfg[1])) {
+	if !roots.AppendCertsFromPEM(cert) {
 		return false
 	}
 	client := http.Client{Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS13}, DisableKeepAlives: true}}
@@ -63,7 +85,7 @@ func worker(db *sql.DB, key cipher.AEAD, aad []byte, in io.Reader) bool {
 	if db.QueryRowContext(ctx, "SELECT od.for_job($1,$2,$3,$4,$5)", fields[0], fields[1], fields[2], fields[3], fields[4]).Scan(&blob) != nil {
 		return false
 	}
-	token, e := key.Open(nil, nil, blob, aad)
+	token, e := key.Open(nil, nil, blob, runnerAAD(aad, cfg[0], cert))
 	defer clear(token)
 	if e != nil || !regexp.MustCompile("^[a-f0-9]{64}$").Match(token) {
 		return false

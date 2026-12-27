@@ -122,7 +122,14 @@ try{
  await op.click("disconnect")
  await sleep(500)
  await op.enroll("recover")
- await op.click("disconnect")
+ stage="scope freeze"
+ await manager.click("suspend")
+ await manager.wait("document.getElementById('suspend').textContent==='Resume access'")
+ await op.click("reload")
+ await op.wait("document.getElementById('session').hidden")
+ await manager.click("suspend")
+ await manager.wait("document.getElementById('suspend').textContent==='Pause access'")
+ await manager.click("disconnect")
  console.log("pass")
 }catch{console.log("fail "+stage);process.exitCode=1}
 finally{for(const {proc,profile} of profiles){proc.kill();await sleep(400);await rm(profile,{recursive:true,force:true,maxRetries:3})}process.exit(process.exitCode||0)}

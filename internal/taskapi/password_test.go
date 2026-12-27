@@ -273,7 +273,7 @@ func TestIdentityPG(t *testing.T) {
 		t.Fatal("Chrome account flow")
 	}
 	ts.Close()
-	t.Log("PASS TLS Chrome EN operator, RU mobile approver, independent review, logout and reset")
+	t.Log("PASS TLS Chrome administrator invitation and grants, EN operator, RU mobile approver, logout, reset, pause and session denial")
 	var a account
 	a.email = "operator@example.invalid"
 	if p.db.QueryRow("SELECT actor,epoch FROM od.users WHERE email=$1", a.email).Scan(&a.principal, &a.epoch) != nil {

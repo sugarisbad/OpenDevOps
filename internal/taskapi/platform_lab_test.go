@@ -119,6 +119,10 @@ func disposableRunner(t *testing.T, s *Server, cert *x509.Certificate, secret st
 			}
 		}
 		reject("new", line)
+		reject("absent", line)
+		write("pin", "127.0.0.1:1 "+filepath.Join(work, "cert"))
+		reject("old", line)
+		write("pin", s.host+" "+filepath.Join(work, "cert"))
 		reject("old", strings.Replace(line, args[4], digest("drift"), 1))
 		c := vault("lease", "old")
 		in, _ := c.StdinPipe()

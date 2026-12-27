@@ -663,7 +663,7 @@ func (s *Server) route(a *account, op string, args []string, nonce string, sessi
 			return 400, nil
 		}
 		t := p.find(args[0])
-		if t == nil || !t.active() || t.Lab != nil && t.State == "leased" {
+		if t == nil || (a.email != "" && a.role == "operator" && t.Actor != a.principal) || !t.active() || t.Lab != nil && t.State == "leased" {
 			return 409, nil
 		}
 		t.State = "cancelled"

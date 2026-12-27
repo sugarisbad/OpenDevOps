@@ -2,7 +2,7 @@ name: Observe integration
 
 on:
   push:
-    branches: [main, develop/agent, develop/3.0]
+    branches: [main, develop/agent, develop/3.0, develop/platform]
     paths: &observe-paths
       - .github/workflows/observe-integration.yml
       - scripts/test-observe.py
@@ -73,7 +73,7 @@ jobs:
         timeout-minutes: 5
         run: python3.12 -u scripts/test_kind_review.py
       - name: Exercise one-use probe correction and separately approved reversal
-        if: github.ref == 'refs/heads/develop/3.0' && github.event_name == 'push'
+        if: (github.ref == 'refs/heads/develop/3.0' || github.ref == 'refs/heads/develop/platform') && github.event_name == 'push'
         env:
           OD_TEST_PROBE: disposable-only
         timeout-minutes: 9
