@@ -32,6 +32,7 @@ type passwords struct {
 	Environment                                           string
 	Memory                                                bool
 	Legacy                                                map[string]string
+	Peers                                                 map[string]string
 	Lab                                                   bool
 	rev                                                   int64
 	failed                                                bool
@@ -63,7 +64,7 @@ func (s *Server) enablePasswords(path string) error {
 	p := &passwords{slots: make(chan struct{}, 2)}
 	d := json.NewDecoder(f)
 	d.DisallowUnknownFields()
-	if d.Decode(p) != nil || d.Decode(new(any)) != io.EOF || !projectName.MatchString(p.Tenant) || s.projects[p.Project] == nil || !mailbox.MatchString(p.From) || p.User == "" || p.Password == "" {
+	if d.Decode(p) != nil || d.Decode(new(any)) != io.EOF || !p.directory(s.host) || !projectName.MatchString(p.Tenant) || s.projects[p.Project] == nil || !mailbox.MatchString(p.From) || p.User == "" || p.Password == "" {
 		return invalid
 	}
 	h, _, e := net.SplitHostPort(p.SMTP)

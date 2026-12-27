@@ -23,7 +23,7 @@ async function browser(lang,email){
  const proc=spawn("google-chrome",["--headless=new","--disable-background-networking","--no-first-run","--user-data-dir="+profile,"--ignore-certificate-errors-spki-list="+spki,"--remote-debugging-port=0","about:blank"],{stdio:"ignore"})
  profiles.push({proc,profile})
  let port
- for(let i=0;i<100&&!port;i++){try{port=(await readFile(join(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]}catch{await sleep(100)}}
+ for(let i=0;i<300&&!port;i++){try{port=(await readFile(join(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]}catch{await sleep(100)}}
  const target=(await(await fetch("http://127.0.0.1:"+port+"/json/list")).json()).find(x=>x.type==="page")
  const ws=new WebSocket(target.webSocketDebuggerUrl)
  await new Promise(resolve=>ws.onopen=resolve)
@@ -110,11 +110,11 @@ try{
  await op.run("document.getElementById('adapter').value='"+adapter+"'")
  await op.run(`(()=>{window.confirm=()=>true;const d=new DataTransfer();d.items.add(new File([${JSON.stringify(payload)}],'plan.json'));document.getElementById('labFile').files=d.files})()`)
  await op.click("propose")
- stage="propose "+action
+ stage="propose "+action+" "+adapter
  await op.wait("document.querySelector('#tasks article')?.textContent.includes('pending')&&document.querySelector('.labdiff')?.textContent.includes('lab-runner')")
  await rev.click("reload")
  await rev.wait("!!document.querySelector('.labapprove')")
- stage="approve "+action
+ stage="approve "+action+" "+adapter
  await rev.run("document.querySelector('.labapprove').click()")
  await rev.wait("document.querySelector('#tasks article').textContent.includes('queued')")
  console.log("run")
@@ -133,7 +133,10 @@ try{
  await op.wait("document.getElementById('session').hidden")
  await manager.click("suspend")
  await manager.wait("document.getElementById('suspend').textContent==='Pause access'")
- await manager.click("disconnect")
+ stage="isolated peer switch"
+ await manager.run("document.querySelector('#peers button').click()")
+ await manager.wait("location.hostname==='127.0.0.2'&&document.getElementById('identity')?.hidden===false")
+ if(await manager.run("!document.getElementById('session').hidden||document.getElementById('mail').value!==''"))throw Error()
  console.log("pass")
 }catch{console.log("fail "+stage);process.exitCode=1}
 finally{for(const {proc,profile} of profiles){proc.kill();await sleep(400);await rm(profile,{recursive:true,force:true,maxRetries:3})}process.exit(process.exitCode||0)}

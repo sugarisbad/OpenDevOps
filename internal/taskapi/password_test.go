@@ -189,6 +189,7 @@ func TestIdentityPG(t *testing.T) {
 	}
 	history("demo", 200)
 	history("other", 403)
+	isolatedPeer(t, p, c)
 	for _, op := range []string{"submit", "approve", "stream"} {
 		r := httptest.NewRequest("POST", "/v1/demo/"+op, strings.NewReader("[]"))
 		r.TLS = &tls.ConnectionState{}

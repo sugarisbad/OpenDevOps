@@ -53,7 +53,7 @@ func (p *passwords) manage(ctx context.Context, a *account, args []string) (any,
 		}
 		list = append(list, m)
 	}
-	return map[string]any{"scope": p.Tenant + "/" + p.Project + "/" + p.Environment, "paused": paused, "generation": gen, "members": list}, rows.Err() == nil && len(list) <= 500
+	return map[string]any{"peers": p.Peers, "scope": p.Tenant + "/" + p.Project + "/" + p.Environment, "paused": paused, "generation": gen, "members": list}, rows.Err() == nil && len(list) <= 500
 }
 
 func (p *passwords) importRecords(ctx context.Context, a *account, args []string) (any, bool) {

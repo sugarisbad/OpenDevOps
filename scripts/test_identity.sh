@@ -38,6 +38,12 @@ admin psql -p 55432 -d identity -v worker=odworker < scripts/005_dispatch.sql
 echo "postgres://odworker:$worker@localhost:55432/identity?sslmode=verify-full" > "$d/worker"
 python3 -m venv "$d/env"
 "$d/env/bin/pip" install --disable-pip-version-check 'ansible-core==2.18.12'
+peer=$(openssl rand -hex 24)
+echo "::add-mask::$peer"
+admin psql -p 55432 -v ON_ERROR_STOP=1 <<<"CREATE ROLE odpeer LOGIN PASSWORD '$peer'; CREATE ROLE peerkeeper NOLOGIN; CREATE ROLE peerworker NOLOGIN; CREATE DATABASE peerdb;"
+python3 scripts/bootstrap_platform.py init peerdb local second staging odpeer peerkeeper peerworker admin@example.invalid | admin psql -X -p 55432 -d peerdb
+if python3 scripts/bootstrap_platform.py init peerdb local second staging odpeer peerkeeper peerworker admin@example.invalid | admin psql -X -p 55432 -d peerdb 2>/dev/null; then exit 1; fi
+export OD_TEST_PEER="postgres://odpeer:$peer@localhost:55432/peerdb?sslmode=verify-full"
 OD_TEST_LAB="$d" go test -race ./internal/taskapi -count=1 -run '^TestIdentityPG$' -v
 vault(){ "$d/vault" "$1" local demo test example "$d/uri" "$d/$2" ; }
 marker=$(openssl rand -hex 28)

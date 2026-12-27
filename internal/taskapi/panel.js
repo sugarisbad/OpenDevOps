@@ -229,9 +229,21 @@ async function manage(args){
 }
 function drawMembers(){
  $('access').hidden=!(passwordMode&&records.role==='admin'&&roster)
+ $('peers').replaceChildren()
  $('roster').replaceChildren()
  if($('access').hidden)return
  $('boundary').textContent=roster.scope
+ for(const [name,url] of Object.entries(roster.peers||{})){
+ const peer=document.createElement('button')
+ peer.textContent=t('Switch project','Сменить проект')+' · '+name+' · '+url
+ peer.onclick=()=>perform(async()=>{
+ if(!confirm(t('Sign out and open','Выйти и открыть')+' '+name+' · '+url+'?'))return
+ await post('logout',[])
+ reset()
+ location.assign(url+'/')
+ })
+ $('peers').append(peer)
+ }
  $('suspend').textContent=roster.paused?t('Resume access','Возобновить доступ'):t('Pause access','Приостановить доступ')
  $('invite').textContent=t('Allow registration for 24 hours','Разрешить регистрацию на сутки')
  for(const m of roster.members){

@@ -50,7 +50,7 @@ try{
  const profile=join(root,"chrome")
  chrome=spawn("google-chrome",["--headless=new","--no-first-run","--disable-background-networking","--no-proxy-server","--ignore-certificate-errors-spki-list="+pin,"--user-data-dir="+profile,"--remote-debugging-port=0","about:blank"],{stdio:"ignore"})
  let port
- for(let i=0;i<80&&!port;i++){try{port=(await readFile(join(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]}catch{await sleep(100)}}
+ for(let i=0;i<300&&!port;i++){try{port=(await readFile(join(profile,"DevToolsActivePort"),"utf8")).split("\n")[0]}catch{await sleep(100)}}
  assert(port)
  const tabs=await (await fetch("http://127.0.0.1:"+port+"/json/list")).json()
  socket=new WebSocket(tabs.find(t=>t.type==="page").webSocketDebuggerUrl)
