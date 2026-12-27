@@ -91,3 +91,36 @@ These are observations of submitted records only. No direct SaaS connection
 to the infrastructure or authorization to change it. Changes and rollback
 remain exclusive to the separate self-hosted lab broker. Never run untrusted
 project configurations to create an export.
+
+## Linux local collection / Сбор на узле Linux
+
+Build `go build ./cmd/od-runner` from develop/console-workspace. This preview
+requires an unprivileged user on an isolated Linux host. The released 3.1
+binary does not include it. Run `./od-runner collect KIND` for local counters
+and fingerprint only. With an enrolled key use `./od-runner run --collect=KIND`
+to collect once, then approve **that run's** fingerprint using the export
+flow above. The broker cannot select a command, address, path or credentials.
+The client starts its fixed local tool before polling. No repeated background
+tool execution. Do not mix devices, use a shared working directory or rely
+on these observations as a live authorization for changes.
+
+Сбор запускается только локально от непривилегированного пользователя Linux.
+Команда `./od-runner collect KIND` выводит сводку без отправки в кабинет.
+Для передачи используйте `./od-runner run --collect=KIND` и согласуйте хеш
+именно этого запуска. Хеш привязан к выходным данным команды. Доверие к
+самому узлу и выбору лаборатории остаётся у оператора. Сервер не задаёт
+команду, путь или адрес. Режим не разрешает изменение инфраструктуры.
+
+| KIND | Fixed scope / Область |
+|---|---|
+| deployment, helm | Disposable kind only. Private od-kind.json from the lab workflow, one loopback endpoint with inline CA and client certificate. Namespace od-lab, Deployment or release web. Never use a production kubeconfig. |
+| compose | Project odlab on the local disposable Docker host. Docker access is privileged. Do not grant it on a shared host or the SaaS VPS. |
+| systemd | Local service state counters. No SSH or remote machine selection. |
+| ansible | Built-in ping check on localhost with a generated playbook and ansible.posix.json callback. No external inventory. |
+| terraform, opentofu | Offline collect only, inside the disposable networkless 3.1 locked-plan harness. No connected apply or remote providers. |
+
+See [.github/workflows/device-lab.yml](../.github/workflows/device-lab.yml).
+The IaC approval and rollback test uses the separate 3.1 broker with simulated
+operator and approver accounts, a real saved plan and local state. It does
+not constitute human consent or prove public write access. Never expose the
+test broker. Public devices remain read-only.

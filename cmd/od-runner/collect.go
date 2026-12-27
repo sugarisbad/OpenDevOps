@@ -77,7 +77,7 @@ func collect(ctx context.Context, k string) (*agentwire.Snapshot, error) {
 	case "ansible":
 		name = "ansible-playbook"
 		args = []string{"--check", "-i", "localhost,", "probe.yml"}
-		env = append(env, "ANSIBLE_STDOUT_CALLBACK=ansible.posix.json", "ANSIBLE_COLLECTIONS_PATH=/usr/share/ansible/collections", "ANSIBLE_NOCOLOR=1")
+		env = append(env, "ANSIBLE_STDOUT_CALLBACK=ansible.posix.json", "ANSIBLE_COLLECTIONS_PATH=/usr/share/ansible/collections:/opt/od-tools/lib/python3.12/site-packages/ansible_collections", "ANSIBLE_NOCOLOR=1")
 		if os.WriteFile(filepath.Join(dir, "probe.yml"), []byte("- hosts: localhost\n  connection: local\n  gather_facts: false\n  tasks:\n    - name: local probe\n      ansible.builtin.ping: {}\n"), 0600) != nil {
 			return nil, deny
 		}
@@ -105,7 +105,7 @@ func collect(ctx context.Context, k string) (*agentwire.Snapshot, error) {
 		return nil, deny
 	}
 	if !filepath.IsAbs(name) {
-		for _, base := range []string{"/usr/local/bin", "/usr/bin", "/opt/od-tools/bin"} {
+		for _, base := range []string{"/opt/od-tools/bin", "/usr/local/bin", "/usr/bin"} {
 			path := filepath.Join(base, name)
 			if fi, err := os.Stat(path); err == nil && fi.Mode().IsRegular() && fi.Mode().Perm()&0022 == 0 {
 				name = path
