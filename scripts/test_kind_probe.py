@@ -209,7 +209,6 @@ def change(direction,incident):
 
 try:
     event=wait(failed_probe)
-    if os.environ.get("OD_FRAME_DIR"): report(current(),"initial")
     report(current(), "before")
     diagnosis=json.loads(subprocess.run([binary,"agent","investigate","--remember"],input=event.encode(),env=env,check=True,capture_output=True).stdout)
     assert diagnosis["priority"]=="CTR002"

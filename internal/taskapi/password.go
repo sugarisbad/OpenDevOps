@@ -28,6 +28,7 @@ import (
 // One private database and one TLS origin per project. Password users
 // require independent, out-of-band membership approval.
 type passwords struct {
+	leaseSlot                                             chan struct{}
 	roots                                                 *x509.CertPool
 	Environment                                           string
 	Memory                                                bool
@@ -110,6 +111,7 @@ func (s *Server) enablePasswords(path string) error {
 		seen[source] = true
 	}
 	// One dedicated session owns the scope. Never silently reconnect this lease.
+	p.leaseSlot = make(chan struct{}, 1)
 	p.lease, e = p.db.Conn(ctx)
 	if e != nil || p.lease.QueryRowContext(ctx, "SELECT pg_try_advisory_lock(73008165)").Scan(&ok) != nil || !ok || !p.load(ctx, b) {
 		p.close()
@@ -125,7 +127,20 @@ func (p *passwords) close() {
 	p.db.Close()
 }
 func (p *passwords) ready(ctx context.Context) bool {
-	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	// Do not interleave QueryRow and Scan on the dedicated PostgreSQL session.
+	select {
+	case p.leaseSlot <- struct{}{}:
+		defer func() { <-p.leaseSlot }()
+	case <-ctx.Done():
+		return false
+	case <-time.After(time.Second):
+		return false
+	}
+	if ctx.Err() != nil {
+		return false
+	}
+	// A disconnected browser must not cancel the broker lease.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	var ok bool
 	return p.lease != nil && p.lease.QueryRowContext(ctx, "SELECT version=5 AND tenant=$1 AND project=$2 AND environment=$3 FROM od.scope", p.Tenant, p.Project, p.Environment).Scan(&ok) == nil && ok

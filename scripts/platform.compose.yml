@@ -1,0 +1,70 @@
+name: od-private
+services:
+  db:
+    image: postgres:17-bookworm
+    ports: ["127.0.0.1:55436:5432"]
+    mem_limit: 768m
+    pids_limit: 128
+    cpus: 2
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/pg/password
+      POSTGRES_DB: platform
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      - ${OD_HOME:?}/database:/input:ro
+      - ${OD_HOME:?}/data:/var/lib/postgresql/data
+    tmpfs: [/run/pg]
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        install -o postgres -m 600 /input/password /run/pg/password
+        install -o postgres -m 600 /input/key /run/pg/key
+        install -o postgres -m 600 /input/crt /run/pg/crt
+        install -o postgres -m 600 /input/bootstrap.sql /docker-entrypoint-initdb.d/10.sql
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/run/pg/crt -c ssl_key_file=/run/pg/key
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d platform"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+  broker:
+    image: postgres:17-bookworm
+    depends_on:
+      db:
+        condition: service_healthy
+    network_mode: host
+    user: "${OD_UID:?}:${OD_GID:?}"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    mem_limit: 512m
+    cpus: 2
+    pids_limit: 96
+    stop_signal: SIGINT
+    environment:
+      GOMEMLIMIT: 320MiB
+      SSL_CERT_FILE: /config/mail.crt
+      PGSSLROOTCERT: /config/db.crt
+      OPENDEVOPS_IDENTITY_FILE: /config/identity.json
+    volumes:
+      - ${OD_HOME:?}/config:/config:ro
+      - ${OD_HOME:?}/audit:/audit
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        set --
+        if test ! -e /audit/log; then set -- --init-journal; fi
+        exec /config/opendevops tasks serve --listen 127.0.0.1:8787 --journal /audit/log "$$@" --tls-cert /config/crt --tls-key /config/key --build-root /config/reviews < /config/access
+  mailpit:
+    profiles: [dev]
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:8025:8025","127.0.0.1:1465:1025"]
+    user: "${OD_UID:?}:${OD_GID:?}"
+    volumes: ["${OD_HOME:?}/mail:/mail:ro"]
+    environment:
+      MP_SMTP_TLS_CERT: /mail/crt
+      MP_SMTP_TLS_KEY: /mail/key
+      MP_SMTP_REQUIRE_TLS: "true"
+      MP_SMTP_AUTH_FILE: /mail/auth

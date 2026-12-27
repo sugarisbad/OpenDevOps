@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -190,6 +191,7 @@ func TestIdentityPG(t *testing.T) {
 	if !c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteStrictMode {
 		t.Fatal("cookie")
 	}
+	var failures atomic.Int32
 	history := func(project string, want int) {
 		r := httptest.NewRequest("POST", "/v1/"+project+"/history", strings.NewReader("[]"))
 		r.TLS = &tls.ConnectionState{}
@@ -201,6 +203,7 @@ func TestIdentityPG(t *testing.T) {
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, r)
 		if w.Code != want {
+			failures.Add(1)
 			t.Errorf("history %d want %d", w.Code, want)
 		}
 	}
@@ -227,7 +230,7 @@ func TestIdentityPG(t *testing.T) {
 		}
 	}
 	slices.Sort(samples)
-	t.Logf("PASS history API PG in-process concurrency=8 requests=24 errors=0 elapsed=%v p50=%v p95=%v max=%v", time.Since(start), samples[11], samples[22], samples[23])
+	t.Logf("history API PG in-process concurrency=8 requests=24 errors=%d elapsed=%v p50=%v p95=%v max=%v", failures.Load(), time.Since(start), samples[11], samples[22], samples[23])
 	isolatedPeer(t, p, c)
 	for _, op := range []string{"submit", "approve", "stream"} {
 		r := httptest.NewRequest("POST", "/v1/demo/"+op, strings.NewReader("[]"))

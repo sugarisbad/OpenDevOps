@@ -23,6 +23,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Native binary upgrade rehearsal
+        if: github.ref == 'refs/heads/develop/platform'
+        run: python3 scripts/platform_upgrade.py
       - name: Native ARM64 onboarding
         run: |
           test "$(uname -m)" = aarch64
@@ -48,6 +51,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Native binary upgrade rehearsal
+        if: github.ref == 'refs/heads/develop/platform'
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then python scripts/platform_upgrade.py; else python3 scripts/platform_upgrade.py; fi
       - name: Check formatting
         shell: bash
         run: test -z "$(gofmt -l cmd internal)"
@@ -334,8 +342,21 @@ jobs:
               printf "ImagePullBackOff\n" | /od diagnose --file - --json | grep -F POD002
             '
 
+  private-install:
+    if: github.ref == 'refs/heads/develop/platform' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: bash scripts/platform_smoke.sh
   candidate-review:
-    if: github.ref == 'refs/heads/develop/3.0' && github.event_name == 'push'
+    if: (github.ref == 'refs/heads/develop/3.0' || github.ref == 'refs/heads/develop/platform') && github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
